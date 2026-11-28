@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -76,11 +78,37 @@ fun PingScreen(
     initialHost: String? = null,
     modifier: Modifier = Modifier,
     viewModel: PingViewModel = hiltViewModel(),
+    savedTargetsViewModel: SavedPingTargetsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(initialHost) {
         if (initialHost != null) viewModel.onHostChange(initialHost)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val savedTargetsState by savedTargetsViewModel.state.collectAsStateWithLifecycle()
+    var showSavedTargets by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showSavedTargets) {
+        if (showSavedTargets) savedTargetsViewModel.refresh()
+    }
+    if (showSavedTargets) {
+        SavedPingTargetsDialog(
+            state = savedTargetsState,
+            canOpen = !state.isPinging,
+            onOpen = { id ->
+                val target = savedTargetsViewModel.targetToOpen(id)
+                if (target != null && viewModel.loadTarget(target)) showSavedTargets = false
+            },
+            onRemove = savedTargetsViewModel::remove,
+            onRetry = savedTargetsViewModel::refresh,
+            onDismiss = { showSavedTargets = false },
+        )
+    }
+    if (savedTargetsState.draft != null) {
+        SavePingTargetDialog(
+            state = savedTargetsState,
+            onSave = savedTargetsViewModel::save,
+            onDismiss = savedTargetsViewModel::dismissSave,
+        )
+    }
     val context = LocalContext.current
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
@@ -99,6 +127,15 @@ fun PingScreen(
                     }
                 },
                 actions = {
+                    val resultTarget = state.resultTarget
+                    if (!state.isPinging && state.results.isNotEmpty() && resultTarget != null) {
+                        IconButton(onClick = { savedTargetsViewModel.beginSave(resultTarget) }) {
+                            Icon(Icons.Default.BookmarkAdd, stringResource(R.string.ping_save_target))
+                        }
+                    }
+                    IconButton(onClick = { showSavedTargets = true }) {
+                        Icon(Icons.Default.Bookmark, stringResource(R.string.ping_saved_targets))
+                    }
                     ResultActions(
                         hasResults = state.results.isNotEmpty(),
                         isPro = isPro,
@@ -115,6 +152,7 @@ fun PingScreen(
             state = state,
             onHostChange = viewModel::onHostChange,
             onModeChanged = viewModel::onModeChanged,
+            onCountChanged = viewModel::onCountChanged,
             onStartPing = viewModel::startPing,
             onStopPing = viewModel::stopPing,
             onCopyResults = {
@@ -133,6 +171,7 @@ internal fun PingContent(
     state: PingUiState,
     onHostChange: (String) -> Unit,
     onModeChanged: (PingMode) -> Unit,
+    onCountChanged: (Int) -> Unit,
     onStartPing: (String, Int) -> Unit,
     onStopPing: () -> Unit,
     onCopyResults: () -> Unit,
@@ -140,7 +179,6 @@ internal fun PingContent(
 ) {
     val context = LocalContext.current
     val countOptions = listOf(4, 8, 16)
-    var selectedCount by rememberSaveable { mutableIntStateOf(4) }
     val listState = rememberLazyListState()
 
     var pendingHost by remember { mutableStateOf("") }
@@ -212,8 +250,8 @@ internal fun PingContent(
             ) {
                 countOptions.forEach { count ->
                     FilterChip(
-                        selected = selectedCount == count,
-                        onClick = { selectedCount = count },
+                        selected = state.selectedCount == count,
+                        onClick = { onCountChanged(count) },
                         label = { Text("$count") },
                     )
                 }
@@ -232,10 +270,10 @@ internal fun PingContent(
                             != PackageManager.PERMISSION_GRANTED
                     ) {
                         pendingHost = state.host
-                        pendingCount = selectedCount
+                        pendingCount = state.selectedCount
                         notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                     } else {
-                        onStartPing(state.host, selectedCount)
+                        onStartPing(state.host, state.selectedCount)
                     }
                 },
                 enabled = state.host.isNotBlank() && !state.isPinging,

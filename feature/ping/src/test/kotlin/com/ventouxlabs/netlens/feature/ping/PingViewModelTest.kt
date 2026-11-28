@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.ping
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
 import kotlinx.coroutines.Dispatchers
@@ -23,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
+import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
 import com.ventouxlabs.netlens.feature.ping.engine.FakePinger
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
@@ -70,7 +72,7 @@ class PingViewModelTest {
         fakePinger = FakePinger()
         fakePingHistoryDao = FakePingHistoryDao()
         fakeServiceController = FakePingServiceController()
-        viewModel = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController)
+        viewModel = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, SavedStateHandle())
     }
 
     @AfterEach
@@ -90,6 +92,59 @@ class PingViewModelTest {
             assertNull(state.error)
             assertEquals(PingMode.FIXED, state.mode)
         }
+    }
+
+
+    @Test
+    fun `the result target keeps the original host mode and count after edits`() = runTest {
+        viewModel.onHostChange("router.local")
+        viewModel.onCountChanged(8)
+        viewModel.startPing("router.local", 8)
+        testScheduler.runCurrent()
+        assertFalse(viewModel.state.value.isPinging)
+        assertTrue(viewModel.state.value.results.isNotEmpty())
+
+        viewModel.onHostChange("other.local")
+        viewModel.onCountChanged(16)
+        viewModel.onModeChanged(PingMode.CONTINUOUS)
+
+        assertEquals(PingTargetOptions("router.local", 8), viewModel.state.value.resultTarget)
+    }
+
+    @Test
+    fun `opening a saved target prefills input and waits for Start`() = runTest {
+        viewModel.startPing("old.local", 4)
+        testScheduler.runCurrent()
+        val historyCount = fakePingHistoryDao.inserted.size
+        val saved = PingTargetOptions("router.local", 16)
+
+        assertTrue(viewModel.loadTarget(saved))
+        assertEquals(PingUiState(host = "router.local", selectedCount = 16), viewModel.state.value)
+        assertEquals(historyCount, fakePingHistoryDao.inserted.size)
+        assertFalse(fakeServiceController.startCalled)
+
+        val state = viewModel.state.value
+        viewModel.startPing(state.host, state.selectedCount)
+        testScheduler.runCurrent()
+        assertEquals("router.local", fakePingHistoryDao.inserted.last().host)
+        assertEquals(16, fakePingHistoryDao.inserted.last().sentCount)
+    }
+
+    @Test
+    fun `a saved continuous target stays idle until Start and cannot replace an active run`() = runTest {
+        val saved = PingTargetOptions("router.local", null)
+        fakePinger.holdOpen = true
+
+        assertTrue(viewModel.loadTarget(saved))
+        assertEquals(PingMode.CONTINUOUS, viewModel.state.value.mode)
+        assertFalse(fakeServiceController.startCalled)
+        viewModel.startPing(viewModel.state.value.host, viewModel.state.value.selectedCount)
+        assertTrue(fakeServiceController.startCalled)
+
+        assertFalse(viewModel.loadTarget(PingTargetOptions("other.local", 8)))
+        assertEquals("router.local", viewModel.state.value.host)
+        assertEquals(saved, viewModel.state.value.resultTarget)
+        viewModel.stopPing()
     }
 
     @Test

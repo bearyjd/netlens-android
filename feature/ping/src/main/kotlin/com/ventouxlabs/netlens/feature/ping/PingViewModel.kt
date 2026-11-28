@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.ping
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
+import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingTimeoutFiller
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
@@ -31,9 +33,10 @@ class PingViewModel @Inject constructor(
     private val pinger: Pinger,
     private val pingHistoryDao: PingHistoryDao,
     private val serviceController: PingServiceController,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(PingUiState())
+    private val _state = MutableStateFlow(PingUiState(selectedCount = savedStateHandle[SELECTED_COUNT] ?: 4))
     val state: StateFlow<PingUiState> = _state.asStateFlow()
 
     private var pingJob: Job? = null
@@ -68,6 +71,24 @@ class PingViewModel @Inject constructor(
         _state.update { it.copy(mode = mode) }
     }
 
+    fun onCountChanged(count: Int) {
+        savedStateHandle[SELECTED_COUNT] = count
+        _state.update { it.copy(selectedCount = count) }
+    }
+
+    fun loadTarget(target: PingTargetOptions): Boolean {
+        val current = _state.value
+        if (current.isPinging) return false
+        val count = target.packetCount ?: current.selectedCount
+        savedStateHandle[SELECTED_COUNT] = count
+        _state.value = PingUiState(
+            host = target.host,
+            mode = if (target.packetCount == null) PingMode.CONTINUOUS else PingMode.FIXED,
+            selectedCount = count,
+        )
+        return true
+    }
+
     fun startPing(host: String, count: Int) {
         pingJob?.cancel()
         elapsedJob?.cancel()
@@ -81,9 +102,12 @@ class PingViewModel @Inject constructor(
         cumulativeMaxMs = 0f
         cumulativeLatencySum = 0.0
         cumulativeLatencyCount = 0
+        val isContinuous = _state.value.mode == PingMode.CONTINUOUS
+        val runTarget = PingTargetOptions(host, count.takeUnless { isContinuous })
         _state.update {
             it.copy(
                 isPinging = true,
+                resultTarget = runTarget,
                 results = emptyList(),
                 summary = null,
                 error = null,
@@ -94,7 +118,6 @@ class PingViewModel @Inject constructor(
         }
 
         startTime = System.currentTimeMillis()
-        val isContinuous = _state.value.mode == PingMode.CONTINUOUS
         // The screen passes its count selector regardless of mode; a continuous run has no
         // packet budget, and a stale fixed count must not cap its watchdog.
         fixedCount = if (isContinuous) 0 else count
@@ -422,6 +445,7 @@ class PingViewModel @Inject constructor(
     }
 
     companion object {
+        private const val SELECTED_COUNT = "ping_selected_count"
         private const val ROLLING_BUFFER_SIZE = 100
         private const val MAX_CONTINUOUS_DURATION_MS = 3_600_000L
 
