@@ -3,6 +3,7 @@ package com.ventouxlabs.netlens.ui.settings
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.secure.KeyValueStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -55,28 +56,34 @@ class SettingsViewModelTest {
         testScope.cancel()
     }
 
+    private suspend fun saveResolver(server: String) {
+        val saved = CompletableDeferred<Unit>()
+        viewModel.setDnsResolver(server) { saved.complete(Unit) }
+        saved.await()
+    }
+
     @Test
     fun `valid resolver is saved and clears error`() = testScope.runTest {
-        viewModel.setDnsResolver(" 1.1.1.1 ")
+        saveResolver(" 1.1.1.1 ")
         assertEquals("1.1.1.1", repository.dnsResolverOverride.first())
         assertFalse(viewModel.dnsResolverError.value)
     }
 
     @Test
     fun `invalid resolver sets error and keeps previous value`() = testScope.runTest {
-        viewModel.setDnsResolver("9.9.9.9")
+        saveResolver("9.9.9.9")
         viewModel.setDnsResolver("dns.example.com")
-        assertTrue(viewModel.dnsResolverError.value)
+        assertTrue(viewModel.dnsResolverError.first { it })
         assertEquals("9.9.9.9", repository.dnsResolverOverride.first())
 
-        viewModel.setDnsResolver("8.8.4.4")
+        saveResolver("8.8.4.4")
         assertFalse(viewModel.dnsResolverError.value)
     }
 
     @Test
     fun `blank resolver resets to default`() = testScope.runTest {
-        viewModel.setDnsResolver("9.9.9.9")
-        viewModel.setDnsResolver("   ")
+        saveResolver("9.9.9.9")
+        saveResolver("   ")
         assertEquals("", repository.dnsResolverOverride.first())
         assertFalse(viewModel.dnsResolverError.value)
     }
