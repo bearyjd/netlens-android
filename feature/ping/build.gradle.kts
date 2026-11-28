@@ -12,4 +12,5 @@ dependencies {
     implementation(project(":core:data"))
     implementation(libs.core.ktx)
     implementation(libs.compose.material.icons)
+    testImplementation(libs.datastore.preferences)
 }

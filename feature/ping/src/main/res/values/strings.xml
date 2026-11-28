@@ -27,4 +27,17 @@
     <string name="ping_notification_stop">Stop</string>
     <string name="ping_suggestion_host" translatable="false">8.8.8.8</string>
     <string name="ping_action_use_example">Use example %1$s</string>
+    <string name="ping_saved_targets">Saved Ping targets</string>
+    <string name="ping_save_target">Save Ping target</string>
+    <string name="ping_target_name">Target name</string>
+    <string name="ping_target_save">Save</string>
+    <string name="ping_target_open">Open</string>
+    <string name="ping_target_remove">Remove %1$s</string>
+    <string name="ping_target_retry">Retry</string>
+    <string name="ping_no_saved_targets">No saved Ping targets yet.</string>
+    <string name="ping_target_save_failed">Couldn’t save this target. Try again.</string>
+    <string name="ping_target_read_failed">Couldn’t load saved Ping targets.</string>
+    <string name="ping_target_remove_failed">Couldn’t remove this target. Try again.</string>
+    <string name="ping_target_continuous">%1$s · Continuous</string>
+    <string name="ping_target_fixed">%1$s · %2$d packets</string>
 </resources>

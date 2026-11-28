@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.ping
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
+import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingTimeoutFiller
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
@@ -31,9 +33,19 @@ class PingViewModel @Inject constructor(
     private val pinger: Pinger,
     private val pingHistoryDao: PingHistoryDao,
     private val serviceController: PingServiceController,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(PingUiState())
+    // Restore an opened target together with the navigation argument it replaced.
+    private val openedTargetForm = savedStateHandle.get<ArrayList<String>>(OPENED_TARGET_FORM)
+    private var lastInitialHost = openedTargetForm?.get(2)
+    private val _state = MutableStateFlow(
+        PingUiState(
+            host = openedTargetForm?.get(0).orEmpty(),
+            mode = openedTargetForm?.get(1)?.let(PingMode::valueOf) ?: PingMode.FIXED,
+            selectedCount = savedStateHandle[SELECTED_COUNT] ?: 4,
+        ),
+    )
     val state: StateFlow<PingUiState> = _state.asStateFlow()
 
     private var pingJob: Job? = null
@@ -59,13 +71,45 @@ class PingViewModel @Inject constructor(
         }
     }
 
+    fun applyInitialHost(host: String) {
+        if (host == lastInitialHost) return
+        lastInitialHost = host
+        onHostChange(host)
+    }
+
     fun onHostChange(host: String) {
         _state.update { it.copy(host = host) }
+        if (savedStateHandle.contains(OPENED_TARGET_FORM)) saveOpenedTargetForm()
     }
 
     fun onModeChanged(mode: PingMode) {
         if (_state.value.isPinging) return
         _state.update { it.copy(mode = mode) }
+        if (savedStateHandle.contains(OPENED_TARGET_FORM)) saveOpenedTargetForm()
+    }
+
+    fun onCountChanged(count: Int) {
+        savedStateHandle[SELECTED_COUNT] = count
+        _state.update { it.copy(selectedCount = count) }
+    }
+
+    fun loadTarget(target: PingTargetOptions): Boolean {
+        val current = _state.value
+        if (current.isPinging) return false
+        val count = target.packetCount ?: current.selectedCount
+        savedStateHandle[SELECTED_COUNT] = count
+        _state.value = PingUiState(
+            host = target.host,
+            mode = if (target.packetCount == null) PingMode.CONTINUOUS else PingMode.FIXED,
+            selectedCount = count,
+        )
+        saveOpenedTargetForm()
+        return true
+    }
+
+    private fun saveOpenedTargetForm() {
+        val current = _state.value
+        savedStateHandle[OPENED_TARGET_FORM] = arrayListOf(current.host, current.mode.name, lastInitialHost.orEmpty())
     }
 
     fun startPing(host: String, count: Int) {
@@ -81,9 +125,12 @@ class PingViewModel @Inject constructor(
         cumulativeMaxMs = 0f
         cumulativeLatencySum = 0.0
         cumulativeLatencyCount = 0
+        val isContinuous = _state.value.mode == PingMode.CONTINUOUS
+        val runTarget = PingTargetOptions(host, count.takeUnless { isContinuous })
         _state.update {
             it.copy(
                 isPinging = true,
+                resultTarget = runTarget,
                 results = emptyList(),
                 summary = null,
                 error = null,
@@ -94,7 +141,6 @@ class PingViewModel @Inject constructor(
         }
 
         startTime = System.currentTimeMillis()
-        val isContinuous = _state.value.mode == PingMode.CONTINUOUS
         // The screen passes its count selector regardless of mode; a continuous run has no
         // packet budget, and a stale fixed count must not cap its watchdog.
         fixedCount = if (isContinuous) 0 else count
@@ -422,6 +468,8 @@ class PingViewModel @Inject constructor(
     }
 
     companion object {
+        private const val OPENED_TARGET_FORM = "opened_ping_target_form"
+        private const val SELECTED_COUNT = "ping_selected_count"
         private const val ROLLING_BUFFER_SIZE = 100
         private const val MAX_CONTINUOUS_DURATION_MS = 3_600_000L
 

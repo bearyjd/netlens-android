@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.ping.model
 
+import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
+
 data class PingUiState(
     val host: String = "",
     val results: List<PingResult> = emptyList(),
@@ -10,4 +12,6 @@ data class PingUiState(
     val totalSent: Int = 0,
     val totalReceived: Int = 0,
     val elapsedMs: Long = 0,
+    val selectedCount: Int = 4,
+    val resultTarget: PingTargetOptions? = null,
 )

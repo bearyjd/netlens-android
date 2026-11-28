@@ -49,6 +49,7 @@ class PingContentRenderTest {
                 state = state,
                 onHostChange = {},
                 onModeChanged = {},
+                onCountChanged = {},
                 onStartPing = { _, _ -> },
                 onStopPing = {},
                 onCopyResults = {},

@@ -17,7 +17,7 @@ cannot update a GitHub-signed APK, so use one source or the other.
 - **Security Posture** — Aggregate network security score with factor breakdown
 
 ### Connectivity
-- **Ping** — Latency and reachability testing with continuous mode
+- **Ping** — Latency and reachability testing with continuous mode and saved targets
 - **DNS Lookup** — Query A, AAAA, MX, TXT, and other DNS record types
 - **Traceroute** — Trace the network path with hop geolocation visualization
 - **Speed Test** — Measure download/upload speed and latency with sparkline history
@@ -45,6 +45,14 @@ cannot update a GitHub-signed APK, so use one source or the other.
 - **Home Screen Widget** — Configurable Glance widget (4×1 / 4×2) with refresh and quick-launch chips
 
 > NetLens does not capture packets or log per-app traffic; for that, see [PCAPdroid](https://github.com/emanuele-f/PCAPdroid).
+
+### Saved Ping targets
+
+After a Ping run, use **Save Ping target** in the toolbar and give the target a name.
+Open **Saved Ping targets** in the same toolbar to restore the host and continuous
+mode or fixed packet count. Tap **Ping** when you are ready to rerun it.
+You can remove a target from that list. Targets are kept separately from History
+and survive both automatic history cleanup and **Clear All**.
 
 ## Building
 
