@@ -11,7 +11,9 @@ from pathlib import Path
 
 REPO = "bearyjd/netlens-android"
 REQUIRED_CHECKS = {"build-and-test", "release-build"}
-PR_FIELDS = "url,number,state,headRefOid,baseRefName,mergeStateStatus,mergeCommit"
+PR_FIELDS = "url,number,state,headRefOid,baseRefName,mergeStateStatus,mergeCommit,body"
+REVIEW_BEGIN = "<!-- netlens-review-evidence:begin -->"
+REVIEW_END = "<!-- netlens-review-evidence:end -->"
 
 
 class Blocked(Exception):
@@ -37,6 +39,7 @@ def require(condition, message):
 
 def verify_review(args):
     review = json.loads(args.review.read_text())
+    require(isinstance(review, dict), "Independent review must be a JSON object.")
     require(re.fullmatch(r"[0-9a-f]{40}", args.candidate), "Candidate must be a full commit SHA.")
     require(re.fullmatch(r"[0-9a-f]{40}", args.baseline), "Baseline must be a full commit SHA.")
     require(
@@ -73,16 +76,42 @@ def open_pr(branch, base, args, review):
     head = remote_sha(branch)
     require(not head or head == args.candidate, "Remote branch contains a different candidate.")
     command("git", "push", "origin", f"{args.candidate}:refs/heads/{branch}")
-    evidence = json.dumps(review, indent=2)
     result = subprocess.run(
         ["gh", "pr", "create", "-R", REPO, "--base", base, "--head", branch,
          "--title", args.title, "--body-file", "-"],
-        input=f"{args.body.read_text().rstrip()}\n\n## review_evidence\n\n```json\n{evidence}\n```\n",
+        input=reviewed_body(args.body.read_text(), review),
         text=True,
         check=True,
         stdout=subprocess.PIPE,
     )
     return int(result.stdout.strip().rsplit("/", 1)[-1])
+
+
+def review_section(review):
+    evidence = json.dumps(review, indent=2, sort_keys=True)
+    return f"{REVIEW_BEGIN}\n## review_evidence\n\n```json\n{evidence}\n```\n{REVIEW_END}"
+
+
+def reviewed_body(body, review):
+    section = review_section(review)
+    pattern = re.escape(REVIEW_BEGIN) + r".*?" + re.escape(REVIEW_END)
+    if re.search(pattern, body, flags=re.DOTALL):
+        return re.sub(pattern, lambda _: section, body, flags=re.DOTALL)
+    return f"{body.rstrip()}\n\n{section}\n"
+
+
+def publish_review(pr, base, candidate, review):
+    require(pr["state"] == "OPEN" and pr["headRefOid"] == candidate and pr["baseRefName"] == base,
+            f"{pr['url']} no longer has the reviewed candidate on the expected base.")
+    body = reviewed_body(pr["body"], review)
+    if body != pr["body"]:
+        subprocess.run(
+            ["gh", "api", "--method", "PATCH", f"repos/{REPO}/pulls/{pr['number']}", "--input", "-"],
+            input=json.dumps({"body": body}),
+            text=True,
+            check=True,
+            stdout=subprocess.DEVNULL,
+        )
 
 
 def wait_for_ci(number, base, args):
@@ -138,8 +167,10 @@ def deliver(args):
     if pr is None:
         pr = view_pr(open_pr(branch, base, args, review))
         print(f"PR {pr['url']}", flush=True)
+    publish_review(pr, base, args.candidate, review)
     number = pr["number"]
     pr = wait_for_ci(number, base, args)
+    require(review_section(review) in pr["body"], f"{pr['url']} no longer displays the independent approval.")
     if not args.merge:
         print(f"{pr['url']} is green and open for merge authorization.")
         return
