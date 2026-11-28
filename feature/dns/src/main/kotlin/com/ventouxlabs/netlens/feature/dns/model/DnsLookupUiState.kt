@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.dns.model
 
+import com.ventouxlabs.netlens.core.data.preferences.DnsQueryOptions
+
 sealed interface DnsError {
     data object EmptyDomain : DnsError
     data object NoTypes : DnsError
@@ -12,4 +14,5 @@ data class DnsLookupUiState(
     val results: List<DnsResult> = emptyList(),
     val isLoading: Boolean = false,
     val error: DnsError? = null,
+    val resultQuery: DnsQueryOptions? = null,
 )

@@ -18,7 +18,7 @@ cannot update a GitHub-signed APK, so use one source or the other.
 
 ### Connectivity
 - **Ping** — Latency and reachability testing with continuous mode and saved targets
-- **DNS Lookup** — Query A, AAAA, MX, TXT, and other DNS record types
+- **DNS Lookup** — Query A, AAAA, MX, TXT, and other DNS record types, and save named queries
 - **Traceroute** — Trace the network path with hop geolocation visualization
 - **Speed Test** — Measure download/upload speed and latency with sparkline history
 
@@ -53,6 +53,13 @@ Open **Saved Ping targets** in the same toolbar to restore the host and continuo
 mode or fixed packet count. Tap **Ping** when you are ready to rerun it.
 You can remove a target from that list. Targets are kept separately from History
 and survive both automatic history cleanup and **Clear All**.
+
+### Saved DNS queries
+
+After a lookup, choose **Save DNS query** in the toolbar. Open a query from **Saved
+DNS queries** to restore its domain and record types, then tap **Lookup** to run it.
+Lookups use the current DNS resolver setting. Saved queries survive automatic
+History cleanup and **Clear All**.
 
 ## Building
 

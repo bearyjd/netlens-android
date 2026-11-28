@@ -1,0 +1,106 @@
+title: Deliver repeatable diagnostics
+description: Scope, implement, independently review, and deliver one NetLens roadmap improvement.
+isolation: worktree
+concurrency: 1
+permissions:
+  on_request: escalate
+manager:
+  prompt: |
+    Show the baseline, proposed scope, and acceptance checks before requesting approval.
+    Keep the exact-candidate review and delivery results visible. Report the PR, exact SHAs,
+    CI, and any unverified criterion or gate that left the PR open.
+
+inputs:
+  improvement:
+    type: string
+    required: true
+    description: A NetLens roadmap slice, for example saved DNS queries.
+  delivery:
+    type: string
+    default: pr_only
+    description: pr_only or merge_if_green. Scope approval covers the selected delivery mode.
+
+outputs:
+  candidate: { type: string }
+  review_evidence: { type: string }
+  delivery_result: { type: string }
+
+steps:
+  - id: scope
+    role:
+      name: diagnostics-reviewer
+      prompt: |
+        Scope {{ inputs.improvement }} for delivery mode {{ inputs.delivery }}. Read AGENTS.md
+        and docs/backlog/competitive-feature-roadmap.md. Confirm the live remote default-branch
+        SHA, check existing PRs for overlap, and ensure the provided worktree starts at that SHA.
+        Record the user outcome, acceptance criteria, exclusions, and delivery mode in scope_plan.
+        Reject an unknown delivery mode, stale worktree or overlapping slice.
+    inputs: [improvement, delivery]
+    outputs:
+      scope_plan: { type: string }
+      baseline: { type: string }
+
+  - id: approve_scope
+    needs: [scope]
+    gate:
+      question: Approve the scoped change, acceptance criteria, and selected GitHub delivery mode?
+    on:
+      rejected: end
+
+  - id: implement
+    needs: [approve_scope]
+    role:
+      name: diagnostics-implementer
+      prompt: |
+        Baseline: {{ inputs.baseline }}
+        Implement this approved slice: {{ inputs.scope_plan }}
+        On a review loop address the confirmed findings supplied by the runner. Use the provided
+        worktree, keep the original checkout and stash intact, and run targeted and full Gradle gates.
+        Stage only named paths, inspect the complete staged diff including Git links, and commit.
+        Return the full clean HEAD SHA as candidate. Give test results and device verification skips.
+    inputs: [scope_plan, baseline]
+    outputs:
+      candidate: { type: string }
+      change_summary: { type: string }
+
+  - id: review
+    needs: [implement]
+    role:
+      name: diagnostics-reviewer
+      prompt: |
+        Independently review exact candidate {{ inputs.candidate }} against {{ inputs.baseline }}.
+        Criteria: {{ inputs.scope_plan }}
+        Author report: {{ inputs.change_summary }}
+        Exercise normal entry points, legacy state, retries, interruption, concurrent updates,
+        and reload as applicable. Confirm HEAD before and after the review. Return review_evidence
+        with verdict, exact SHA, checks and skips. For changes_requested give each file and line,
+        trigger, observable impact, and actionable fix. Put the findings in your outcome message
+        so the implementer receives them on a loop. Never approve an unreviewed SHA.
+    inputs: [scope_plan, baseline, candidate, change_summary]
+    outputs:
+      review_evidence: { type: string }
+    outcomes: [approved, changes_requested, failure]
+    on:
+      changes_requested: { goto: implement, max_loops: 2 }
+
+  - id: deliver
+    needs: [review]
+    role:
+      name: diagnostics-delivery
+      prompt: |
+        Deliver {{ inputs.improvement }} in mode {{ inputs.delivery }}.
+        Baseline: {{ inputs.baseline }}
+        Candidate: {{ inputs.candidate }}
+        Approved plan: {{ inputs.scope_plan }}
+        Changes and local checks: {{ inputs.change_summary }}
+        Independent review: {{ inputs.review_evidence }}
+        Verify the review evidence explicitly approves the full candidate with checks and skips.
+        Put the review_evidence and acceptance checks into the PR body and call the delivery helper.
+        Report the exact candidate, PR link, CI and integrated SHA if merged. When a gate is pending,
+        report the blocker and leave an existing PR open. Stop on a mismatch.
+    inputs: [improvement, delivery, scope_plan, baseline, candidate, change_summary, review_evidence]
+    outputs:
+      delivery_result: { type: string }
+    outcomes: [delivered, blocked, failure]
+    on:
+      blocked: end
