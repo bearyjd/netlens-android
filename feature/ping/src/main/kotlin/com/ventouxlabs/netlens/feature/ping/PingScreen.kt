@@ -81,7 +81,7 @@ fun PingScreen(
     savedTargetsViewModel: SavedPingTargetsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(initialHost) {
-        if (initialHost != null) viewModel.onHostChange(initialHost)
+        if (initialHost != null) viewModel.applyInitialHost(initialHost)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val savedTargetsState by savedTargetsViewModel.state.collectAsStateWithLifecycle()

@@ -50,7 +50,7 @@ cannot update a GitHub-signed APK, so use one source or the other.
 
 After a Ping run, use **Save Ping target** in the toolbar and give the target a name.
 Open **Saved Ping targets** in the same toolbar to restore the host and continuous
-mode or fixed packet count. Tap **Start** when you are ready to rerun it.
+mode or fixed packet count. Tap **Ping** when you are ready to rerun it.
 You can remove a target from that list. Targets are kept separately from History
 and survive both automatic history cleanup and **Clear All**.
 

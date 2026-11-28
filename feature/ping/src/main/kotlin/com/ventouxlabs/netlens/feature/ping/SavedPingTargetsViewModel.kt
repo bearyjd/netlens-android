@@ -52,7 +52,13 @@ class SavedPingTargetsViewModel @Inject constructor(
                 }
                 .collect { targets ->
                     val ids = targets.map { it.id }.toSet()
-                    _state.update { it.copy(targets = targets, failedRemovals = it.failedRemovals intersect ids) }
+                    _state.update {
+                        it.copy(
+                            targets = targets,
+                            removing = it.removing intersect ids,
+                            failedRemovals = it.failedRemovals intersect ids,
+                        )
+                    }
                 }
         }
     }
@@ -100,11 +106,12 @@ class SavedPingTargetsViewModel @Inject constructor(
         _state.update { it.copy(removing = it.removing + id, failedRemovals = it.failedRemovals - id) }
         viewModelScope.launch {
             try {
+                // Keep the row disabled until the observer receives a list without this ID.
                 repository.remove(id)
             } catch (_: IOException) {
-                _state.update { it.copy(failedRemovals = it.failedRemovals + id) }
-            } finally {
-                _state.update { it.copy(removing = it.removing - id) }
+                _state.update {
+                    it.copy(removing = it.removing - id, failedRemovals = it.failedRemovals + id)
+                }
             }
         }
     }

@@ -94,7 +94,6 @@ class PingViewModelTest {
         }
     }
 
-
     @Test
     fun `the result target keeps the original host mode and count after edits`() = runTest {
         viewModel.onHostChange("router.local")
@@ -128,6 +127,26 @@ class PingViewModelTest {
         testScheduler.runCurrent()
         assertEquals("router.local", fakePingHistoryDao.inserted.last().host)
         assertEquals(16, fakePingHistoryDao.inserted.last().sentCount)
+    }
+
+    @Test
+    fun `reapplying a deep link during restoration preserves the opened target options`() = runTest {
+        val savedState = SavedStateHandle()
+        val linked = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, savedState)
+        linked.applyInitialHost("from-link.local")
+        assertEquals("from-link.local", linked.state.value.host)
+        assertTrue(linked.loadTarget(PingTargetOptions("saved.local", 16)))
+
+        linked.applyInitialHost("from-link.local")
+        assertEquals(PingUiState(host = "saved.local", selectedCount = 16), linked.state.value)
+
+        val restored = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, savedState)
+        restored.applyInitialHost("from-link.local")
+        assertEquals(PingUiState(host = "saved.local", selectedCount = 16), restored.state.value)
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+
+        restored.applyInitialHost("new-link.local")
+        assertEquals("new-link.local", restored.state.value.host)
     }
 
     @Test
