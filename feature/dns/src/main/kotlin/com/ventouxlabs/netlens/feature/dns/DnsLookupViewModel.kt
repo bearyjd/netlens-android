@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.dns
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,6 +15,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.ventouxlabs.netlens.core.data.dao.DnsHistoryDao
 import com.ventouxlabs.netlens.core.data.model.DnsHistoryEntry
+import com.ventouxlabs.netlens.core.data.preferences.DnsQueryOptions
 import com.ventouxlabs.netlens.feature.dns.engine.DnsResolver
 import com.ventouxlabs.netlens.feature.dns.model.DnsError
 import com.ventouxlabs.netlens.feature.dns.model.DnsLookupUiState
@@ -24,15 +26,37 @@ import javax.inject.Inject
 class DnsLookupViewModel @Inject constructor(
     private val dnsResolver: DnsResolver,
     private val dnsHistoryDao: DnsHistoryDao,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(DnsLookupUiState())
+    private val restored = savedState.get<ArrayList<String>>(OPENED_QUERY)
+    private var initialDomain = restored?.get(0)
+    private val _state = MutableStateFlow(
+        restored?.let { DnsLookupUiState(domain = it[1], selectedTypes = knownTypes(it.drop(2))) }
+            ?: DnsLookupUiState(),
+    )
     val state: StateFlow<DnsLookupUiState> = _state.asStateFlow()
 
     private var lookupJob: Job? = null
 
+    fun applyInitialDomain(domain: String) {
+        if (domain == initialDomain && savedState.contains(OPENED_QUERY)) return
+        initialDomain = domain
+        onDomainChanged(domain)
+    }
+
+    fun openQuery(options: DnsQueryOptions): Boolean {
+        if (_state.value.isLoading) return false
+        val selected = knownTypes(options.recordTypes)
+        if (selected.isEmpty()) return false
+        _state.value = DnsLookupUiState(domain = options.domain, selectedTypes = selected)
+        rememberOpenedQuery()
+        return true
+    }
+
     fun onDomainChanged(domain: String) {
         _state.update { it.copy(domain = domain) }
+        if (savedState.contains(OPENED_QUERY)) rememberOpenedQuery()
     }
 
     fun onTypeToggled(type: DnsRecordType) {
@@ -44,7 +68,18 @@ class DnsLookupViewModel @Inject constructor(
             }
             current.copy(selectedTypes = updated)
         }
+        if (savedState.contains(OPENED_QUERY)) rememberOpenedQuery()
     }
+
+    private fun rememberOpenedQuery() {
+        val current = _state.value
+        savedState[OPENED_QUERY] = arrayListOf(initialDomain.orEmpty(), current.domain).apply {
+            addAll(current.selectedTypes.map { it.name })
+        }
+    }
+
+    private fun knownTypes(names: Collection<String>) =
+        DnsRecordType.entries.filterTo(mutableSetOf()) { it.name in names }
 
     fun buildExportText(): String {
         val current = _state.value
@@ -72,11 +107,12 @@ class DnsLookupViewModel @Inject constructor(
         }
 
         lookupJob?.cancel()
-        _state.update { it.copy(isLoading = true, error = null, results = emptyList()) }
+        _state.update { it.copy(isLoading = true, error = null, results = emptyList(), resultQuery = null) }
+        val query = DnsQueryOptions(domain, current.selectedTypes.map { it.name }.toSet())
         lookupJob = viewModelScope.launch {
             dnsResolver.lookup(domain, current.selectedTypes)
                 .onSuccess { results ->
-                    _state.update { it.copy(isLoading = false, results = results) }
+                    _state.update { it.copy(isLoading = false, results = results, resultQuery = query) }
                     try {
                         dnsHistoryDao.insert(
                             DnsHistoryEntry(
@@ -99,5 +135,9 @@ class DnsLookupViewModel @Inject constructor(
                     }
                 }
         }
+    }
+
+    private companion object {
+        const val OPENED_QUERY = "opened_dns_query"
     }
 }

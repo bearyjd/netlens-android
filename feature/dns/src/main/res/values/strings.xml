@@ -21,4 +21,17 @@
     <string name="dns_action_whois">WHOIS</string>
     <string name="dns_suggestion_domain" translatable="false">example.com</string>
     <string name="dns_action_use_example">Use example %1$s</string>
+
+    <string name="dns_saved_targets">Saved DNS queries</string>
+    <string name="dns_save_target">Save DNS query</string>
+    <string name="dns_target_name">Query name</string>
+    <string name="dns_target_save">Save</string>
+    <string name="dns_target_open">Open</string>
+    <string name="dns_target_remove">Remove %1$s</string>
+    <string name="dns_target_retry">Retry</string>
+    <string name="dns_no_saved_targets">No saved DNS queries yet.</string>
+    <string name="dns_target_save_failed">Couldn’t save this query. Try again.</string>
+    <string name="dns_target_read_failed">Couldn’t load saved DNS queries.</string>
+    <string name="dns_target_remove_failed">Couldn’t remove this query. Try again.</string>
+    <string name="dns_target_options">%1$s · %2$s</string>
 </resources>

@@ -15,4 +15,5 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.core.ktx)
     implementation(libs.compose.material.icons)
+    testImplementation(libs.datastore.preferences)
 }

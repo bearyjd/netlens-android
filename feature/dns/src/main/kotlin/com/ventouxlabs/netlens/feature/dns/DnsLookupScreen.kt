@@ -20,6 +20,8 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -36,6 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -64,11 +69,37 @@ fun DnsLookupScreen(
     initialDomain: String? = null,
     viewModel: DnsLookupViewModel = hiltViewModel(),
     onNavigateToTool: (String, String) -> Unit = { _, _ -> },
+    savedQueriesViewModel: SavedDnsQueriesViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(initialDomain) {
-        if (initialDomain != null) viewModel.onDomainChanged(initialDomain)
+        if (initialDomain != null) viewModel.applyInitialDomain(initialDomain)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val saved by savedQueriesViewModel.state.collectAsStateWithLifecycle()
+    var showSaved by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showSaved) {
+        if (showSaved) savedQueriesViewModel.refresh()
+    }
+    if (showSaved) {
+        SavedDnsQueriesDialog(
+            state = saved,
+            canOpen = !state.isLoading,
+            onOpen = { id ->
+                val query = savedQueriesViewModel.targetToOpen(id)
+                if (query != null && viewModel.openQuery(query)) showSaved = false
+            },
+            onRemove = savedQueriesViewModel::remove,
+            onRetry = savedQueriesViewModel::refresh,
+            onDismiss = { showSaved = false },
+        )
+    }
+    if (saved.draft != null) {
+        SaveDnsQueryDialog(
+            state = saved,
+            onSave = savedQueriesViewModel::save,
+            onDismiss = savedQueriesViewModel::dismissSave,
+        )
+    }
     val context = LocalContext.current
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
@@ -86,6 +117,14 @@ fun DnsLookupScreen(
                     }
                 },
                 actions = {
+                    state.resultQuery?.let { query ->
+                        IconButton(onClick = { savedQueriesViewModel.beginSave(query) }) {
+                            Icon(Icons.Default.BookmarkAdd, stringResource(R.string.dns_save_target))
+                        }
+                    }
+                    IconButton(onClick = { showSaved = true }) {
+                        Icon(Icons.Default.Bookmark, stringResource(R.string.dns_saved_targets))
+                    }
                     ResultActions(
                         hasResults = state.results.isNotEmpty(),
                         isPro = isPro,

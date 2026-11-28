@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.dns
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import com.ventouxlabs.netlens.core.data.dao.DnsHistoryDao
 import com.ventouxlabs.netlens.core.data.model.DnsHistoryEntry
+import com.ventouxlabs.netlens.core.data.preferences.DnsQueryOptions
 import com.ventouxlabs.netlens.feature.dns.engine.FakeDnsResolver
 import com.ventouxlabs.netlens.feature.dns.model.DnsError
 import com.ventouxlabs.netlens.feature.dns.model.DnsLookupUiState
@@ -44,12 +46,48 @@ class DnsLookupViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakeDnsResolver = FakeDnsResolver()
-        viewModel = DnsLookupViewModel(fakeDnsResolver, fakeDnsHistoryDao)
+        viewModel = DnsLookupViewModel(fakeDnsResolver, fakeDnsHistoryDao, SavedStateHandle())
     }
 
     @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `completed results keep the executed domain and record types after edits`() = runTest {
+        viewModel.onDomainChanged(" example.com ")
+        viewModel.onTypeToggled(DnsRecordType.AAAA)
+        viewModel.onTypeToggled(DnsRecordType.TXT)
+        viewModel.lookup()
+        testScheduler.runCurrent()
+
+        viewModel.onDomainChanged("other.example")
+        viewModel.onTypeToggled(DnsRecordType.MX)
+        assertEquals(DnsQueryOptions("example.com", setOf("A", "TXT")), viewModel.state.value.resultQuery)
+    }
+
+    @Test
+    fun `opening prefills a query without running and survives deep link recreation`() = runTest {
+        val savedState = SavedStateHandle()
+        val linked = DnsLookupViewModel(fakeDnsResolver, fakeDnsHistoryDao, savedState)
+        linked.applyInitialDomain("from-link.example")
+        assertEquals("from-link.example", linked.state.value.domain)
+        assertTrue(linked.openQuery(DnsQueryOptions("saved.example", setOf("TXT", "MX"))))
+
+        linked.applyInitialDomain("from-link.example")
+        val restored = DnsLookupViewModel(fakeDnsResolver, fakeDnsHistoryDao, savedState)
+        restored.applyInitialDomain("from-link.example")
+        assertEquals(
+            DnsLookupUiState(domain = "saved.example", selectedTypes = setOf(DnsRecordType.TXT, DnsRecordType.MX)),
+            restored.state.value,
+        )
+        assertNull(fakeDnsResolver.lastDomain)
+        assertNull(restored.state.value.resultQuery)
+        restored.lookup()
+        testScheduler.runCurrent()
+        assertEquals(DnsQueryOptions("saved.example", setOf("TXT", "MX")), restored.state.value.resultQuery)
+        assertEquals(setOf(DnsRecordType.TXT, DnsRecordType.MX), fakeDnsResolver.lastTypes)
     }
 
     @Test

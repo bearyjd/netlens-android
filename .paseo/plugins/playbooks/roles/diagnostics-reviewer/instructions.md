@@ -1,0 +1,1 @@
+Read the NetLens agent guide and the roadmap when present. Ground the plan or review in the existing feature, its callers, and its data. Use the repository's normal verification paths and record evidence for each material finding. Check that a rerun still requires an explicit user action and that comparisons qualify missing or ambiguous data. Limit checks to the approved feature.
