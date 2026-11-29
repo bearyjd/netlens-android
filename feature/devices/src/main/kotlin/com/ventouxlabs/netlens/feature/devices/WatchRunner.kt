@@ -1,6 +1,8 @@
 package com.ventouxlabs.netlens.feature.devices
 
 import com.ventouxlabs.netlens.core.data.dao.WatchedNetworkDao
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.network.firstHostAddress
 import com.ventouxlabs.netlens.core.scan.DeviceInventoryRepository
 import com.ventouxlabs.netlens.core.scan.engine.DeviceDiscoveryPipeline
 import com.ventouxlabs.netlens.core.scan.engine.DiscoveryEvent
@@ -16,6 +18,8 @@ import javax.inject.Inject
 sealed interface WatchOutcome {
     data object NoGateway : WatchOutcome
     data object NotWatched : WatchOutcome
+    /** Not swept: the active VPN answers probes itself, so every address would be recorded as a device. */
+    data object VpnAnswering : WatchOutcome
     data class Swept(val deviceCount: Int) : WatchOutcome
 }
 
@@ -29,6 +33,7 @@ class WatchRunner @Inject constructor(
     private val discoveryPipeline: DeviceDiscoveryPipeline,
     private val deviceInventoryRepository: DeviceInventoryRepository,
     private val networkKeyCanonicalizer: NetworkKeyCanonicalizer,
+    private val interceptionDetector: ProbeInterceptionDetector,
 ) {
     suspend fun run(): WatchOutcome {
         val keys = networkIdentity.currentNetworkKeys()
@@ -42,6 +47,7 @@ class WatchRunner @Inject constructor(
 
         val subnetCidr = networkIdentity.currentSubnet() ?: watched.subnet
         val (subnet, prefix) = parseCidr(subnetCidr) ?: return WatchOutcome.NotWatched
+        if (interceptionDetector.isIntercepted(firstHostAddress(subnet, prefix))) return WatchOutcome.VpnAnswering
 
         val enriched = discoveryPipeline.run(DiscoveryRequest("$subnet/$prefix", DiscoveryMode.Lite))
             .filterIsInstance<DiscoveryEvent.Finished>()

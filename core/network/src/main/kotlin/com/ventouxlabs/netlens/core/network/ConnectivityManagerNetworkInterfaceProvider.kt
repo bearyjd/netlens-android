@@ -32,6 +32,7 @@ class ConnectivityManagerNetworkInterfaceProvider @Inject constructor(
                 label = labelFor(caps, isVpn),
                 isVpn = isVpn,
                 gateway = gatewayFrom(lp),
+                isLan = isLan(caps, isVpn),
             )
         }
 
@@ -50,6 +51,7 @@ class ConnectivityManagerNetworkInterfaceProvider @Inject constructor(
             label = labelFor(caps, isVpn),
             isVpn = isVpn,
             gateway = gatewayFrom(lp),
+            isLan = isLan(caps, isVpn),
         )
     }
 }
@@ -59,6 +61,12 @@ private fun gatewayFrom(lp: LinkProperties): String? =
         .firstOrNull { it.gateway is Inet4Address && it.destination.prefixLength == 0 }
         ?.gateway
         ?.hostAddress
+
+private fun isLan(caps: NetworkCapabilities, isVpn: Boolean): Boolean =
+    !isVpn && (
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        )
 
 private fun labelFor(caps: NetworkCapabilities, isVpn: Boolean): String = when {
     isVpn -> "VPN"

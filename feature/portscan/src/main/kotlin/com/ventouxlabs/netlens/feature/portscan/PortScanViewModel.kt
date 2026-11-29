@@ -14,6 +14,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.ventouxlabs.netlens.core.data.dao.PortScanHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PortScanHistoryEntry
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.core.scan.engine.PortScanner
 import com.ventouxlabs.netlens.feature.portscan.model.PortScanUiState
@@ -24,6 +25,7 @@ class PortScanViewModel @Inject constructor(
     private val portScanner: PortScanner,
     private val portScanHistoryDao: PortScanHistoryDao,
     private val savedState: SavedStateHandle,
+    private val interceptionDetector: ProbeInterceptionDetector,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PortScanUiState(host = savedState[KEY_HOST] ?: ""))
@@ -91,6 +93,12 @@ class PortScanViewModel @Inject constructor(
 
         scanJob = viewModelScope.launch {
             try {
+                if (interceptionDetector.isIntercepted(host)) {
+                    _state.update {
+                        it.copy(isScanning = false, error = UiText.Resource(R.string.portscan_error_vpn_answering))
+                    }
+                    return@launch
+                }
                 portScanner.scan(host, ports).collect { result ->
                     scannedCount++
                     _state.update { current ->

@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
 import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingTimeoutFiller
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
@@ -34,6 +35,7 @@ class PingViewModel @Inject constructor(
     private val pingHistoryDao: PingHistoryDao,
     private val serviceController: PingServiceController,
     private val savedStateHandle: SavedStateHandle,
+    private val interceptionDetector: ProbeInterceptionDetector,
 ) : ViewModel() {
 
     // Restore an opened target together with the navigation argument it replaced.
@@ -51,6 +53,7 @@ class PingViewModel @Inject constructor(
     private var pingJob: Job? = null
     private var elapsedJob: Job? = null
     private var watchdogJob: Job? = null
+    private var interceptionJob: Job? = null
     private var startTime: Long = 0
     private var serviceActive = false
     private var pingSessionId = 0
@@ -98,6 +101,8 @@ class PingViewModel @Inject constructor(
         if (current.isPinging) return false
         val count = target.packetCount ?: current.selectedCount
         savedStateHandle[SELECTED_COUNT] = count
+        // The check belongs to the run being cleared; it must not warn on the opened target.
+        interceptionJob?.cancel()
         _state.value = PingUiState(
             host = target.host,
             mode = if (target.packetCount == null) PingMode.CONTINUOUS else PingMode.FIXED,
@@ -134,6 +139,7 @@ class PingViewModel @Inject constructor(
                 results = emptyList(),
                 summary = null,
                 error = null,
+                vpnAnswering = false,
                 totalSent = 0,
                 totalReceived = 0,
                 elapsedMs = 0,
@@ -158,6 +164,15 @@ class PingViewModel @Inject constructor(
         }
 
         restartWatchdog(currentSessionId, isContinuous, host)
+
+        // Alongside the run, not before it: replies from a real host are still real, so this only
+        // warns. Stopping the run leaves it going, because the replies on screen still need it.
+        interceptionJob?.cancel()
+        interceptionJob = viewModelScope.launch {
+            if (interceptionDetector.isIntercepted(host) && currentSessionId == pingSessionId) {
+                _state.update { it.copy(vpnAnswering = true) }
+            }
+        }
 
         pingJob = viewModelScope.launch {
             // `.catch` swallows the failure, so the downstream `.onCompletion` sees a null
@@ -432,6 +447,9 @@ class PingViewModel @Inject constructor(
         val current = _state.value
         val sb = StringBuilder()
         sb.appendLine("Ping results for ${current.host}:")
+        if (current.vpnAnswering) {
+            sb.appendLine("Warning: the active VPN answers probes itself, so replies may be fake.")
+        }
         if (current.mode == PingMode.CONTINUOUS) {
             sb.appendLine("Mode: Continuous")
         }

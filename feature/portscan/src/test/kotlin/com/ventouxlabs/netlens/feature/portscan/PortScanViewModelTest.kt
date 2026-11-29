@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.portscan
 
+import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
@@ -44,18 +45,19 @@ class PortScanViewModelTest {
     }
 
     private lateinit var savedState: SavedStateHandle
+    private val interception = FakeProbeInterceptionDetector()
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakePortScanner = FakePortScanner()
         savedState = SavedStateHandle()
-        viewModel = PortScanViewModel(fakePortScanner, fakePortScanHistoryDao, savedState)
+        viewModel = PortScanViewModel(fakePortScanner, fakePortScanHistoryDao, savedState, interception)
     }
 
     /** A fresh ViewModel over the same saved state — what survives process death sees. */
     private fun restoredViewModel() =
-        PortScanViewModel(fakePortScanner, fakePortScanHistoryDao, SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) }))
+        PortScanViewModel(fakePortScanner, fakePortScanHistoryDao, SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) }), interception)
 
     @AfterEach
     fun tearDown() {
@@ -137,7 +139,7 @@ class PortScanViewModelTest {
                 awaitCancellation()
             }
         }
-        val vm = PortScanViewModel(hangingScanner, fakePortScanHistoryDao, SavedStateHandle())
+        val vm = PortScanViewModel(hangingScanner, fakePortScanHistoryDao, SavedStateHandle(), interception)
 
         vm.state.test {
             awaitItem() // initial state
@@ -277,6 +279,21 @@ class PortScanViewModelTest {
         viewModel.scan("10.0.0.1", listOf(80))
 
         assertEquals("10.0.0.1", restoredViewModel().state.value.host)
+    }
+
+    @Test
+    fun `an intercepted scan reports no ports and says why`() = runTest {
+        interception.intercepted = true
+        fakePortScanner.results = listOf(PortResult(port = 80, serviceName = "HTTP", isOpen = true, latencyMs = 1))
+
+        viewModel.scan("192.168.1.1", listOf(80))
+
+        val state = viewModel.state.value
+        assertTrue(state.results.isEmpty())
+        assertEquals(0, state.openCount)
+        assertFalse(state.isScanning)
+        assertEquals(UiText.Resource(R.string.portscan_error_vpn_answering), state.error)
+        assertEquals(listOf("192.168.1.1"), interception.checkedHosts)
     }
 }
 

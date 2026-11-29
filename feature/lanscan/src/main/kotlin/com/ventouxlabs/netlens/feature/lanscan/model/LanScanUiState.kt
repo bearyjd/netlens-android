@@ -48,7 +48,12 @@ enum class LocationStatus { IDLE, CAPTURING, FOUND, UNAVAILABLE }
  * Without this the result is indistinguishable from a genuinely empty network, which is the half of
  * issue #152 that the binding fix did not address.
  */
-enum class EmptyScanReason { NETWORK_UNREACHABLE }
+enum class EmptyScanReason {
+    NETWORK_UNREACHABLE,
+
+    /** The scan did not run: the active VPN answers probes itself, so every address would look alive. */
+    VPN_ANSWERING,
+}
 
 enum class LanScanTab { SCAN, HISTORY, INVENTORY, SAVED }
 

@@ -49,4 +49,12 @@ class NetworkAddressTest {
     fun `slash 20 masks correctly`() {
         assertEquals("10.0.16.0", calculateNetworkAddress("10.0.31.254", 20))
     }
+
+    @Test
+    fun `first host address follows the network address`() {
+        assertEquals("192.168.1.1", firstHostAddress("192.168.1.20", 24))
+        assertEquals("10.4.0.1", firstHostAddress("10.4.9.9", 16))
+        assertEquals("192.168.1.9", firstHostAddress("192.168.1.9", 32))
+        assertEquals("nas", firstHostAddress("nas", 24))
+    }
 }

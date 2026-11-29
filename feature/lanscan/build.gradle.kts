@@ -19,4 +19,5 @@ dependencies {
 
     testImplementation(project(":core:scan-testing"))
     testImplementation(project(":core:data-testing"))
+    testImplementation(project(":core:network-testing"))
 }

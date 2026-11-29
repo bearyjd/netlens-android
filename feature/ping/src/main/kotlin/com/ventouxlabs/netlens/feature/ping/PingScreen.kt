@@ -311,6 +311,21 @@ internal fun PingContent(
             )
         }
 
+        if (state.vpnAnswering) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = stringResource(R.string.ping_warning_vpn_answering),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+        }
+
         if (state.isPinging && state.mode == PingMode.CONTINUOUS && state.totalSent > 0) {
             Spacer(modifier = Modifier.height(12.dp))
             LiveStatsBar(state = state)

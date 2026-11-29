@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **False results under VPNs that answer probes themselves, such as RethinkDNS** (#236). LAN Scan,
+  Port Scan and the background device watch no longer run when the VPN would report every address as
+  a device or every port as open, and Ping warns that replies may be fake.
+- An automatic LAN Scan with a VPN active now scans the Wi-Fi or Ethernet network instead of the
+  VPN's own address range.
+
 ## [1.6.0] - 2026-11-25
 
 ### Added

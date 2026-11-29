@@ -269,6 +269,17 @@ internal fun HostDetailSheet(
                 }
             }
 
+            if (state.blockedByVpn) {
+                item {
+                    Text(
+                        text = stringResource(R.string.lanscan_port_scan_blocked_vpn),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            }
+
             // Grouped port results by risk level
             val grouped = openPortGroups(state.enrichedResults)
             if (grouped.isNotEmpty()) {
@@ -305,7 +316,7 @@ internal fun HostDetailSheet(
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
-            } else if (!state.isScanning && state.portResults.isEmpty() && state.error == null) {
+            } else if (!state.isScanning && state.portResults.isEmpty() && state.error == null && !state.blockedByVpn) {
                 item {
                     Text(
                         text = stringResource(R.string.lanscan_port_scan_starting),

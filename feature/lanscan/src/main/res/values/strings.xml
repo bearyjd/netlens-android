@@ -121,4 +121,6 @@
     <string name="lanscan_service_browse">Browse %1$s</string>
     <string name="lanscan_service_no_handler">No installed app can open %1$s</string>
     <string name="lanscan_empty_scan_unreachable">No Wi-Fi or Ethernet connection was available for this scan, so devices may exist that it could not find. A VPN is a common cause, including on-device ad blockers and private DNS apps. Turn it off and scan again.</string>
+    <string name="lanscan_scan_blocked_vpn">Not scanned. The active VPN answers network probes itself, so every address would look like a device. Let this app or your local network bypass the VPN, or turn it off, then scan again.</string>
+    <string name="lanscan_port_scan_blocked_vpn">Ports not scanned. The active VPN answers connections itself, so ports could look open when they are not. Let this app or your local network bypass the VPN, or turn it off.</string>
 </resources>

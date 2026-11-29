@@ -16,6 +16,7 @@ android {
 //
 // Consumers depend on this with `testImplementation`, so nothing here ships in the APK.
 dependencies {
+    api(project(":core:network"))
     // `api`: MockEngine and HttpClientEngine appear in the fixtures' public signatures.
     api(libs.ktor.client.core)
     api(libs.ktor.client.mock)

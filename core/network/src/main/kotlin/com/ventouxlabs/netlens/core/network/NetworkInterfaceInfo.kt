@@ -7,4 +7,6 @@ data class NetworkInterfaceInfo(
     val label: String,
     val isVpn: Boolean,
     val gateway: String? = null,
+    /** A physical Wi-Fi or Ethernet network, as opposed to a VPN or cellular. */
+    val isLan: Boolean = false,
 )

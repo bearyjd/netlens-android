@@ -8,6 +8,8 @@ import com.ventouxlabs.netlens.core.network.ConnectivityManagerNetworkInterfaceP
 import com.ventouxlabs.netlens.core.network.ConnectivityManagerNetworkMonitor
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceProvider
 import com.ventouxlabs.netlens.core.network.NetworkMonitor
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetectorImpl
 import javax.inject.Singleton
 
 @Module
@@ -25,4 +27,9 @@ abstract class NetworkModule {
     abstract fun bindNetworkInterfaceProvider(
         impl: ConnectivityManagerNetworkInterfaceProvider,
     ): NetworkInterfaceProvider
+
+    @Binds
+    abstract fun bindProbeInterceptionDetector(
+        impl: ProbeInterceptionDetectorImpl,
+    ): ProbeInterceptionDetector
 }

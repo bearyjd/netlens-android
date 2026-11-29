@@ -29,8 +29,11 @@ import com.ventouxlabs.netlens.core.data.model.KnownDeviceSearch
 import com.ventouxlabs.netlens.core.data.model.LanScanHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.LanScanInventoryEntry
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.network.NetworkInterfaceInfo
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceProvider
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.calculateNetworkAddress
+import com.ventouxlabs.netlens.core.network.firstHostAddress
 import com.ventouxlabs.netlens.core.scan.engine.ArpTableReader
 import com.ventouxlabs.netlens.core.scan.engine.DeviceDiscoveryPipeline
 import com.ventouxlabs.netlens.core.scan.engine.DeviceFingerprinter
@@ -83,6 +86,7 @@ class LanScanViewModel @Inject constructor(
     private val deviceInventoryRepository: DeviceInventoryRepository,
     private val scanLocationProvider: ScanLocationProvider,
     private val networkIdentity: NetworkIdentity,
+    private val interceptionDetector: ProbeInterceptionDetector,
     private val lanScanInventoryDao: LanScanInventoryDao? = null,
 ) : ViewModel() {
 
@@ -299,7 +303,7 @@ class LanScanViewModel @Inject constructor(
                 Triple(parsed.first, parsed.second, "${parsed.first}/${parsed.second}")
             }
             ScanRangeMode.AUTO -> {
-                val iface = networkInterfaceProvider.getActiveNetworkInterface()
+                val iface = autoScanInterface()
                 if (iface == null) {
                     _uiState.update { it.copy(error = "No active network connection") }
                     return
@@ -363,7 +367,11 @@ class LanScanViewModel @Inject constructor(
             // nothing (issue #152). Scope stays as tight as the network work: the DB writes below
             // stay outside it.
             var network = NetworkContext.NONE
+            var intercepted = false
             val boundToLanNetwork = lanNetworkBinder.withLanNetwork { bound ->
+                // Inside the binding: bound to the LAN, no VPN can answer for it.
+                intercepted = interceptionDetector.isIntercepted(firstHostAddress(subnet, prefixLength))
+                if (intercepted) return@withLanNetwork bound
                 // Read the network identity inside the binding too: outside it the default network is
                 // the VPN, whose gateway would name the tunnel rather than the LAN the devices are on.
                 val identityAtStart = if (ownInterfaceNetwork) {
@@ -416,6 +424,12 @@ class LanScanViewModel @Inject constructor(
                 bound
             }
 
+            // Nothing was swept, so there is nothing to show, record or add to the inventory.
+            if (intercepted) {
+                _uiState.update { it.copy(isScanning = false, emptyScanReason = EmptyScanReason.VPN_ANSWERING) }
+                return@launch
+            }
+
             // An empty result only means "nothing is out there" if the probes had a way out. When
             // the binder found no LAN network to bind to, they did not, and reporting that as an
             // empty network is the ambiguity users hit in #152. Finding anything at all proves a
@@ -434,6 +448,14 @@ class LanScanViewModel @Inject constructor(
             saveToHistory(scanStartedAt, location)
             deviceInventoryRepository.persistScan(_uiState.value.devices, networkId = null, network = network)
         }
+    }
+
+    // A VPN is the default network whenever one is up, and its subnet is the tunnel, not the LAN. An
+    // automatic scan means the local network; the VPN's own range stays available as a chip.
+    private fun autoScanInterface(): NetworkInterfaceInfo? {
+        val active = networkInterfaceProvider.getActiveNetworkInterface()
+        if (active?.isVpn != true) return active
+        return networkInterfaceProvider.getNetworkInterfaces().firstOrNull { it.isLan } ?: active
     }
 
     // [atStart] is null for a custom range that is not the LAN the process is bound to: only an
@@ -622,9 +644,14 @@ class LanScanViewModel @Inject constructor(
                     portResults = emptyList(),
                     enrichedResults = emptyList(),
                     error = null,
+                    blockedByVpn = false,
                 )
             }
             try {
+                if (interceptionDetector.isIntercepted(detail.device.ip)) {
+                    _hostDetail.update { it?.copy(isScanning = false, blockedByVpn = true) }
+                    return@launch
+                }
                 var scanned = 0
                 val total = ports.size
                 val rawBatch = mutableListOf<com.ventouxlabs.netlens.core.scan.model.PortResult>()
