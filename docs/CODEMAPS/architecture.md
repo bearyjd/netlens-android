@@ -14,7 +14,8 @@ app (single Activity)
 ├── widget              (Glance home screen widget; pure derivations extracted to
 │                        WidgetSnapshot.kt / WidgetRefresh.kt for JVM testing)
 ├── core:network        (connectivity, SSRF guard, ResultExporter, DisplayText.flatten —
-│                        sanitises network-supplied names at ingestion)
+│                        sanitises network-supplied names at ingestion; ProbeInterceptionDetector —
+│                        spots a VPN that answers probes itself, ask it before trusting a sweep)
 ├── core:data           (Room DB v16, 22 entities, 19 DAOs)
 ├── core:scan           (LAN scan engines + DeviceDiscoveryPipeline (Lite = background sweep,
 │                        Standard = foreground scan; owns device merge/fingerprint ordering;
@@ -31,7 +32,7 @@ app (single Activity)
 test-only, never on a runtime classpath (consumed via testImplementation):
   core:scan-testing     (Fake* engine doubles incl. FakePortScanner, FakeDeviceDiscoveryPipeline)
   core:data-testing     (FakeNetworkEventDao)
-  core:network-testing  (SsrfRedirectProbe)
+  core:network-testing  (SsrfRedirectProbe, FakeProbeInterceptionDetector)
 ```
 
 **Feature modules must not depend on each other.** The graph is flat: `feature:* → core:*`

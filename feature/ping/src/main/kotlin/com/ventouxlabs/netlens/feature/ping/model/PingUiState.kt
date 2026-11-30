@@ -14,4 +14,6 @@ data class PingUiState(
     val elapsedMs: Long = 0,
     val selectedCount: Int = 4,
     val resultTarget: PingTargetOptions? = null,
+    /** The active VPN answers probes itself, so a reply does not prove anything is at the address. */
+    val vpnAnswering: Boolean = false,
 )

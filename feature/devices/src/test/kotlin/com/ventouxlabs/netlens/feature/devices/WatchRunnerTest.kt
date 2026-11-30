@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.devices
 
+import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.scan.network.FakeNetworkIdentity
 import com.ventouxlabs.netlens.core.data.model.NetworkKeyAliasEntity
 import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
@@ -31,6 +32,7 @@ class WatchRunnerTest {
         oui: FakeOuiLookup = FakeOuiLookup(),
         repo: RecordingDeviceInventoryRepository = RecordingDeviceInventoryRepository(),
         keys: NetworkKeyCanonicalizer = InventoryFakes().networkKeys,
+        interception: FakeProbeInterceptionDetector = FakeProbeInterceptionDetector(),
     ) = WatchRunner(
         identity,
         watchedDao,
@@ -39,6 +41,7 @@ class WatchRunnerTest {
         ),
         repo,
         keys,
+        interception,
     ) to repo
 
     @Test
@@ -173,5 +176,18 @@ class WatchRunnerTest {
 
         assertEquals(null, fakes.networkKeys.currentIdentity(listOf(homeMacKey, otherId)))
         assertEquals(null, fakes.networkKeys.currentIdentity(listOf(otherId, homeMacKey)))
+    }
+
+    @Test
+    fun `a watched network behind a VPN that answers probes is not swept`() = runTest {
+        val identity = FakeNetworkIdentity().apply { gatewayMac = homeMac; subnet = "192.168.1.0/24" }
+        val watchedDao = FakeWatchedNetworkDao().also(::watchedHome)
+        val subnetScanner = FakeSubnetScanner().apply { devices = listOf(LanDevice(ip = "192.168.1.10")) }
+        val interception = FakeProbeInterceptionDetector().apply { intercepted = true }
+        val (r, repo) = runner(identity, watchedDao, subnetScanner, interception = interception)
+
+        assertEquals(WatchOutcome.VpnAnswering, r.run())
+        assertTrue(repo.calls.isEmpty())
+        assertEquals(listOf("192.168.1.1"), interception.checkedHosts)
     }
 }

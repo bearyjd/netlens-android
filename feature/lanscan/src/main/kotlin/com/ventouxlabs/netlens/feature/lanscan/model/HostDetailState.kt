@@ -16,4 +16,6 @@ data class HostDetailState(
     val enrichedOsConfidence: Int = 0,
     val fingerprintEvidence: List<String> = emptyList(),
     val error: String? = null,
+    /** The port scan did not run: the active VPN would have reported ports that are not open. */
+    val blockedByVpn: Boolean = false,
 )

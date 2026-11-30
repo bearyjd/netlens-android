@@ -542,7 +542,8 @@ internal fun ScanTabContent(
     // same way as LocationStatus.UNAVAILABLE. The scan did not fail, it simply had no route.
     // The ViewModel only sets this once a scan has finished, but guard on isScanning anyway so a
     // stale reason can never surface mid-scan.
-    if (uiState.emptyScanReason == EmptyScanReason.NETWORK_UNREACHABLE &&
+    val emptyScanReason = uiState.emptyScanReason
+    if (emptyScanReason != null &&
         uiState.devices.isEmpty() &&
         !uiState.isScanning &&
         uiState.error == null
@@ -566,7 +567,12 @@ internal fun ScanTabContent(
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
-                    text = stringResource(R.string.lanscan_empty_scan_unreachable),
+                    text = stringResource(
+                        when (emptyScanReason) {
+                            EmptyScanReason.NETWORK_UNREACHABLE -> R.string.lanscan_empty_scan_unreachable
+                            EmptyScanReason.VPN_ANSWERING -> R.string.lanscan_scan_blocked_vpn
+                        },
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                 )

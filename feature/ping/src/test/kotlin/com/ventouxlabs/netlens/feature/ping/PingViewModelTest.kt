@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.ping
 
+import kotlinx.coroutines.CompletableDeferred
+import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
@@ -38,6 +40,7 @@ class PingViewModelTest {
     private lateinit var viewModel: PingViewModel
     private lateinit var fakePingHistoryDao: FakePingHistoryDao
     private lateinit var fakeServiceController: FakePingServiceController
+    private val interception = FakeProbeInterceptionDetector()
 
     private class FakePingHistoryDao : PingHistoryDao {
         val inserted = mutableListOf<PingHistoryEntry>()
@@ -72,7 +75,7 @@ class PingViewModelTest {
         fakePinger = FakePinger()
         fakePingHistoryDao = FakePingHistoryDao()
         fakeServiceController = FakePingServiceController()
-        viewModel = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, SavedStateHandle())
+        viewModel = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception)
     }
 
     @AfterEach
@@ -132,7 +135,7 @@ class PingViewModelTest {
     @Test
     fun `reapplying a deep link during restoration preserves the opened target options`() = runTest {
         val savedState = SavedStateHandle()
-        val linked = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, savedState)
+        val linked = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, savedState, interception)
         linked.applyInitialHost("from-link.local")
         assertEquals("from-link.local", linked.state.value.host)
         assertTrue(linked.loadTarget(PingTargetOptions("saved.local", 16)))
@@ -140,7 +143,7 @@ class PingViewModelTest {
         linked.applyInitialHost("from-link.local")
         assertEquals(PingUiState(host = "saved.local", selectedCount = 16), linked.state.value)
 
-        val restored = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, savedState)
+        val restored = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, savedState, interception)
         restored.applyInitialHost("from-link.local")
         assertEquals(PingUiState(host = "saved.local", selectedCount = 16), restored.state.value)
         assertTrue(fakePingHistoryDao.inserted.isEmpty())
@@ -677,6 +680,58 @@ class PingViewModelTest {
         assertEquals((51..150).toList(), state.results.map { it.sequenceNumber })
         assertEquals(150, state.totalSent)
         assertEquals(150, state.totalReceived)
+    }
+
+    @Test
+    fun `a run under a VPN that answers probes is flagged, in the export too`() = runTest {
+        interception.intercepted = true
+
+        viewModel.startPing("192.168.1.250", 1)
+
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertTrue(viewModel.buildExportText().contains("replies may be fake"))
+        assertEquals(listOf("192.168.1.250"), interception.checkedHosts)
+    }
+
+    @Test
+    fun `an honest run carries no warning, even after a flagged one`() = runTest {
+        interception.intercepted = true
+        viewModel.startPing("192.168.1.250", 1)
+        interception.intercepted = false
+
+        viewModel.startPing("192.168.1.1", 1)
+
+        assertFalse(viewModel.state.value.vpnAnswering)
+        assertFalse(viewModel.buildExportText().contains("replies may be fake"))
+    }
+
+    @Test
+    fun `a check that finishes after the next run started does not flag it`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        interception.intercepted = true
+        interception.gate = slow
+        viewModel.startPing("192.168.1.250", 1)
+        interception.intercepted = false
+        interception.gate = null
+        viewModel.startPing("192.168.1.1", 1)
+        interception.intercepted = true
+
+        slow.complete(Unit)
+
+        assertFalse(viewModel.state.value.vpnAnswering)
+    }
+
+    @Test
+    fun `opening a saved target drops a pending warning`() = runTest {
+        val slow = CompletableDeferred<Unit>()
+        interception.intercepted = true
+        interception.gate = slow
+        viewModel.startPing("192.168.1.250", 1)
+
+        viewModel.loadTarget(PingTargetOptions("example.com", 4))
+        slow.complete(Unit)
+
+        assertFalse(viewModel.state.value.vpnAnswering)
     }
 }
 

@@ -40,4 +40,5 @@
     <string name="ping_target_remove_failed">Couldn’t remove this target. Try again.</string>
     <string name="ping_target_continuous">%1$s · Continuous</string>
     <string name="ping_target_fixed">%1$s · %2$d packets</string>
+    <string name="ping_warning_vpn_answering">The active VPN answers network probes itself, so replies may be fake: an address with nothing at it can still appear to respond. Let this app or the target bypass the VPN, or turn it off, to confirm.</string>
 </resources>

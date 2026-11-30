@@ -20,4 +20,5 @@ dependencies {
     // FakeOuiLookup and FakeSubnetScanner; they drifted weaker than :core:scan's originals.
     testImplementation(project(":core:scan-testing"))
     testImplementation(project(":core:data-testing"))
+    testImplementation(project(":core:network-testing"))
 }
