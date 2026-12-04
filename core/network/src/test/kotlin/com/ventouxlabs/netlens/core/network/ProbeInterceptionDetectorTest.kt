@@ -271,6 +271,27 @@ class ProbeInterceptionDetectorTest {
     }
 
     @Test
+    fun `the other host of a two-host range decides when one is the phone`() = runBlocking {
+        for (own in listOf("10.111.222.1", "10.111.222.2")) {
+            val detector = detector(ownAddresses = setOf(InetAddress.getByName(own)))
+
+            assertTrue(detector.isRangeIntercepted(own, 30), own)
+            assertTrue(detector.routesRangeThroughVpn(own, 30), own)
+        }
+    }
+
+    @Test
+    fun `a two-host range is not reported when the host beside the phone is left out`() = runBlocking {
+        val detector = detector(
+            routes = testRanges + route("10.111.222.1", 32),
+            ownAddresses = setOf(InetAddress.getByName("10.111.222.1")),
+        )
+
+        assertFalse(detector.isRangeIntercepted("10.111.222.1", 30))
+        assertFalse(detector.routesRangeThroughVpn("10.111.222.1", 30))
+    }
+
+    @Test
     fun `an honest VPN carries a range without intercepting it`() = runBlocking {
         val detector = detector(answers = { false })
 

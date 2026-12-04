@@ -57,12 +57,19 @@ interface ProbeInterceptionDetector {
      * determined.
      */
     suspend fun routesThroughVpn(host: String): Boolean
+
+    /**
+     * True when [address], an IP address literal, is delivered without leaving the phone, so neither
+     * question above applies to it. False when this cannot be determined.
+     */
+    suspend fun staysOnThePhone(address: String): Boolean
 }
 
 /**
  * [ProbeInterceptionDetector.isIntercepted] for a whole IPv4 range: true when it holds for most of
  * the range's [spreadHostAddresses], so that one host which a VPN excludes or routes specially
- * neither blocks nor passes the range.
+ * neither blocks nor passes the range. The phone's own addresses get no say: in a /30 one of the
+ * two hosts can be the phone, which would otherwise leave no possible majority.
  */
 suspend fun ProbeInterceptionDetector.isRangeIntercepted(ip: String, prefixLength: Int): Boolean =
     holdsForMost(spreadHostAddresses(ip, prefixLength)) { isIntercepted(it) }
@@ -71,9 +78,16 @@ suspend fun ProbeInterceptionDetector.isRangeIntercepted(ip: String, prefixLengt
 suspend fun ProbeInterceptionDetector.routesRangeThroughVpn(ip: String, prefixLength: Int): Boolean =
     holdsForMost(spreadHostAddresses(ip, prefixLength)) { routesThroughVpn(it) }
 
-/** True when [check] holds for more than half of [hosts]. The checks run concurrently. */
-private suspend fun holdsForMost(hosts: List<String>, check: suspend (String) -> Boolean): Boolean = coroutineScope {
-    val verdicts = hosts.map { async { check(it) } }.awaitAll()
+/**
+ * True when [check] holds for more than half of those [hosts] that are not the phone itself. The
+ * checks run concurrently.
+ */
+private suspend fun ProbeInterceptionDetector.holdsForMost(
+    hosts: List<String>,
+    check: suspend (String) -> Boolean,
+): Boolean = coroutineScope {
+    val others = hosts.filterNot { staysOnThePhone(it) }
+    val verdicts = others.map { async { check(it) } }.awaitAll()
     verdicts.count { it } * 2 > verdicts.size
 }
 
@@ -118,6 +132,10 @@ class ProbeInterceptionDetectorImpl internal constructor(
 
     override suspend fun routesThroughVpn(host: String): Boolean = determine {
         defaultNetwork()?.addressesInVpn(host)?.isNotEmpty() == true
+    }
+
+    override suspend fun staysOnThePhone(address: String): Boolean = determine {
+        InetAddress.getByName(address).staysOnThePhone(ownAddresses())
     }
 
     private suspend fun determine(check: suspend () -> Boolean): Boolean = withContext(dispatcher) {
