@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Saved Ping targets.** Save a completed Ping run under a name, then open it later to fill in the
+  host and the packet count or continuous mode. Nothing runs until you tap Ping.
+- **Saved DNS queries.** Save the domain and record types from a completed lookup under a name, then
+  open it from the DNS toolbar to fill in the form. The lookup uses your current resolver setting.
+- Saved targets and queries are kept when History is cleared or old entries are removed.
+
 ### Fixed
 - **False results under VPNs that answer probes themselves, such as RethinkDNS** (#236). Where
   NetLens detects such a VPN, it no longer presents its answers as real:
