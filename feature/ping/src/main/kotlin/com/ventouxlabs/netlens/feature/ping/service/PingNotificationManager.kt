@@ -22,19 +22,23 @@ class PingNotificationManager(private val context: Context) {
             .createNotificationChannel(channel)
     }
 
-    fun buildNotification(host: String, sent: Int, lossPercent: Float): Notification {
+    fun buildNotification(host: String, sent: Int, lossPercent: Float, vpnAnswered: Boolean = false): Notification {
         val stopIntent = Intent(context, ContinuousPingService::class.java)
             .setAction(ACTION_STOP)
         val stopPendingIntent = PendingIntent.getService(
             context, 0, stopIntent, PendingIntent.FLAG_IMMUTABLE,
         )
 
+        val text = if (vpnAnswered) {
+            context.getString(R.string.ping_notification_text_vpn, sent)
+        } else {
+            context.getString(R.string.ping_notification_text, sent, "%.0f".format(lossPercent))
+        }
+
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_ping_notification)
             .setContentTitle(context.getString(R.string.ping_notification_title, host))
-            .setContentText(
-                context.getString(R.string.ping_notification_text, sent, "%.0f".format(lossPercent)),
-            )
+            .setContentText(text)
             .setOngoing(true)
             .setSilent(true)
             .addAction(

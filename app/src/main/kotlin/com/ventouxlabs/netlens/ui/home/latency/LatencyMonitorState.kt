@@ -10,6 +10,8 @@ data class LatencyMonitorState(
     val isExpanded: Boolean = true,
     val isConfiguring: Boolean = false,
     val error: String? = null,
+    /** A VPN answers probes itself, so no latency is recorded. */
+    val vpnAnswering: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_HOST = "1.1.1.1"

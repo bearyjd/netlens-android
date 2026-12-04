@@ -10,6 +10,8 @@ data class DevicesUiState(
     val watchedNetworks: List<WatchedNetworkEntity> = emptyList(),
     val cadence: WatchCadence = WatchCadence.DEFAULT,
     val masterWatchEnabled: Boolean = false,
+    /** The `watchSkippedByVpn` preference: a VPN kept the last background sweep from checking. */
+    val watchSkippedByVpn: Boolean = false,
     /** The `autoMergeDevices` preference; null until it has loaded, so a stored "off" never shows as on. */
     val autoMergeEnabled: Boolean? = null,
     val selectedDeviceId: Long? = null,
@@ -37,4 +39,8 @@ data class DevicesUiState(
     @param:StringRes val suggestionMessage: Int? = null,
     /** Transient string-resource id for a watch-add failure; shown once then cleared. */
     @param:StringRes val watchError: Int? = null,
-)
+) {
+    /** Said only while a watch looks switched on; with it off, a skipped sweep is no surprise. */
+    val showWatchSkippedByVpn: Boolean
+        get() = watchSkippedByVpn && masterWatchEnabled && watchedNetworks.any { it.watchEnabled }
+}

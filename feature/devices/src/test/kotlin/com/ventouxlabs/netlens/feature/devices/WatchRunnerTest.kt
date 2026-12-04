@@ -17,8 +17,17 @@ import com.ventouxlabs.netlens.core.scan.network.NetworkKeyCanonicalizer
 import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey.Kind
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey
+import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
+import com.ventouxlabs.netlens.core.data.testing.FakeDataStore
+import com.ventouxlabs.netlens.core.data.testing.FakeKeyValueStore
+import com.ventouxlabs.netlens.core.scan.engine.LanNetworkBinder
+import com.ventouxlabs.netlens.core.scan.engine.SubnetScanner
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -27,12 +36,13 @@ class WatchRunnerTest {
     private fun runner(
         identity: FakeNetworkIdentity,
         watchedDao: FakeWatchedNetworkDao,
-        subnetScanner: FakeSubnetScanner = FakeSubnetScanner(),
+        subnetScanner: SubnetScanner = FakeSubnetScanner(),
         arp: FakeArpTableReader = FakeArpTableReader(),
         oui: FakeOuiLookup = FakeOuiLookup(),
         repo: RecordingDeviceInventoryRepository = RecordingDeviceInventoryRepository(),
         keys: NetworkKeyCanonicalizer = InventoryFakes().networkKeys,
         interception: FakeProbeInterceptionDetector = FakeProbeInterceptionDetector(),
+        preferences: UserPreferencesRepository = preferences(),
     ) = WatchRunner(
         identity,
         watchedDao,
@@ -42,7 +52,14 @@ class WatchRunnerTest {
         repo,
         keys,
         interception,
+        preferences,
     ) to repo
+
+    private fun preferences() = UserPreferencesRepository(FakeDataStore(), FakeKeyValueStore())
+
+    private fun homeIdentity() = FakeNetworkIdentity().apply { gatewayMac = homeMac; subnet = "192.168.1.0/24" }
+
+    private fun oneDevice() = FakeSubnetScanner().apply { devices = listOf(LanDevice(ip = "192.168.1.10")) }
 
     @Test
     fun `unresolvable gateway is a no-op`() = runTest {
@@ -178,16 +195,112 @@ class WatchRunnerTest {
         assertEquals(null, fakes.networkKeys.currentIdentity(listOf(otherId, homeMacKey)))
     }
 
-    @Test
-    fun `a watched network behind a VPN that answers probes is not swept`() = runTest {
-        val identity = FakeNetworkIdentity().apply { gatewayMac = homeMac; subnet = "192.168.1.0/24" }
-        val watchedDao = FakeWatchedNetworkDao().also(::watchedHome)
-        val subnetScanner = FakeSubnetScanner().apply { devices = listOf(LanDevice(ip = "192.168.1.10")) }
-        val interception = FakeProbeInterceptionDetector().apply { intercepted = true }
-        val (r, repo) = runner(identity, watchedDao, subnetScanner, interception = interception)
+    private val rangeSamples = listOf("192.168.1.1", "192.168.1.127", "192.168.1.254")
 
-        assertEquals(WatchOutcome.VpnAnswering, r.run())
+    /** A sweep that records whether it ran, running [during] part-way through. */
+    private class RecordingSweep(private val during: () -> Unit = {}) : SubnetScanner {
+        var runs = 0
+        override fun scan(subnet: String, prefixLength: Int): Flow<LanDevice> = flow {
+            runs++
+            during()
+            emit(LanDevice(ip = "192.168.1.10"))
+        }
+    }
+
+    @Test
+    fun `a watch behind a VPN that answers probes is not swept, and says so`() = runTest {
+        val watchedDao = FakeWatchedNetworkDao().also(::watchedHome)
+        val interception = FakeProbeInterceptionDetector().apply { intercepted = true }
+        val sweep = RecordingSweep()
+        val preferences = preferences()
+        val (r, repo) = runner(homeIdentity(), watchedDao, sweep, interception = interception, preferences = preferences)
+
+        assertEquals(WatchOutcome.SkippedByVpn, r.run())
+        assertEquals(0, sweep.runs)
         assertTrue(repo.calls.isEmpty())
-        assertEquals(listOf("192.168.1.1"), interception.checkedHosts)
+        assertEquals(rangeSamples, interception.routeCheckedHosts)
+        assertTrue(preferences.watchSkippedByVpn.first())
+    }
+
+    @Test
+    fun `a watch whose range a VPN carries is not swept, and says so`() = runTest {
+        val watchedDao = FakeWatchedNetworkDao().also(::watchedHome)
+        val interception = FakeProbeInterceptionDetector().apply { throughVpn = true }
+        val sweep = RecordingSweep()
+        val preferences = preferences()
+        val (r, repo) = runner(homeIdentity(), watchedDao, sweep, interception = interception, preferences = preferences)
+
+        assertEquals(WatchOutcome.SkippedByVpn, r.run())
+        assertEquals(0, sweep.runs)
+        assertTrue(repo.calls.isEmpty())
+        assertEquals(rangeSamples, interception.routeCheckedHosts)
+        assertTrue(preferences.watchSkippedByVpn.first())
+    }
+
+    @Test
+    fun `a skipped run leaves an earlier skipped notice in place`() = runTest {
+        val watchedDao = FakeWatchedNetworkDao().also(::watchedHome)
+        val interception = FakeProbeInterceptionDetector().apply { throughVpn = true }
+        val preferences = preferences().apply { setWatchSkippedByVpn(true) }
+        // The far side of the VPN holds nothing, which must not count as having checked the network.
+        val (r, repo) = runner(
+            homeIdentity(), watchedDao, FakeSubnetScanner(), interception = interception, preferences = preferences,
+        )
+
+        assertEquals(WatchOutcome.SkippedByVpn, r.run())
+        assertTrue(repo.calls.isEmpty())
+        assertTrue(preferences.watchSkippedByVpn.first())
+    }
+
+    @Test
+    fun `results are discarded when a VPN takes over the range during the sweep`() = runTest {
+        val watchedDao = FakeWatchedNetworkDao().also(::watchedHome)
+        val interception = FakeProbeInterceptionDetector()
+        val sweep = RecordingSweep(during = { interception.intercepted = true })
+        val preferences = preferences()
+        val (r, repo) = runner(homeIdentity(), watchedDao, sweep, interception = interception, preferences = preferences)
+
+        assertEquals(WatchOutcome.SkippedByVpn, r.run())
+        assertEquals(1, sweep.runs)
+        assertTrue(repo.calls.isEmpty())
+        assertTrue(preferences.watchSkippedByVpn.first())
+    }
+
+    @Test
+    fun `a sweep that stays off any VPN is attributed to the watched network`() = runTest {
+        val watchedDao = FakeWatchedNetworkDao().also(::watchedHome)
+        val (r, repo) = runner(homeIdentity(), watchedDao, oneDevice())
+
+        assertEquals(WatchOutcome.Swept(1), r.run())
+        assertEquals(7L, repo.calls.single().networkId)
+        assertTrue(repo.calls.single().network.keys.isNotEmpty())
+    }
+
+    // A binding is process-wide. Taken unprompted it would move whatever else the app is doing,
+    // such as a widget refresh or a speed test, out of a VPN that allows bypass.
+    @Test
+    fun `the background watch cannot bind the process to the LAN`() {
+        val dependencies = WatchRunner::class.java.constructors.flatMap { it.parameterTypes.toList() }
+
+        assertFalse(LanNetworkBinder::class.java in dependencies)
+    }
+
+    @Test
+    fun `a successful sweep clears the skipped notice`() = runTest {
+        val watchedDao = FakeWatchedNetworkDao().also(::watchedHome)
+        val preferences = preferences().apply { setWatchSkippedByVpn(true) }
+        val (r, _) = runner(homeIdentity(), watchedDao, oneDevice(), preferences = preferences)
+
+        assertEquals(WatchOutcome.Swept(1), r.run())
+        assertFalse(preferences.watchSkippedByVpn.first())
+    }
+
+    @Test
+    fun `a run that sweeps nothing leaves the skipped notice alone`() = runTest {
+        val preferences = preferences().apply { setWatchSkippedByVpn(true) }
+        val (r, _) = runner(homeIdentity(), FakeWatchedNetworkDao(), preferences = preferences)
+
+        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertTrue(preferences.watchSkippedByVpn.first())
     }
 }

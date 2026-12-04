@@ -20,9 +20,15 @@ package com.ventouxlabs.netlens.core.scan.engine
  *
  * **The cost, stated plainly:** the binding applies to the whole process for the duration of the
  * block, so any unrelated network work running concurrently (endpoint monitor, widget refresh) is
- * pinned to the LAN transport too, and will fail if it needed the VPN. A scan is bounded and
- * short, and the previous binding is always restored, but this is a real trade rather than a free
- * fix. Keep the block as small as the scan itself.
+ * pinned to the LAN transport too. If it needed the VPN it fails or, where the VPN allows bypass,
+ * goes out outside the tunnel. A scan is bounded and short, and the original binding is always
+ * restored, but this is a real trade rather than a free fix. Keep the block as small as the scan
+ * itself, and take it only for work the user started: background work must not, since nobody
+ * asked for the rest of the app to leave the VPN at that moment.
+ *
+ * Because the binding is process-wide, work outside a block cannot rely on it: it ends whenever the
+ * last holder leaves. Code that is not inside its own successful block has to treat its sockets as
+ * unbound.
  *
  * A caution for anyone diagnosing this class of bug: `ip route get <lan-ip> uid <app-uid>` reports
  * the Wi-Fi interface even while the app's sockets are bound to the VPN. It models an *unbound*
@@ -32,8 +38,15 @@ package com.ventouxlabs.netlens.core.scan.engine
 interface LanNetworkBinder {
 
     /**
-     * Binds the process to a non-VPN local network, runs [block], then restores the previous
-     * binding — including when [block] throws.
+     * Binds the process to a non-VPN local network and runs [block], releasing the binding when it
+     * ends — including when [block] throws or is cancelled.
+     *
+     * Safe to call while other blocks are running. They share one binding, which stays until the
+     * last of them leaves; only then is the binding from before the first one restored. `bound` is
+     * this caller's own answer at the moment its block starts. A caller that arrives after a failed
+     * attempt tries again, so a block that was told false can find the process bound part-way
+     * through by a later caller. If the held network disappears and a later caller binds a new one,
+     * the earlier blocks move to it as well.
      *
      * Falls back to running [block] unbound when no local network is available, so a scan on a
      * device with no Wi-Fi behaves exactly as it did before rather than failing outright. That

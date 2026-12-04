@@ -211,6 +211,15 @@ internal fun TracerouteContent(
             )
         }
 
+        if (state.vpnAnswering) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.traceroute_blocked_vpn),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
 
         LazyColumn(

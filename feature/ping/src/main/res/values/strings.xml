@@ -24,6 +24,7 @@
     <string name="ping_notification_channel_desc">Shows status while ping is running in the background</string>
     <string name="ping_notification_title">Pinging %1$s</string>
     <string name="ping_notification_text">%1$d sent, %2$s%% loss</string>
+    <string name="ping_notification_text_vpn">Replies may be fake: a VPN answered probes (%1$d sent)</string>
     <string name="ping_notification_stop">Stop</string>
     <string name="ping_suggestion_host" translatable="false">8.8.8.8</string>
     <string name="ping_action_use_example">Use example %1$s</string>
@@ -40,5 +41,7 @@
     <string name="ping_target_remove_failed">Couldn’t remove this target. Try again.</string>
     <string name="ping_target_continuous">%1$s · Continuous</string>
     <string name="ping_target_fixed">%1$s · %2$d packets</string>
-    <string name="ping_warning_vpn_answering">The active VPN answers network probes itself, so replies may be fake: an address with nothing at it can still appear to respond. Let this app or the target bypass the VPN, or turn it off, to confirm.</string>
+    <string name="ping_warning_vpn_answering">The active VPN answers network probes itself, so replies may be fake: an address with nothing at it can still appear to respond. Let this app or the target bypass the VPN, or turn it off, to confirm. This run is not saved to History.</string>
+    <string name="ping_warning_vpn_answered_earlier">A VPN answered network probes itself earlier in this run, so some of these replies may be fake. This run is not saved to History.</string>
+    <string name="ping_export_warning_vpn_answered">Warning: a VPN answered probes itself during this run, so replies may be fake.</string>
 </resources>

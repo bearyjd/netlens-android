@@ -124,7 +124,7 @@ class DevicesViewModel @Inject constructor(
                 .collect { next ->
                 val previous = _uiState.value.selectedDevice?.takeIf { it.id == next.selectedDeviceId }
                 val vanished = next.selectedDeviceId != null && next.selectedDevice == null && previous != null
-                // Preserve cadence/masterWatchEnabled/autoMergeEnabled (folded in below from preferences), the
+                // Preserve cadence/masterWatchEnabled/watchSkippedByVpn/autoMergeEnabled (folded in below from preferences), the
                 // suggestion state (own collector below) and the transient errors, which are set by
                 // user actions rather than these flows. This state is rebuilt from scratch on every
                 // search keystroke, so anything not copied here would vanish.
@@ -132,6 +132,7 @@ class DevicesViewModel @Inject constructor(
                     next.copy(
                         cadence = it.cadence,
                         masterWatchEnabled = it.masterWatchEnabled,
+                        watchSkippedByVpn = it.watchSkippedByVpn,
                         autoMergeEnabled = it.autoMergeEnabled,
                         suggestions = it.suggestions,
                         suggestionsOpen = it.suggestionsOpen,
@@ -171,6 +172,11 @@ class DevicesViewModel @Inject constructor(
                 _uiState.update {
                     it.copy(cadence = cadence, masterWatchEnabled = master, autoMergeEnabled = autoMerge)
                 }
+            }
+        }
+        viewModelScope.launch {
+            userPreferences.watchSkippedByVpn.collect { skipped ->
+                _uiState.update { it.copy(watchSkippedByVpn = skipped) }
             }
         }
     }

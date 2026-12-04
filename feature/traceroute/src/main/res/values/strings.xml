@@ -11,6 +11,7 @@
     <string name="traceroute_button_trace">Trace</string>
     <string name="traceroute_button_stop">Stop</string>
     <string name="traceroute_cd_copy_inline">Copy results</string>
+    <string name="traceroute_blocked_vpn">No trace results. The active VPN answers network probes itself, so the first hop would look like the destination. Let this app or the target bypass the VPN, or turn it off, then trace again.</string>
     <string name="traceroute_geo_loading">Resolving locations…</string>
     <string name="traceroute_anomaly_latency_spike">Latency spike</string>
     <string name="traceroute_anomaly_geo_jump">Geographic jump</string>

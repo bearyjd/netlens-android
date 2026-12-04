@@ -29,6 +29,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.core.ktx)
 
+    testImplementation(project(":core:network-testing"))
     testImplementation(libs.junit5.api)
     testRuntimeOnly(libs.junit5.engine)
 

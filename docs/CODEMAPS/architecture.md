@@ -15,11 +15,14 @@ app (single Activity)
 │                        WidgetSnapshot.kt / WidgetRefresh.kt for JVM testing)
 ├── core:network        (connectivity, SSRF guard, ResultExporter, DisplayText.flatten —
 │                        sanitises network-supplied names at ingestion; ProbeInterceptionDetector —
-│                        spots a VPN that answers probes itself, ask it before trusting a sweep)
+│                        spots a VPN that answers probes itself, ask it before trusting unbound probes;
+│                        both its answers describe unbound traffic)
 ├── core:data           (Room DB v16, 22 entities, 19 DAOs)
 ├── core:scan           (LAN scan engines + DeviceDiscoveryPipeline (Lite = background sweep,
 │                        Standard = foreground scan; owns device merge/fingerprint ordering;
 │                        callers own LAN binding and network identity)
+│                        + LanNetworkBinder (process-wide, reference-counted, singleton;
+│                        user-started scans only, never background work)
 │                        + DeviceInventoryRepository + NewDeviceNotifier
 │                        + port/service domain: PortScanner, PortResult, PortRiskLevel,
 │                        WellKnownPorts, ServiceLauncher, ServiceIntentLauncher)

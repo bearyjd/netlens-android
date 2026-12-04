@@ -3,10 +3,12 @@ package com.ventouxlabs.netlens.ui.home.latency
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +16,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.sqrt
@@ -22,6 +25,7 @@ import kotlin.math.sqrt
 class LatencyMonitorViewModel @Inject constructor(
     private val pinger: Pinger,
     private val preferences: UserPreferencesRepository,
+    private val interceptionDetector: ProbeInterceptionDetector,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LatencyMonitorState())
@@ -57,20 +61,35 @@ class LatencyMonitorViewModel @Inject constructor(
         if (pingJob?.isActive == true && currentPingHost == host) return
         stopPinging()
         currentPingHost = host
-        _state.update { it.copy(dataPoints = emptyList(), summary = null, error = null, isRunning = true) }
+        _state.update {
+            it.copy(dataPoints = emptyList(), summary = null, error = null, vpnAnswering = false, isRunning = true)
+        }
         pingJob = viewModelScope.launch {
+            // Before the first reply, so that a fabricated figure is never shown. Resuming the
+            // screen restarts this, which covers a VPN turned on while the app was left.
+            checkInterception(host)
+            val rechecks = launch {
+                while (isActive) {
+                    delay(VPN_RECHECK_INTERVAL_MS)
+                    checkInterception(host)
+                }
+            }
             pinger.pingContinuous(host)
                 .catch { e ->
                     if (e is CancellationException) throw e
                     _state.update { it.copy(error = e.message ?: "Ping failed", isRunning = false) }
                 }
-                .onCompletion { _state.update { it.copy(isRunning = false) } }
+                .onCompletion {
+                    rechecks.cancel()
+                    _state.update { it.copy(isRunning = false) }
+                }
                 .collect { result ->
                     val point = LatencyDataPoint(
                         timestampMs = System.currentTimeMillis(),
                         latencyMs = if (result.isTimeout) null else result.latencyMs,
                     )
                     _state.update { current ->
+                        if (current.vpnAnswering) return@update current
                         val newPoints = (current.dataPoints + point)
                             .takeLast(LatencyMonitorState.MAX_DATA_POINTS)
                         current.copy(
@@ -80,6 +99,18 @@ class LatencyMonitorViewModel @Inject constructor(
                         )
                     }
                 }
+        }
+    }
+
+    /** Under a VPN that answers probes itself there is no latency to show, past or present. */
+    private suspend fun checkInterception(host: String) {
+        val intercepted = interceptionDetector.isIntercepted(host)
+        _state.update {
+            if (intercepted) {
+                it.copy(vpnAnswering = true, dataPoints = emptyList(), summary = null)
+            } else {
+                it.copy(vpnAnswering = false)
+            }
         }
     }
 
@@ -141,6 +172,11 @@ class LatencyMonitorViewModel @Inject constructor(
     override fun onCleared() {
         stopPinging()
         super.onCleared()
+    }
+
+    private companion object {
+        /** Matches the re-check interval of a continuous run in the Ping tool. */
+        const val VPN_RECHECK_INTERVAL_MS = 30_000L
     }
 }
 

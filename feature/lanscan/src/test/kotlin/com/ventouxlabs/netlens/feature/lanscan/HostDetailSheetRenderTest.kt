@@ -117,6 +117,11 @@ class HostDetailSheetRenderTest {
     }
 
     @Test
+    fun `a port scan blocked by an answering VPN renders its message and retry`() {
+        render(HostDetailState(device = LanDevice(ip = "192.168.1.10"), blockedByVpn = true))
+    }
+
+    @Test
     fun `an error renders`() {
         render(
             HostDetailState(

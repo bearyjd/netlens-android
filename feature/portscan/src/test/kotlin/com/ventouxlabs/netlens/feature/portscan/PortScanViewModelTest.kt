@@ -34,11 +34,13 @@ class PortScanViewModelTest {
     private lateinit var fakePortScanner: FakePortScanner
     private lateinit var viewModel: PortScanViewModel
 
+    private val recordedHistory = mutableListOf<PortScanHistoryEntry>()
+
     private val fakePortScanHistoryDao = object : PortScanHistoryDao {
         override fun getRecent(limit: Int): kotlinx.coroutines.flow.Flow<List<PortScanHistoryEntry>> = kotlinx.coroutines.flow.flowOf(emptyList())
         override fun search(query: String, limit: Int): kotlinx.coroutines.flow.Flow<List<PortScanHistoryEntry>> = kotlinx.coroutines.flow.flowOf(emptyList())
         override suspend fun getById(id: Long): PortScanHistoryEntry? = null
-        override suspend fun insert(entry: PortScanHistoryEntry) {}
+        override suspend fun insert(entry: PortScanHistoryEntry) { recordedHistory.add(entry) }
         override suspend fun deleteById(id: Long) {}
         override suspend fun deleteOlderThan(before: Long) {}
         override suspend fun deleteAll() {}
@@ -294,6 +296,25 @@ class PortScanViewModelTest {
         assertFalse(state.isScanning)
         assertEquals(UiText.Resource(R.string.portscan_error_vpn_answering), state.error)
         assertEquals(listOf("192.168.1.1"), interception.checkedHosts)
+    }
+
+    @Test
+    fun `an intercepted scan writes no history`() = runTest {
+        interception.intercepted = true
+        fakePortScanner.results = listOf(PortResult(port = 80, serviceName = "HTTP", isOpen = true, latencyMs = 1))
+
+        viewModel.scan("192.168.1.1", listOf(80))
+
+        assertTrue(recordedHistory.isEmpty())
+    }
+
+    @Test
+    fun `an honest scan writes history`() = runTest {
+        fakePortScanner.results = listOf(PortResult(port = 80, serviceName = "HTTP", isOpen = true, latencyMs = 1))
+
+        viewModel.scan("192.168.1.1", listOf(80))
+
+        assertEquals(listOf("192.168.1.1"), recordedHistory.map { it.host })
     }
 }
 

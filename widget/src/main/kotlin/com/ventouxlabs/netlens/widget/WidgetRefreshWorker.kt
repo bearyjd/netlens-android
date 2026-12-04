@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.VpnState
 import com.ventouxlabs.netlens.core.network.WPA3_TRANSITION_SCORE
 import com.ventouxlabs.netlens.core.network.isWpa3TransitionMode
@@ -22,6 +23,7 @@ import com.ventouxlabs.netlens.widget.model.WidgetIpResponse
 import com.ventouxlabs.netlens.widget.util.DnsLeakDetector
 import com.ventouxlabs.netlens.widget.util.NetworkCollector
 import com.ventouxlabs.netlens.widget.util.PingMeasurement
+import com.ventouxlabs.netlens.widget.util.measureWidgetLatency
 import com.ventouxlabs.netlens.widget.util.gateSsidForTransport
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -52,6 +54,7 @@ class WidgetRefreshWorker(
     interface WorkerEntryPoint {
         fun lanScanHistoryDao(): LanScanHistoryDao
         fun userPreferencesRepository(): UserPreferencesRepository
+        fun probeInterceptionDetector(): ProbeInterceptionDetector
     }
 
     override suspend fun doWork(): Result {
@@ -140,15 +143,12 @@ class WidgetRefreshWorker(
                 null
             }
 
-            val latencyMs = if (isConnected) {
-                try {
-                    measureLatency()
-                } catch (_: Exception) {
-                    -1L
-                }
-            } else {
-                -1L
-            }
+            val latency = measureWidgetLatency(
+                isConnected = isConnected,
+                detector = entryPoint.probeInterceptionDetector(),
+                tcpConnectMs = ::measureTcpConnectMs,
+                pingMs = { host -> PingMeasurement.measure(host)?.also { PingMeasurement.record(it) } },
+            )
 
             val collected = NetworkCollector.collect(appContext)
 
@@ -167,12 +167,6 @@ class WidgetRefreshWorker(
                 dnsServers, isVpnActive, collected.vpnInterfaceName, null,
             )
 
-            val pingResult = if (isConnected) {
-                PingMeasurement.measure()?.also { PingMeasurement.record(it) }
-            } else {
-                null
-            }
-
             val snapshot = WidgetSnapshot(
                 isConnected = isConnected,
                 ssid = ssid,
@@ -180,8 +174,8 @@ class WidgetRefreshWorker(
                 score = score,
                 ipDisplay = resolveIpDisplay(ipData),
                 ipConsentGranted = consentGranted,
-                latencyMs = latencyMs,
-                pingMs = pingResult ?: -1,
+                latencyMs = latency.tcpMs,
+                pingMs = latency.pingMs,
                 deviceCount = deviceCount,
                 vpnState = vpnState,
                 favoriteRoutes = favoriteRoutes,
@@ -364,10 +358,10 @@ private suspend fun fetchIpInfo(): WidgetIpResponse {
     return httpClient.get("https://ipinfo.io/json").body()
 }
 
-private suspend fun measureLatency(): Long = withContext(Dispatchers.IO) {
+private suspend fun measureTcpConnectMs(host: String): Long = withContext(Dispatchers.IO) {
     val start = System.currentTimeMillis()
     Socket().use { socket ->
-        socket.connect(InetSocketAddress("8.8.8.8", 53), 3000)
+        socket.connect(InetSocketAddress(host, 53), 3000)
     }
     System.currentTimeMillis() - start
 }

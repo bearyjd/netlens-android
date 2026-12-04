@@ -1,6 +1,10 @@
 package com.ventouxlabs.netlens.feature.lanscan
 
+import com.ventouxlabs.netlens.core.scan.model.LanDevice
+import com.ventouxlabs.netlens.core.scan.model.PortResult
+import com.ventouxlabs.netlens.feature.lanscan.model.HostDetailState
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -66,5 +70,24 @@ class HostDetailDisplayTest {
     fun `both blank shows ip as title without a duplicate ip row`() {
         assertEquals(InventoryTitle("10.0.0.2", false), inventoryTitle("\r\n", "  ", "10.0.0.2"))
         assertEquals(InventoryTitle("10.0.0.2", false), inventoryTitle(null, null, "10.0.0.2"))
+    }
+
+    private val idle = HostDetailState(device = LanDevice(ip = "192.168.1.10"))
+    private val oneResult = listOf(PortResult(port = 80, serviceName = "HTTP", isOpen = true))
+
+    @Test
+    fun `a blocked port scan offers a retry although it has no results`() {
+        assertEquals(PortScanAction.RETRY, portScanAction(idle.copy(blockedByVpn = true)))
+    }
+
+    @Test
+    fun `a port scan in flight offers cancel, a finished one rescan`() {
+        assertEquals(PortScanAction.CANCEL, portScanAction(idle.copy(isScanning = true)))
+        assertEquals(PortScanAction.RESCAN, portScanAction(idle.copy(portResults = oneResult)))
+    }
+
+    @Test
+    fun `a host with nothing scanned offers no button`() {
+        assertNull(portScanAction(idle))
     }
 }

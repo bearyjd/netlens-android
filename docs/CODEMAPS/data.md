@@ -56,7 +56,7 @@ core/data/src/main/kotlin/com/ventouxlabs/netlens/core/data/
 | HttpTesterHistoryEntry | HttpTesterHistoryDao | HttpTester, History |
 | MdnsHistoryEntry | MdnsHistoryDao | mDNS, History |
 | WolHistoryEntry | WolHistoryDao | WoL, History |
-| SpeedTestHistoryEntry | SpeedTestHistoryDao | SpeedTest, History (+ latencyMethod tag) |
+| SpeedTestHistoryEntry | SpeedTestHistoryDao | SpeedTest, History (+ latencyMethod tag; latencyMs -1 = not measured, read via `measuredLatencyMs`) |
 | KnownDeviceEntity | KnownDeviceDao | LanScan + Devices (inventory, custom names, new-device alerts) |
 | WatchedNetworkEntity | WatchedNetworkDao | Devices (Pro background watch; identity = gateway MAC) |
 | LanScanInventoryEntry | LanScanInventoryDao | LanScan (saved scan collections, v16) |
@@ -92,7 +92,7 @@ Feature Screen
 ## Other Storage
 
 - `EncryptedSharedPreferences` — billing Pro status cache (`netlens_billing`, gplay flavor)
-- `DataStore` (`user_preferences`) via `UserPreferencesRepository` — favorite/recent tool routes, IPinfo consent, posture score snapshot, latency-monitor settings (host / threshold / enabled), AbuseIPDB API key
+- `DataStore` (`user_preferences`) via `UserPreferencesRepository` — favorite/recent tool routes, IPinfo consent, posture score snapshot, latency-monitor settings (host / threshold / enabled), AbuseIPDB API key, background-watch skipped-by-VPN flag
 - `DataStore` (`user_preferences`) via `SavedPingTargetRepository` and `SavedDnsQueryRepository` — named diagnostic configurations, independent of Room history
 - `DataStore` (widget) — Glance widget configuration
 

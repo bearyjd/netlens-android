@@ -14,4 +14,6 @@ dependencies {
     implementation(libs.core.ktx)
     implementation(libs.compose.material.icons)
     implementation(libs.kotlinx.serialization.json)
+
+    testImplementation(project(":core:network-testing"))
 }

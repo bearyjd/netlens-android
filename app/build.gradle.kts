@@ -196,6 +196,7 @@ dependencies {
     testImplementation(libs.datastore.preferences)
     testImplementation(libs.org.json)
     testImplementation(project(":core:data-testing"))
+    testImplementation(project(":core:network-testing"))
 
     // AndroidX / Compose
     implementation(libs.activity.compose)

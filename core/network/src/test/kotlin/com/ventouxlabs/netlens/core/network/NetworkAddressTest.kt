@@ -51,10 +51,30 @@ class NetworkAddressTest {
     }
 
     @Test
-    fun `first host address follows the network address`() {
-        assertEquals("192.168.1.1", firstHostAddress("192.168.1.20", 24))
-        assertEquals("10.4.0.1", firstHostAddress("10.4.9.9", 16))
-        assertEquals("192.168.1.9", firstHostAddress("192.168.1.9", 32))
-        assertEquals("nas", firstHostAddress("nas", 24))
+    fun `spread host addresses are the first, middle and last hosts of the range`() {
+        assertEquals(listOf("192.168.1.1", "192.168.1.127", "192.168.1.254"), spreadHostAddresses("192.168.1.20", 24))
+        assertEquals(listOf("10.4.0.1", "10.4.127.255", "10.4.255.254"), spreadHostAddresses("10.4.9.9", 16))
+        assertEquals(listOf("172.16.5.129", "172.16.5.135", "172.16.5.142"), spreadHostAddresses("172.16.5.130", 28))
+    }
+
+    @Test
+    fun `the last range of the address space does not overflow`() {
+        assertEquals(
+            listOf("255.255.255.1", "255.255.255.127", "255.255.255.254"),
+            spreadHostAddresses("255.255.255.255", 24),
+        )
+    }
+
+    @Test
+    fun `a range with two hosts lists each once`() {
+        assertEquals(listOf("192.168.1.9", "192.168.1.10"), spreadHostAddresses("192.168.1.9", 30))
+    }
+
+    @Test
+    fun `an address with no range to spread over stands for itself`() {
+        assertEquals(listOf("192.168.1.9"), spreadHostAddresses("192.168.1.9", 32))
+        assertEquals(listOf("192.168.1.9"), spreadHostAddresses("192.168.1.9", 31))
+        assertEquals(listOf("nas"), spreadHostAddresses("nas", 24))
+        assertEquals(listOf("192.168.1.999"), spreadHostAddresses("192.168.1.999", 24))
     }
 }

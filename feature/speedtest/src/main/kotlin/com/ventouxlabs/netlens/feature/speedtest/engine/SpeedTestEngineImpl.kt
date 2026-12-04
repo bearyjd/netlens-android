@@ -293,7 +293,7 @@ class SpeedTestEngineImpl private constructor(
     }
 
     companion object {
-        const val BASE_URL = "https://speed.cloudflare.com"
+        const val BASE_URL = "https://${SpeedTestEngine.LATENCY_HOST}"
 
         private const val NO_BYTE_YET = -1L
         private const val STREAMS = 4

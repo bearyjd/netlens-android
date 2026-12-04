@@ -12,6 +12,7 @@
     <string name="history_clear_confirm_message">This will delete all saved scan, lookup, and speed test results.</string>
     <string name="history_clear_confirm_yes">Clear</string>
     <string name="history_clear_confirm_no">Cancel</string>
+    <string name="history_latency_unavailable">Not measured</string>
     <string name="history_filter_all">All</string>
     <string name="history_filter_ping">Ping</string>
     <string name="history_filter_lan">LAN</string>

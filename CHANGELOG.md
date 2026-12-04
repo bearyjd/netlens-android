@@ -8,9 +8,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Fixed
-- **False results under VPNs that answer probes themselves, such as RethinkDNS** (#236). LAN Scan,
-  Port Scan and the background device watch no longer run when the VPN would report every address as
-  a device or every port as open, and Ping warns that replies may be fake.
+- **False results under VPNs that answer probes themselves, such as RethinkDNS** (#236). Where
+  NetLens detects such a VPN, it no longer presents its answers as real:
+  - LAN Scan and the port scan in a host's details run over Wi-Fi or Ethernet when the VPN lets
+    them. Otherwise they do not run, so addresses are not all reported as devices or ports as open;
+    the blocked port scan has a **Try again** button.
+  - Port Scan does not run and saves nothing to History.
+  - Ping warns that replies may be fake, in the notification and export too, and does not save the
+    run to History. It checks again during a continuous run and as every run ends.
+  - Traceroute shows no hops and saves nothing.
+  - The home latency monitor, widget latency and Speed Test latency show no value. Speed Test still
+    measures download and upload.
+- The background device watch no longer records devices when its probes would go into an active VPN,
+  whether or not that VPN answers them itself. The Devices screen says the last check was skipped.
+- A LAN Scan that cannot avoid a VPN carrying the scanned range no longer files its results under
+  your local network.
 - An automatic LAN Scan with a VPN active now scans the Wi-Fi or Ethernet network instead of the
   VPN's own address range.
 

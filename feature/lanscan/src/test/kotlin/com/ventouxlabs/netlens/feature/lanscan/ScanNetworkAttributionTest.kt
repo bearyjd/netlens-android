@@ -46,6 +46,7 @@ class ScanNetworkAttributionTest {
     }
 
     private var interfaces = emptyList<NetworkInterfaceInfo>()
+    private val interception = FakeProbeInterceptionDetector()
 
     private lateinit var viewModel: LanScanViewModel
 
@@ -58,7 +59,7 @@ class ScanNetworkAttributionTest {
             fingerprinter = FakeDeviceFingerprinter(),
             portScanner = FakePortScanner(),
             lanNetworkBinder = binder,
-            interceptionDetector = FakeProbeInterceptionDetector(),
+            interceptionDetector = interception,
             networkInterfaceProvider = object : NetworkInterfaceProvider {
                 override fun getNetworkInterfaces() = interfaces
                 override fun getActiveNetworkInterface() = NetworkInterfaceInfo("192.168.1.20", 24, "wlan0", "Wi-Fi", false, "192.168.1.1")
@@ -211,6 +212,49 @@ class ScanNetworkAttributionTest {
         viewModel.startScan()
 
         assertEquals("gw-mac:aabbccddee00", sighting().networkKey)
+    }
+
+    @Test
+    fun `an unbound scan that a VPN carries is attributed to none`() = runTest {
+        binder.lanNetworkAvailable = false
+        interception.throughVpn = true
+        viewModel.startScan()
+
+        assertEquals("unknown-network", sighting().networkKey)
+        assertTrue(fakes.aliases.all.isEmpty())
+        assertTrue(identity.snapshotsTaken.isEmpty())
+        assertEquals(
+            listOf("192.168.1.1", "192.168.1.127", "192.168.1.254"),
+            interception.routeCheckedHosts,
+        )
+    }
+
+    @Test
+    fun `a tapped chip scanned unbound through a VPN is attributed to none`() = runTest {
+        binder.lanNetworkAvailable = false
+        interception.throughVpn = true
+        interfaces = listOf(wifi, vpn)
+        tapChip("192.168.1.0/24")
+
+        assertEquals("unknown-network", sighting().networkKey)
+        assertTrue(fakes.aliases.all.isEmpty())
+    }
+
+    @Test
+    fun `an unbound scan that stays off the VPN is still attributed`() = runTest {
+        binder.lanNetworkAvailable = false
+        viewModel.startScan()
+
+        assertEquals("gw-mac:aabbccddee00", sighting().networkKey)
+    }
+
+    @Test
+    fun `a bound scan is attributed without asking about VPN routes`() = runTest {
+        interception.throughVpn = true
+        viewModel.startScan()
+
+        assertEquals("gw-mac:aabbccddee00", sighting().networkKey)
+        assertTrue(interception.routeCheckedHosts.isEmpty())
     }
 
     @Test

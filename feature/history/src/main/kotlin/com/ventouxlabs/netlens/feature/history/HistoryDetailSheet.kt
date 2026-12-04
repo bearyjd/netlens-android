@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ventouxlabs.netlens.core.data.model.HistoryDetailData
+import com.ventouxlabs.netlens.core.data.model.measuredLatencyMs
 import com.ventouxlabs.netlens.feature.history.model.HistoryItem
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -353,6 +354,9 @@ private fun SpeedTestDetail(entry: com.ventouxlabs.netlens.core.data.model.Speed
         DetailRow("Server", entry.serverName)
         DetailRow("Download", "${entry.downloadMbps} Mbps")
         DetailRow("Upload", "${entry.uploadMbps} Mbps")
-        DetailRow("Latency", "${entry.latencyMs} ms")
+        DetailRow(
+            "Latency",
+            entry.measuredLatencyMs?.let { "$it ms" } ?: stringResource(R.string.history_latency_unavailable),
+        )
     }
 }

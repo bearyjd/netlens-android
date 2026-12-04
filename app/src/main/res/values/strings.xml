@@ -24,6 +24,7 @@
     <string name="latency_threshold_format">%1$d ms</string>
     <string name="latency_save">Save</string>
     <string name="latency_cancel">Cancel</string>
+    <string name="latency_vpn_answering">Latency unavailable. The active VPN answers network probes itself, so replies would not show whether the host was reached. Let this app or the host bypass the VPN, or turn it off.</string>
 
     <string name="tile_posture_label">Security Score</string>
 

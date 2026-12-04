@@ -33,7 +33,8 @@ import com.ventouxlabs.netlens.core.network.NetworkInterfaceInfo
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceProvider
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.calculateNetworkAddress
-import com.ventouxlabs.netlens.core.network.firstHostAddress
+import com.ventouxlabs.netlens.core.network.isRangeIntercepted
+import com.ventouxlabs.netlens.core.network.routesRangeThroughVpn
 import com.ventouxlabs.netlens.core.scan.engine.ArpTableReader
 import com.ventouxlabs.netlens.core.scan.engine.DeviceDiscoveryPipeline
 import com.ventouxlabs.netlens.core.scan.engine.DeviceFingerprinter
@@ -335,6 +336,7 @@ class LanScanViewModel @Inject constructor(
         val customRange = _uiState.value.rangeMode == ScanRangeMode.CUSTOM
         // A custom range is attributed only when it is a non-VPN interface network (the chip list may
         // be stale) AND, checked against the live snapshot inside the binding, the LAN we are bound to.
+        // No range is attributed when the scan is unbound and a VPN carries its probes.
         val scanCidr = if (customRange) normalizedCidr("$subnet/$prefixLength") else null
         val ownInterfaceNetwork = scanCidr == null ||
             _uiState.value.suggestedNetworks.any { !it.isVpn && normalizedCidr(it.cidr) == scanCidr }
@@ -369,12 +371,15 @@ class LanScanViewModel @Inject constructor(
             var network = NetworkContext.NONE
             var intercepted = false
             val boundToLanNetwork = lanNetworkBinder.withLanNetwork { bound ->
-                // Inside the binding: bound to the LAN, no VPN can answer for it.
-                intercepted = interceptionDetector.isIntercepted(firstHostAddress(subnet, prefixLength))
+                // Bound for the whole sweep, the probes leave over the LAN and no VPN can answer
+                // them. Only an unbound run has to ask.
+                intercepted = !bound && interceptionDetector.isRangeIntercepted(subnet, prefixLength)
                 if (intercepted) return@withLanNetwork bound
+                // Unbound probes that a VPN carries are answered from its far side, not the LAN.
+                val carriedByVpn = !bound && interceptionDetector.routesRangeThroughVpn(subnet, prefixLength)
                 // Read the network identity inside the binding too: outside it the default network is
                 // the VPN, whose gateway would name the tunnel rather than the LAN the devices are on.
-                val identityAtStart = if (ownInterfaceNetwork) {
+                val identityAtStart = if (ownInterfaceNetwork && !carriedByVpn) {
                     networkIdentity.snapshot().takeIf { scanCidr == null || normalizedCidr(it.subnet) == scanCidr }
                 } else {
                     null
@@ -458,9 +463,10 @@ class LanScanViewModel @Inject constructor(
         return networkInterfaceProvider.getNetworkInterfaces().firstOrNull { it.isLan } ?: active
     }
 
-    // [atStart] is null for a custom range that is not the LAN the process is bound to: only an
-    // automatic scan, or a custom range equal to that live network (a tapped suggestion chip, or a
-    // typed range that happens to be the same cidr, by design), is attributed to it. A VPN chip, another
+    // [atStart] is null for an unbound scan that a VPN carried, and for a custom range that is not
+    // the LAN the process is bound to: only an automatic scan, or a custom range equal to that live
+    // network (a tapped suggestion chip, or a typed range that happens to be the same cidr, by
+    // design), is attributed to it. A VPN chip, another
     // interface's chip, a stale chip or any other range stays unattributed, and a scan during which
     // the phone moved networks is attributed to none.
     private suspend fun scanNetwork(atStart: NetworkSnapshot?, devices: List<LanDevice>): NetworkContext {
@@ -648,43 +654,16 @@ class LanScanViewModel @Inject constructor(
                 )
             }
             try {
-                if (interceptionDetector.isIntercepted(detail.device.ip)) {
+                // Bound for the whole run, as discovery is: unbound, the probes would go into a VPN
+                // even when it lets the app bypass it. Only an unbound run has to ask.
+                val blocked = lanNetworkBinder.withLanNetwork { bound ->
+                    val intercepted = !bound && interceptionDetector.isIntercepted(detail.device.ip)
+                    if (!intercepted) collectPortResults(detail.device.ip, ports)
+                    intercepted
+                }
+                if (blocked) {
                     _hostDetail.update { it?.copy(isScanning = false, blockedByVpn = true) }
                     return@launch
-                }
-                var scanned = 0
-                val total = ports.size
-                val rawBatch = mutableListOf<com.ventouxlabs.netlens.core.scan.model.PortResult>()
-                val enrichedBatch = mutableListOf<HostPortResult>()
-                portScanner.scan(detail.device.ip, ports).collect { result ->
-                    scanned++
-                    rawBatch.add(result)
-                    enrichedBatch.add(
-                        HostPortResult(
-                            port = result.port,
-                            serviceName = result.serviceName,
-                            isOpen = result.isOpen,
-                            latencyMs = result.latencyMs,
-                            riskLevel = PortRiskClassifier.classifyRisk(result.port, result.isOpen),
-                            description = WellKnownPorts.getDescription(result.port),
-                        ),
-                    )
-                    if (rawBatch.size >= 50 || scanned == total) {
-                        val raw = rawBatch.toList()
-                        val enriched = enrichedBatch.toList()
-                        rawBatch.clear()
-                        enrichedBatch.clear()
-                        _hostDetail.update { state ->
-                            val updatedRaw = state?.portResults.orEmpty() + raw
-                            val updatedEnriched = state?.enrichedResults.orEmpty() + enriched
-                            state?.copy(
-                                portResults = updatedRaw,
-                                enrichedResults = updatedEnriched,
-                                progress = scanned.toFloat() / total,
-                                openCount = updatedRaw.count { it.isOpen },
-                            )
-                        }
-                    }
                 }
                 val currentDetail = _hostDetail.value ?: return@launch
                 val openPorts = currentDetail.portResults
@@ -706,6 +685,44 @@ class LanScanViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 _hostDetail.update { it?.copy(isScanning = false, error = e.message ?: "Port scan failed") }
+            }
+        }
+    }
+
+    /** Scans [ports] on [host], publishing the results to the open host detail in batches. */
+    private suspend fun collectPortResults(host: String, ports: List<Int>) {
+        var scanned = 0
+        val total = ports.size
+        val rawBatch = mutableListOf<com.ventouxlabs.netlens.core.scan.model.PortResult>()
+        val enrichedBatch = mutableListOf<HostPortResult>()
+        portScanner.scan(host, ports).collect { result ->
+            scanned++
+            rawBatch.add(result)
+            enrichedBatch.add(
+                HostPortResult(
+                    port = result.port,
+                    serviceName = result.serviceName,
+                    isOpen = result.isOpen,
+                    latencyMs = result.latencyMs,
+                    riskLevel = PortRiskClassifier.classifyRisk(result.port, result.isOpen),
+                    description = WellKnownPorts.getDescription(result.port),
+                ),
+            )
+            if (rawBatch.size >= 50 || scanned == total) {
+                val raw = rawBatch.toList()
+                val enriched = enrichedBatch.toList()
+                rawBatch.clear()
+                enrichedBatch.clear()
+                _hostDetail.update { state ->
+                    val updatedRaw = state?.portResults.orEmpty() + raw
+                    val updatedEnriched = state?.enrichedResults.orEmpty() + enriched
+                    state?.copy(
+                        portResults = updatedRaw,
+                        enrichedResults = updatedEnriched,
+                        progress = scanned.toFloat() / total,
+                        openCount = updatedRaw.count { it.isOpen },
+                    )
+                }
             }
         }
     }

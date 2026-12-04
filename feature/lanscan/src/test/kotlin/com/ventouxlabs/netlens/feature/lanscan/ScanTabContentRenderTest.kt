@@ -50,6 +50,16 @@ class ScanTabContentRenderTest {
     }
 
     @Test
+    fun `a scan blocked by an answering VPN renders the notice`() {
+        render(
+            LanScanUiState(
+                subnetInfo = "192.168.1.0/24",
+                emptyScanReason = EmptyScanReason.VPN_ANSWERING,
+            ),
+        )
+    }
+
+    @Test
     fun `the notice is suppressed while a scan is still running`() {
         render(
             LanScanUiState(

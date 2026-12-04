@@ -1,8 +1,9 @@
 package com.ventouxlabs.netlens.feature.devices
 
 import com.ventouxlabs.netlens.core.data.dao.WatchedNetworkDao
+import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
-import com.ventouxlabs.netlens.core.network.firstHostAddress
+import com.ventouxlabs.netlens.core.network.routesRangeThroughVpn
 import com.ventouxlabs.netlens.core.scan.DeviceInventoryRepository
 import com.ventouxlabs.netlens.core.scan.engine.DeviceDiscoveryPipeline
 import com.ventouxlabs.netlens.core.scan.engine.DiscoveryEvent
@@ -18,8 +19,11 @@ import javax.inject.Inject
 sealed interface WatchOutcome {
     data object NoGateway : WatchOutcome
     data object NotWatched : WatchOutcome
-    /** Not swept: the active VPN answers probes itself, so every address would be recorded as a device. */
-    data object VpnAnswering : WatchOutcome
+    /**
+     * Nothing recorded: probes of the watched range go into the active VPN, which either answers
+     * them itself or carries them somewhere not known to be the watched network.
+     */
+    data object SkippedByVpn : WatchOutcome
     data class Swept(val deviceCount: Int) : WatchOutcome
 }
 
@@ -34,6 +38,7 @@ class WatchRunner @Inject constructor(
     private val deviceInventoryRepository: DeviceInventoryRepository,
     private val networkKeyCanonicalizer: NetworkKeyCanonicalizer,
     private val interceptionDetector: ProbeInterceptionDetector,
+    private val userPreferences: UserPreferencesRepository,
 ) {
     suspend fun run(): WatchOutcome {
         val keys = networkIdentity.currentNetworkKeys()
@@ -47,14 +52,26 @@ class WatchRunner @Inject constructor(
 
         val subnetCidr = networkIdentity.currentSubnet() ?: watched.subnet
         val (subnet, prefix) = parseCidr(subnetCidr) ?: return WatchOutcome.NotWatched
-        if (interceptionDetector.isIntercepted(firstHostAddress(subnet, prefix))) return WatchOutcome.VpnAnswering
-
-        val enriched = discoveryPipeline.run(DiscoveryRequest("$subnet/$prefix", DiscoveryMode.Lite))
+        // Not bound to the LAN, unlike a scan the user starts: the binding is process-wide, so taken
+        // unprompted it would move whatever else the app is doing out of a VPN that allows bypass.
+        // So a VPN that takes the probes cannot be avoided here. It answers them itself or from its
+        // far side, and neither can be vouched for as the watched network: such a run is skipped.
+        if (interceptionDetector.routesRangeThroughVpn(subnet, prefix)) return skippedByVpn()
+        val devices = discoveryPipeline.run(DiscoveryRequest("$subnet/$prefix", DiscoveryMode.Lite))
             .filterIsInstance<DiscoveryEvent.Finished>()
             .first()
             .devices
-        deviceInventoryRepository.persistScan(enriched, networkId = watched.id, network = NetworkContext(keys, networkIdentity.currentNetworkLabel()))
-        return WatchOutcome.Swept(enriched.size)
+        // Asked again: a VPN turned on during the sweep would have handled the rest of it.
+        if (interceptionDetector.routesRangeThroughVpn(subnet, prefix)) return skippedByVpn()
+        deviceInventoryRepository.persistScan(devices, networkId = watched.id, network = NetworkContext(keys, networkIdentity.currentNetworkLabel()))
+        userPreferences.setWatchSkippedByVpn(false)
+        return WatchOutcome.Swept(devices.size)
+    }
+
+    /** The watch still looks switched on, so the Devices screen has to be able to say otherwise. */
+    private suspend fun skippedByVpn(): WatchOutcome {
+        userPreferences.setWatchSkippedByVpn(true)
+        return WatchOutcome.SkippedByVpn
     }
 
     private fun parseCidr(cidr: String): Pair<String, Int>? {

@@ -1,0 +1,197 @@
+package com.ventouxlabs.netlens.ui.home.latency
+
+import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
+import com.ventouxlabs.netlens.core.data.testing.FakeDataStore
+import com.ventouxlabs.netlens.core.data.testing.FakeKeyValueStore
+import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
+import com.ventouxlabs.netlens.feature.ping.engine.Pinger
+import com.ventouxlabs.netlens.feature.ping.model.PingResult
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LatencyMonitorViewModelTest {
+
+    private val dispatcher = StandardTestDispatcher()
+    private val pinger = FakePinger()
+    private val detector = FakeProbeInterceptionDetector()
+    private val preferences = UserPreferencesRepository(FakeDataStore(), FakeKeyValueStore())
+
+    @BeforeEach
+    fun setUp() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @AfterEach
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    /** Runs [block] with an enabled monitor, and stops its endless loops before the test ends. */
+    private fun monitorTest(block: suspend TestScope.(LatencyMonitorViewModel) -> Unit) = runTest(dispatcher) {
+        preferences.setLatencyMonitorEnabled(true)
+        val viewModel = LatencyMonitorViewModel(pinger, preferences, detector)
+        try {
+            block(viewModel)
+        } finally {
+            viewModel.onPause()
+            runCurrent()
+        }
+    }
+
+    private suspend fun TestScope.reply(sequence: Int, latencyMs: Float = 12f) {
+        pinger.replies.emit(PingResult(sequenceNumber = sequence, latencyMs = latencyMs))
+        runCurrent()
+    }
+
+    private fun TestScope.passRecheckInterval() {
+        advanceTimeBy(RECHECK_MS)
+        runCurrent()
+    }
+
+    @Test
+    fun `replies from a VPN that answers probes are not shown as latency`() = monitorTest { viewModel ->
+        detector.intercepted = true
+        runCurrent()
+
+        reply(1)
+
+        val state = viewModel.state.value
+        assertTrue(state.vpnAnswering)
+        assertTrue(state.dataPoints.isEmpty())
+        assertNull(state.summary)
+    }
+
+    @Test
+    fun `nothing is probed or shown before the first verdict`() = monitorTest { viewModel ->
+        detector.gate = CompletableDeferred()
+        runCurrent()
+
+        reply(1)
+
+        assertEquals(listOf("1.1.1.1"), detector.checkedHosts)
+        assertTrue(pinger.hosts.isEmpty())
+        assertTrue(viewModel.state.value.dataPoints.isEmpty())
+    }
+
+    @Test
+    fun `an honest network records replies after one check`() = monitorTest { viewModel ->
+        runCurrent()
+
+        reply(1)
+        reply(2)
+
+        assertFalse(viewModel.state.value.vpnAnswering)
+        assertEquals(2, viewModel.state.value.dataPoints.size)
+        assertEquals(listOf("1.1.1.1"), detector.checkedHosts)
+    }
+
+    @Test
+    fun `a VPN turned on while monitoring clears the figures and records no more`() = monitorTest { viewModel ->
+        runCurrent()
+        reply(1)
+
+        detector.intercepted = true
+        passRecheckInterval()
+        reply(2)
+
+        val state = viewModel.state.value
+        assertTrue(state.vpnAnswering)
+        assertTrue(state.dataPoints.isEmpty())
+        assertNull(state.summary)
+    }
+
+    @Test
+    fun `recording resumes once the VPN stops answering`() = monitorTest { viewModel ->
+        detector.intercepted = true
+        runCurrent()
+
+        detector.intercepted = false
+        passRecheckInterval()
+        reply(1)
+
+        assertFalse(viewModel.state.value.vpnAnswering)
+        assertEquals(1, viewModel.state.value.dataPoints.size)
+    }
+
+    @Test
+    fun `the check repeats every thirty seconds, not with every reply`() = monitorTest { _ ->
+        runCurrent()
+        repeat(5) { reply(it) }
+        advanceTimeBy(RECHECK_MS - 1)
+        runCurrent()
+        assertEquals(1, detector.checkedHosts.size)
+
+        advanceTimeBy(1)
+        runCurrent()
+        assertEquals(2, detector.checkedHosts.size)
+    }
+
+    @Test
+    fun `a paused monitor stops checking and a resumed one checks again first`() = monitorTest { viewModel ->
+        runCurrent()
+        viewModel.onPause()
+        runCurrent()
+
+        advanceTimeBy(RECHECK_MS * 4)
+        runCurrent()
+        assertEquals(1, detector.checkedHosts.size)
+
+        detector.intercepted = true
+        viewModel.onResume()
+        runCurrent()
+        reply(1)
+
+        assertEquals(2, detector.checkedHosts.size)
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertTrue(viewModel.state.value.dataPoints.isEmpty())
+    }
+
+    @Test
+    fun `a failed ping stops the re-checks`() = monitorTest { viewModel ->
+        pinger.failure = IllegalStateException("no ping")
+        runCurrent()
+
+        passRecheckInterval()
+        passRecheckInterval()
+
+        assertEquals(1, detector.checkedHosts.size)
+        assertEquals("no ping", viewModel.state.value.error)
+        assertFalse(viewModel.state.value.isRunning)
+    }
+
+    private class FakePinger : Pinger {
+        val replies = MutableSharedFlow<PingResult>()
+        val hosts = mutableListOf<String>()
+        var failure: Throwable? = null
+
+        override fun ping(host: String, count: Int): Flow<PingResult> = error("The monitor pings continuously")
+
+        override fun pingContinuous(host: String): Flow<PingResult> {
+            hosts.add(host)
+            return failure?.let { cause -> flow { throw cause } } ?: replies
+        }
+    }
+
+    private companion object {
+        const val RECHECK_MS = 30_000L
+    }
+}
