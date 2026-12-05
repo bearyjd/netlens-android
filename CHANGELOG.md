@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Saved Traceroute targets.** Save the host of a finished trace under a name, then open it from the
+  Traceroute toolbar to fill in the field. Nothing runs until you tap Trace. Saved targets are kept
+  when History is cleared or old entries are removed.
+
 ## [1.7.0] - 2026-12-05
 
 ### Added

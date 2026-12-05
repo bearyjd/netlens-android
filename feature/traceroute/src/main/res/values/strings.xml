@@ -18,4 +18,15 @@
     <string name="traceroute_anomaly_timeout">Consecutive timeout</string>
     <string name="traceroute_suggestion_host" translatable="false">google.com</string>
     <string name="traceroute_action_use_example">Use example %1$s</string>
+    <string name="traceroute_saved_targets">Saved Traceroute targets</string>
+    <string name="traceroute_save_target">Save Traceroute target</string>
+    <string name="traceroute_no_saved_targets">No saved Traceroute targets yet.</string>
+    <string name="traceroute_target_name">Target name</string>
+    <string name="traceroute_target_save">Save</string>
+    <string name="traceroute_target_open">Open</string>
+    <string name="traceroute_target_remove">Remove %1$s</string>
+    <string name="traceroute_target_retry">Retry</string>
+    <string name="traceroute_target_save_failed">Couldn’t save this target. Try again.</string>
+    <string name="traceroute_target_read_failed">Couldn’t load saved Traceroute targets.</string>
+    <string name="traceroute_target_remove_failed">Couldn’t remove this target. Try again.</string>
 </resources>
