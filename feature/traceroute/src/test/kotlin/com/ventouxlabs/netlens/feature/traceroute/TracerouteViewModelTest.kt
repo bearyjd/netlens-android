@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.traceroute
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +44,7 @@ class TracerouteViewModelTest {
         detector = FakeProbeInterceptionDetector()
         historyDao = FakeTracerouteHistoryDao()
         geolocator = FakeHopGeolocator()
-        viewModel = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector)
+        viewModel = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, SavedStateHandle())
     }
 
     @AfterEach
@@ -61,6 +62,48 @@ class TracerouteViewModelTest {
             assertFalse(state.isTracing)
             assertNull(state.error)
         }
+    }
+
+    @Test
+    fun `only a finished trace offers its own host for saving`() = runTest {
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1", rttMs = listOf(1f)))
+        assertNull(viewModel.state.value.completedHost)
+
+        viewModel.startTrace("example.com")
+        viewModel.onHostChange("typed.afterwards")
+        assertEquals("example.com", viewModel.state.value.completedHost)
+
+        fakeTracer.error = RuntimeException("Host not found")
+        viewModel.startTrace("nonexistent.host")
+        assertNull(viewModel.state.value.completedHost)
+    }
+
+    @Test
+    fun `opening a target fills the host without tracing`() = runTest {
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1", rttMs = listOf(1f)))
+        viewModel.startTrace("example.com")
+
+        assertTrue(viewModel.openTarget("router.local"))
+
+        assertEquals(TracerouteUiState(host = "router.local"), viewModel.state.value)
+        assertEquals(1, historyDao.inserted.size)
+    }
+
+    @Test
+    fun `an opened target survives recreation with the same initial host`() = runTest {
+        val savedState = SavedStateHandle()
+        val original = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState)
+        original.applyInitialHost("handed.off")
+        original.openTarget("router.local")
+        original.applyInitialHost("handed.off")
+        assertEquals("router.local", original.state.value.host)
+
+        val restored = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState)
+        restored.applyInitialHost("handed.off")
+        assertEquals("router.local", restored.state.value.host)
+
+        restored.applyInitialHost("another.handoff")
+        assertEquals("another.handoff", restored.state.value.host)
     }
 
     @Test

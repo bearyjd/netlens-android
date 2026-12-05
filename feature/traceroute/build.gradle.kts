@@ -16,4 +16,5 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(project(":core:network-testing"))
+    testImplementation(libs.datastore.preferences)
 }

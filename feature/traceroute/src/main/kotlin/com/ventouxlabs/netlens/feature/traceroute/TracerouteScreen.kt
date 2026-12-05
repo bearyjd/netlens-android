@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.Warning
@@ -40,6 +42,9 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -65,11 +70,37 @@ fun TracerouteScreen(
     onNavigateToTool: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: TracerouteViewModel = hiltViewModel(),
+    savedTargetsViewModel: SavedTracerouteTargetsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(initialHost) {
-        if (initialHost != null) viewModel.onHostChange(initialHost)
+        if (initialHost != null) viewModel.applyInitialHost(initialHost)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val saved by savedTargetsViewModel.state.collectAsStateWithLifecycle()
+    var showSaved by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showSaved) {
+        if (showSaved) savedTargetsViewModel.refresh()
+    }
+    if (showSaved) {
+        SavedTracerouteTargetsDialog(
+            state = saved,
+            canOpen = !state.isTracing && !state.isGeoLoading,
+            onOpen = { id ->
+                val host = savedTargetsViewModel.targetToOpen(id)
+                if (host != null && viewModel.openTarget(host)) showSaved = false
+            },
+            onRemove = savedTargetsViewModel::remove,
+            onRetry = savedTargetsViewModel::refresh,
+            onDismiss = { showSaved = false },
+        )
+    }
+    if (saved.draft != null) {
+        SaveTracerouteTargetDialog(
+            state = saved,
+            onSave = savedTargetsViewModel::save,
+            onDismiss = savedTargetsViewModel::dismissSave,
+        )
+    }
     val context = LocalContext.current
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
@@ -88,6 +119,14 @@ fun TracerouteScreen(
                     }
                 },
                 actions = {
+                    state.completedHost?.let { host ->
+                        IconButton(onClick = { savedTargetsViewModel.beginSave(host) }) {
+                            Icon(Icons.Default.BookmarkAdd, stringResource(R.string.traceroute_save_target))
+                        }
+                    }
+                    IconButton(onClick = { showSaved = true }) {
+                        Icon(Icons.Default.Bookmark, stringResource(R.string.traceroute_saved_targets))
+                    }
                     ResultActions(
                         hasResults = state.hops.isNotEmpty(),
                         isPro = isPro,
