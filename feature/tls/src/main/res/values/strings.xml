@@ -12,4 +12,16 @@
     <string name="tls_button_inspect">Inspect</string>
     <string name="tls_suggestion_hostname" translatable="false">example.com</string>
     <string name="tls_action_use_example">Use example %1$s</string>
+    <string name="tls_saved_targets">Saved TLS targets</string>
+    <string name="tls_save_target">Save TLS target</string>
+    <string name="tls_no_saved_targets">No saved TLS targets yet.</string>
+    <string name="tls_target_name">Target name</string>
+    <string name="tls_target_save">Save</string>
+    <string name="tls_target_open">Open</string>
+    <string name="tls_target_remove">Remove %1$s</string>
+    <string name="tls_target_retry">Retry</string>
+    <string name="tls_target_save_failed">Couldn’t save this target. Try again.</string>
+    <string name="tls_target_read_failed">Couldn’t load saved TLS targets.</string>
+    <string name="tls_target_remove_failed">Couldn’t remove this target. Try again.</string>
+    <string name="tls_target_options">%1$s · port %2$d</string>
 </resources>
