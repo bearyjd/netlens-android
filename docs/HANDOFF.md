@@ -2,7 +2,7 @@
 
 Read this page to choose the right on-demand context; it is not a running history.
 
-- **Latest release (v1.6.0):** [release handoff](handoffs/release-v1.6.0-2026-11-28.md) records signing verification, publication, and F-Droid status.
+- **Latest release (v1.7.0):** [release handoff](handoffs/release-v1.7.0-2026-12-05.md) records publication, F-Droid status, and open issues.
 - **Device inventory and identification:** [v1.4.0 release handoff](handoffs/release-v1.4.0-2026-10-21.md) records the unscoped follow-ups from that release.
 - **Widget 4x2/device rendering:** [device-forensics handoff](handoffs/widget-4x2-device-forensics-2026-09-13.md) records the device-only Glance constraints, chip limit, calibration, and verification command. The widget task was closed after that handoff.
 - **Past releases and engineering sessions:** [session-handoff archive](archive/session-handoff-2026-09-06.md). Consult this for a previous release, PR, baseline-profile, security-audit, or device-fingerprinting decision.
