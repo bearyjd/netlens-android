@@ -1,0 +1,138 @@
+package com.ventouxlabs.netlens.feature.traceroute
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+
+@Composable
+internal fun SaveTracerouteTargetDialog(
+    state: SavedTracerouteTargetsState,
+    onSave: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    val pending = state.pendingSave
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.traceroute_save_target)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = pending?.name ?: name,
+                    onValueChange = { name = it },
+                    enabled = pending == null,
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.traceroute_target_name)) },
+                )
+                if (state.saving) {
+                    LinearProgressIndicator()
+                } else if (pending != null) {
+                    TargetError(R.string.traceroute_target_save_failed)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(pending?.name ?: name) },
+                enabled = !state.saving && (pending != null || name.isNotBlank()),
+            ) {
+                Text(stringResource(if (pending == null) R.string.traceroute_target_save else R.string.traceroute_target_retry))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !state.saving) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+internal fun SavedTracerouteTargetsDialog(
+    state: SavedTracerouteTargetsState,
+    canOpen: Boolean,
+    onOpen: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val targets = state.targets
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.traceroute_saved_targets)) },
+        text = {
+            when {
+                state.readFailed -> Column {
+                    TargetError(R.string.traceroute_target_read_failed)
+                    TextButton(onClick = onRetry) { Text(stringResource(R.string.traceroute_target_retry)) }
+                }
+                targets == null -> LinearProgressIndicator()
+                targets.isEmpty() -> Text(stringResource(R.string.traceroute_no_saved_targets))
+                else -> LazyColumn(
+                    modifier = Modifier.heightIn(max = 320.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(targets, key = { it.id }) { target ->
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(target.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text(target.host, style = MaterialTheme.typography.bodySmall)
+                                }
+                                TextButton(
+                                    onClick = { onOpen(target.id) },
+                                    enabled = canOpen && target.id !in state.removing,
+                                ) {
+                                    Text(stringResource(R.string.traceroute_target_open))
+                                }
+                                IconButton(
+                                    onClick = { onRemove(target.id) },
+                                    enabled = target.id !in state.removing,
+                                ) {
+                                    Icon(
+                                        Icons.Default.Delete,
+                                        stringResource(R.string.traceroute_target_remove, target.name),
+                                    )
+                                }
+                            }
+                            if (target.id in state.failedRemovals) {
+                                TargetError(R.string.traceroute_target_remove_failed)
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) }
+        },
+    )
+}
+
+@Composable
+private fun TargetError(message: Int) {
+    Text(stringResource(message), color = MaterialTheme.colorScheme.error)
+}

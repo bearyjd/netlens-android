@@ -61,6 +61,12 @@ DNS queries** to restore its domain and record types, then tap **Lookup** to run
 Lookups use the current DNS resolver setting. Saved queries survive automatic
 History cleanup and **Clear All**.
 
+### Saved Traceroute targets
+
+After a trace finishes, choose **Save Traceroute target** in the toolbar. Open one from
+**Saved Traceroute targets** to fill in the host, then tap **Trace**. Saved targets survive
+automatic History cleanup and **Clear All**.
+
 ## Building
 
 ### Requirements

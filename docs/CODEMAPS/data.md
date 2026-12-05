@@ -93,7 +93,7 @@ Feature Screen
 
 - `EncryptedSharedPreferences` — billing Pro status cache (`netlens_billing`, gplay flavor)
 - `DataStore` (`user_preferences`) via `UserPreferencesRepository` — favorite/recent tool routes, IPinfo consent, posture score snapshot, latency-monitor settings (host / threshold / enabled), AbuseIPDB API key, background-watch skipped-by-VPN flag
-- `DataStore` (`user_preferences`) via `SavedPingTargetRepository` and `SavedDnsQueryRepository` — named diagnostic configurations, independent of Room history
+- `DataStore` (`user_preferences`) via `SavedPingTargetRepository`, `SavedDnsQueryRepository` and `SavedTracerouteTargetRepository` — named diagnostic configurations, independent of Room history
 - `DataStore` (widget) — Glance widget configuration
 
 **Identity schema (v19):** `known_devices.macAddress` is no longer unique (one device can own many
