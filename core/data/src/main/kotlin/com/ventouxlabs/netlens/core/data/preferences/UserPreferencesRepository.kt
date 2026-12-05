@@ -232,6 +232,17 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { it[WATCH_MASTER_ENABLED] = enabled }
     }
 
+    /**
+     * True when the last background watch sweep that was due recorded nothing because its probes
+     * went into the active VPN. Cleared by the next sweep that records. An unreadable store reads
+     * as false.
+     */
+    val watchSkippedByVpn: Flow<Boolean> = safeData.map { it[WATCH_SKIPPED_BY_VPN] ?: false }
+
+    suspend fun setWatchSkippedByVpn(skipped: Boolean) {
+        dataStore.edit { it[WATCH_SKIPPED_BY_VPN] = skipped }
+    }
+
     companion object {
         private val FAVORITES_KEY = stringSetPreferencesKey("favorite_tools")
         private val RECENTS_KEY = stringPreferencesKey("recent_tools")
@@ -251,6 +262,7 @@ class UserPreferencesRepository @Inject constructor(
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         private val WATCH_CADENCE_MINUTES = intPreferencesKey("watch_cadence_minutes")
         private val WATCH_MASTER_ENABLED = booleanPreferencesKey("watch_master_enabled")
+        private val WATCH_SKIPPED_BY_VPN = booleanPreferencesKey("watch_skipped_by_vpn")
         private val DNS_RESOLVER_OVERRIDE = stringPreferencesKey("dns_resolver_override")
         private val AUTO_MERGE_DEVICES = booleanPreferencesKey("auto_merge_devices")
         const val DEFAULT_AUTO_MERGE_DEVICES = true

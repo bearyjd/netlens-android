@@ -3,6 +3,7 @@ package com.ventouxlabs.netlens.feature.ping
 import kotlinx.coroutines.CompletableDeferred
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
 import kotlinx.coroutines.Dispatchers
@@ -60,12 +61,26 @@ class PingViewModelTest {
         var stopCalled = false
         var lastNotificationSent = 0
         var lastNotificationLoss = -1f
-        override fun start(host: String) { startCalled = true }
-        override fun stop() { stopCalled = true }
+        var lastNotificationVpnAnswered = false
+        var notificationUpdates = 0
+        /** Whether a notification was posted while no service owned it, which would leave it stuck. */
+        var updatedWhileStopped = false
+        private var running = false
+        override fun start(host: String) {
+            startCalled = true
+            running = true
+        }
+        override fun stop() {
+            stopCalled = true
+            running = false
+        }
         override fun requestStop() { _stopRequested.value = true }
-        override fun updateNotification(host: String, sent: Int, lossPercent: Float) {
+        override fun updateNotification(host: String, sent: Int, lossPercent: Float, vpnAnswered: Boolean) {
+            if (!running) updatedWhileStopped = true
+            notificationUpdates++
             lastNotificationSent = sent
             lastNotificationLoss = lossPercent
+            lastNotificationVpnAnswered = vpnAnswered
         }
     }
 
@@ -689,7 +704,7 @@ class PingViewModelTest {
         viewModel.startPing("192.168.1.250", 1)
 
         assertTrue(viewModel.state.value.vpnAnswering)
-        assertTrue(viewModel.buildExportText().contains("replies may be fake"))
+        assertTrue(viewModel.buildExportText(EXPORT_WARNING).contains(EXPORT_WARNING))
         assertEquals(listOf("192.168.1.250"), interception.checkedHosts)
     }
 
@@ -702,7 +717,8 @@ class PingViewModelTest {
         viewModel.startPing("192.168.1.1", 1)
 
         assertFalse(viewModel.state.value.vpnAnswering)
-        assertFalse(viewModel.buildExportText().contains("replies may be fake"))
+        assertFalse(viewModel.state.value.vpnAnsweredDuringRun)
+        assertFalse(viewModel.buildExportText(EXPORT_WARNING).contains(EXPORT_WARNING))
     }
 
     @Test
@@ -733,7 +749,452 @@ class PingViewModelTest {
 
         assertFalse(viewModel.state.value.vpnAnswering)
     }
+
+    // ------------------------------------------------------------------------------------------
+    // History: a run is saved only once its own VPN verdict is in, and only if that is clean.
+    // ------------------------------------------------------------------------------------------
+
+    private val oneReply = listOf(PingResult(sequenceNumber = 1, latencyMs = 10f, ttl = 64, ip = "192.168.1.250"))
+
+    private fun holdChecks(): CompletableDeferred<Unit> = CompletableDeferred<Unit>().also { interception.gate = it }
+
+    @Test
+    fun `a flagged run is not saved`() = runTest {
+        fakePinger.results = oneReply
+        interception.intercepted = true
+
+        viewModel.startPing("192.168.1.250", 1)
+
+        assertFalse(viewModel.state.value.isPinging)
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `saving waits for the verdict and an honest run is then saved once`() = runTest {
+        fakePinger.results = oneReply
+        val verdict = holdChecks()
+
+        viewModel.startPing("192.168.1.1", 1)
+        assertFalse(viewModel.state.value.isPinging)
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+        verdict.complete(Unit)
+
+        assertEquals(listOf("192.168.1.1"), fakePingHistoryDao.inserted.map { it.host })
+    }
+
+    @Test
+    fun `a warning still pending when the run completes appears and keeps the run out of history`() = runTest {
+        fakePinger.results = oneReply
+        val verdict = holdChecks()
+
+        viewModel.startPing("192.168.1.250", 1)
+        assertFalse(viewModel.state.value.isPinging)
+        assertFalse(viewModel.state.value.vpnAnswering)
+        interception.intercepted = true
+        verdict.complete(Unit)
+
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertTrue(viewModel.state.value.vpnAnsweredDuringRun)
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `a pending warning survives stopPing in both modes`() = runTest {
+        PingMode.entries.forEach { mode ->
+            fakePinger.holdOpen = true
+            fakePinger.results = oneReply
+            fakePinger.continuousResults = oneReply
+            viewModel.onModeChanged(mode)
+            interception.intercepted = false
+            val verdict = holdChecks()
+
+            viewModel.startPing("192.168.1.250", 4)
+            viewModel.stopPing()
+            assertFalse(viewModel.state.value.isPinging)
+            interception.intercepted = true
+            verdict.complete(Unit)
+
+            assertTrue(viewModel.state.value.vpnAnswering, mode.name)
+            assertTrue(viewModel.state.value.vpnAnsweredDuringRun, mode.name)
+        }
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+        assertFalse(fakeServiceController.updatedWhileStopped)
+    }
+
+    @Test
+    fun `an honest run stopped before its verdict is saved exactly once`() = runTest {
+        PingMode.entries.forEach { mode ->
+            fakePingHistoryDao.inserted.clear()
+            fakePinger.holdOpen = true
+            fakePinger.results = oneReply
+            fakePinger.continuousResults = oneReply
+            viewModel.onModeChanged(mode)
+            val verdict = holdChecks()
+
+            viewModel.startPing("192.168.1.1", 4)
+            viewModel.stopPing()
+            viewModel.stopPing()
+            assertTrue(fakePingHistoryDao.inserted.isEmpty(), mode.name)
+            verdict.complete(Unit)
+            testScheduler.advanceUntilIdle()
+
+            assertEquals(listOf(mode.name), fakePingHistoryDao.inserted.map { it.mode })
+            assertEquals(1, fakePingHistoryDao.inserted.single().sentCount)
+        }
+    }
+
+    @Test
+    fun `the saved row is the finished run even after the form changes during the wait`() = runTest {
+        fakePinger.results = oneReply
+        val verdict = holdChecks()
+        viewModel.onHostChange("first.local")
+        viewModel.startPing("first.local", 1)
+
+        viewModel.onHostChange("edited.local")
+        viewModel.onModeChanged(PingMode.CONTINUOUS)
+        verdict.complete(Unit)
+
+        val saved = fakePingHistoryDao.inserted.single()
+        assertEquals("first.local", saved.host)
+        assertEquals("FIXED", saved.mode)
+        assertEquals(1, saved.sentCount)
+    }
+
+    @Test
+    fun `opening a saved target during the wait still saves the honest run`() = runTest {
+        fakePinger.results = oneReply
+        val verdict = holdChecks()
+        viewModel.startPing("first.local", 1)
+
+        assertTrue(viewModel.loadTarget(PingTargetOptions("other.local", 16)))
+        verdict.complete(Unit)
+
+        assertEquals(listOf("first.local"), fakePingHistoryDao.inserted.map { it.host })
+        assertEquals(1, fakePingHistoryDao.inserted.single().sentCount)
+    }
+
+    @Test
+    fun `opening a saved target during the wait still drops the flagged run`() = runTest {
+        fakePinger.results = oneReply
+        val verdict = holdChecks()
+        viewModel.startPing("192.168.1.250", 1)
+
+        viewModel.loadTarget(PingTargetOptions("other.local", 16))
+        interception.intercepted = true
+        verdict.complete(Unit)
+
+        assertEquals(PingUiState(host = "other.local", selectedCount = 16), viewModel.state.value)
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `each run is saved or dropped by its own verdict when a new run starts during the wait`() = runTest {
+        fakePinger.results = oneReply
+        val first = holdChecks()
+        viewModel.startPing("flagged.local", 1)
+        val second = holdChecks()
+        viewModel.startPing("honest.local", 1)
+
+        interception.intercepted = true
+        first.complete(Unit)
+        assertFalse(viewModel.state.value.vpnAnsweredDuringRun)
+        interception.intercepted = false
+        second.complete(Unit)
+
+        assertEquals(listOf("honest.local"), fakePingHistoryDao.inserted.map { it.host })
+    }
+
+    @Test
+    fun `an earlier honest run is saved although the next run is flagged first`() = runTest {
+        fakePinger.results = oneReply
+        val first = holdChecks()
+        viewModel.startPing("honest.local", 1)
+        interception.gate = null
+        interception.intercepted = true
+        viewModel.startPing("flagged.local", 1)
+
+        interception.intercepted = false
+        first.complete(Unit)
+
+        assertEquals(listOf("honest.local"), fakePingHistoryDao.inserted.map { it.host })
+        assertTrue(viewModel.state.value.vpnAnsweredDuringRun)
+    }
+
+    @Test
+    fun `clearing the ViewModel during the wait saves an honest run once`() = runTest {
+        fakePinger.results = oneReply
+        val store = ViewModelStore().apply { put("ping", viewModel) }
+        val verdict = holdChecks()
+        viewModel.startPing("192.168.1.1", 1)
+
+        store.clear()
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+        verdict.complete(Unit)
+
+        assertEquals(listOf("192.168.1.1"), fakePingHistoryDao.inserted.map { it.host })
+    }
+
+    @Test
+    fun `clearing the ViewModel mid-run waits for the pending verdict`() = runTest {
+        listOf(false, true).forEach { intercepted ->
+            PingMode.entries.forEach { mode ->
+                fakePingHistoryDao.inserted.clear()
+                fakePinger.holdOpen = true
+                fakePinger.results = oneReply
+                fakePinger.continuousResults = oneReply
+                val cleared = PingViewModel(
+                    fakePinger, fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception,
+                )
+                val store = ViewModelStore().apply { put("ping", cleared) }
+                cleared.onModeChanged(mode)
+                interception.intercepted = false
+                val verdict = holdChecks()
+                cleared.startPing("192.168.1.1", 4)
+
+                store.clear()
+                testScheduler.runCurrent()
+                assertTrue(fakePingHistoryDao.inserted.isEmpty())
+                interception.intercepted = intercepted
+                verdict.complete(Unit)
+                testScheduler.advanceUntilIdle()
+
+                assertEquals(if (intercepted) 0 else 1, fakePingHistoryDao.inserted.size, "$mode $intercepted")
+            }
+        }
+        assertFalse(fakeServiceController.updatedWhileStopped)
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Continuous runs: the VPN can change while they are going.
+    // ------------------------------------------------------------------------------------------
+
+    private fun startHeldContinuousRun(host: String = "192.168.1.250") {
+        fakePinger.holdOpen = true
+        fakePinger.continuousResults = oneReply
+        viewModel.onModeChanged(PingMode.CONTINUOUS)
+        viewModel.startPing(host, 0)
+    }
+
+    @Test
+    fun `a VPN turned on during a continuous run raises the warning and the run is not saved`() = runTest {
+        try {
+            startHeldContinuousRun()
+            assertFalse(viewModel.state.value.vpnAnswering)
+
+            interception.intercepted = true
+            advanceTimeBy(29_999)
+            assertFalse(viewModel.state.value.vpnAnswering)
+            advanceTimeBy(2)
+
+            assertTrue(viewModel.state.value.vpnAnswering)
+            assertTrue(fakeServiceController.lastNotificationVpnAnswered)
+        } finally {
+            viewModel.stopPing()
+        }
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `a VPN turned off during a continuous run keeps the run marked and unsaved`() = runTest {
+        try {
+            interception.intercepted = true
+            startHeldContinuousRun()
+            assertTrue(viewModel.state.value.vpnAnswering)
+
+            interception.intercepted = false
+            advanceTimeBy(30_001)
+
+            val state = viewModel.state.value
+            assertFalse(state.vpnAnswering)
+            assertTrue(state.vpnAnsweredDuringRun)
+            assertEquals(R.string.ping_warning_vpn_answered_earlier, vpnWarning(state))
+            assertTrue(viewModel.buildExportText(EXPORT_WARNING).contains(EXPORT_WARNING))
+            // The loss figure still counts the faked replies, so the notification stays marked.
+            advanceTimeBy(5_000)
+            assertTrue(fakeServiceController.lastNotificationVpnAnswered)
+        } finally {
+            viewModel.stopPing()
+        }
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `the warning follows a VPN that is turned back on`() = runTest {
+        try {
+            interception.intercepted = true
+            startHeldContinuousRun()
+            interception.intercepted = false
+            advanceTimeBy(30_001)
+            interception.intercepted = true
+            advanceTimeBy(30_000)
+
+            assertTrue(viewModel.state.value.vpnAnswering)
+            assertEquals(R.string.ping_warning_vpn_answering, vpnWarning(viewModel.state.value))
+        } finally {
+            viewModel.stopPing()
+        }
+    }
+
+    @Test
+    fun `an honest continuous run is rechecked until it stops and saved once`() = runTest {
+        try {
+            startHeldContinuousRun()
+            advanceTimeBy(90_001)
+            assertEquals(4, interception.checkedHosts.size)
+            assertNull(vpnWarning(viewModel.state.value))
+            assertFalse(fakeServiceController.lastNotificationVpnAnswered)
+        } finally {
+            viewModel.stopPing()
+        }
+        testScheduler.advanceUntilIdle()
+
+        // One more check as the run ends, and none afterwards.
+        assertEquals(5, interception.checkedHosts.size)
+        assertEquals(1, fakePingHistoryDao.inserted.size)
+    }
+
+    @Test
+    fun `a VPN turned on just before Stop keeps the run out of history`() = runTest {
+        try {
+            startHeldContinuousRun()
+            interception.intercepted = true
+        } finally {
+            viewModel.stopPing()
+        }
+
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+        assertFalse(fakeServiceController.updatedWhileStopped)
+    }
+
+    @Test
+    fun `a recheck still running at Stop decides whether the run is saved`() = runTest {
+        val recheck: CompletableDeferred<Unit>
+        try {
+            startHeldContinuousRun()
+            recheck = holdChecks()
+            advanceTimeBy(30_001)
+            assertEquals(2, interception.checkedHosts.size)
+        } finally {
+            viewModel.stopPing()
+        }
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+        interception.intercepted = true
+        recheck.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `checks do not pile up while one is slow`() = runTest {
+        val slow = holdChecks()
+        try {
+            startHeldContinuousRun()
+            advanceTimeBy(120_000)
+            assertEquals(1, interception.checkedHosts.size)
+
+            interception.gate = null
+            slow.complete(Unit)
+            advanceTimeBy(30_001)
+            assertEquals(2, interception.checkedHosts.size)
+        } finally {
+            viewModel.stopPing()
+        }
+    }
+
+    @Test
+    fun `the notification is marked as soon as the verdict arrives, without waiting for a packet`() = runTest {
+        fakePinger.holdOpen = true
+        viewModel.onModeChanged(PingMode.CONTINUOUS)
+        val verdict = holdChecks()
+        try {
+            viewModel.startPing("192.168.1.250", 0)
+            assertEquals(0, fakeServiceController.notificationUpdates)
+
+            interception.intercepted = true
+            verdict.complete(Unit)
+            testScheduler.runCurrent()
+
+            assertEquals(1, fakeServiceController.notificationUpdates)
+            assertTrue(fakeServiceController.lastNotificationVpnAnswered)
+        } finally {
+            viewModel.stopPing()
+        }
+    }
+
+    @Test
+    fun `a new run replaces the rechecks and notification marking of the one before`() = runTest {
+        try {
+            interception.intercepted = true
+            startHeldContinuousRun("old.local")
+            interception.intercepted = false
+            viewModel.startPing("new.local", 0)
+            testScheduler.runCurrent()
+            interception.checkedHosts.clear()
+
+            advanceTimeBy(30_001)
+
+            assertEquals(listOf("new.local"), interception.checkedHosts)
+            assertNull(vpnWarning(viewModel.state.value))
+            assertFalse(fakeServiceController.lastNotificationVpnAnswered)
+        } finally {
+            viewModel.stopPing()
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Fixed runs: too short for periodic checks, so checked at the start and as they end.
+    // ------------------------------------------------------------------------------------------
+
+    @Test
+    fun `a fixed run is checked at the start and again as it ends`() = runTest {
+        fakePinger.holdOpen = true
+        fakePinger.results = oneReply
+        try {
+            viewModel.startPing("192.168.1.1", 4)
+            advanceTimeBy(90_000)
+            assertEquals(1, interception.checkedHosts.size)
+        } finally {
+            viewModel.stopPing()
+        }
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2, interception.checkedHosts.size)
+        assertEquals(1, fakePingHistoryDao.inserted.size)
+    }
+
+    @Test
+    fun `a VPN turned on during a fixed run raises the warning and the run is not saved`() = runTest {
+        fakePinger.results = List(4) { oneReply.single().copy(sequenceNumber = it + 1) }
+        fakePinger.emitDelayMs = 1_000
+        viewModel.startPing("192.168.1.250", 4)
+        advanceTimeBy(1_500)
+        assertFalse(viewModel.state.value.vpnAnswering)
+
+        interception.intercepted = true
+        // The run ends on its own, with the VPN still on.
+        testScheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.state.value.isPinging)
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertTrue(viewModel.state.value.vpnAnsweredDuringRun)
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `a flagged fixed run is not asked about again as it ends`() = runTest {
+        fakePinger.results = oneReply
+        interception.intercepted = true
+
+        viewModel.startPing("192.168.1.250", 1)
+
+        assertEquals(1, interception.checkedHosts.size)
+    }
 }
+
+private const val EXPORT_WARNING = "warning from resources"
 
 /** Awaits the first emitted ping state satisfying [predicate]. */
 private suspend fun TurbineTestContext<PingUiState>.awaitStateWhere(

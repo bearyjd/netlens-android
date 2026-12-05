@@ -64,6 +64,15 @@ fun LatencyDetailCard(
                 .fillMaxWidth()
                 .padding(Spacing.lg),
         ) {
+            if (state.vpnAnswering) {
+                Text(
+                    text = stringResource(R.string.latency_vpn_answering),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = LocalStatusColors.current.warn,
+                )
+                Spacer(modifier = Modifier.height(Spacing.sm))
+            }
+
             if (state.dataPoints.isNotEmpty()) {
                 LatencyChart(
                     dataPoints = state.dataPoints,

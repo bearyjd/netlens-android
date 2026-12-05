@@ -66,6 +66,11 @@ class DevicesContentRenderTest {
     }
 
     @Test
+    fun `the skipped background check notice renders`() {
+        paparazzi.snapshot { WatchSkippedByVpnNotice() }
+    }
+
+    @Test
     fun `a search with no matches renders`() {
         render(DevicesUiState(searchQuery = "router"))
     }

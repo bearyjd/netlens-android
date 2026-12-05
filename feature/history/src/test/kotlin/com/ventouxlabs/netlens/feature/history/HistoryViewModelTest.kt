@@ -285,6 +285,26 @@ class HistoryViewModelTest {
     }
 
     @Test
+    fun `a speed test without a latency figure shows none`() = runTest {
+        val unmeasured = speedTest(4, "srv.example", 300)
+            .copy(latencyMs = SpeedTestHistoryEntry.LATENCY_UNAVAILABLE_MS)
+        repo.recent.value = CombinedHistoryResults(speedTests = listOf(unmeasured))
+
+        val vm = HistoryViewModel(repo)
+
+        assertEquals("↓ 94.5 / ↑ 20.0 Mbps", vm.state.value.items.single().secondarySummary)
+    }
+
+    @Test
+    fun `a measured speed test latency is listed`() = runTest {
+        repo.recent.value = CombinedHistoryResults(speedTests = listOf(speedTest(4, "srv.example", 300)))
+
+        val vm = HistoryViewModel(repo)
+
+        assertEquals("↓ 94.5 / ↑ 20.0 Mbps · 12ms", vm.state.value.items.single().secondarySummary)
+    }
+
+    @Test
     fun `selecting a speed test loads detail keyed on SpeedTest`() = runTest {
         val entry = speedTest(9, "srv.example", 100)
         repo.recent.value = CombinedHistoryResults(speedTests = listOf(entry))

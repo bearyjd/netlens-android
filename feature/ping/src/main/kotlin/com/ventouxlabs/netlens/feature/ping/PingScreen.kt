@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -112,6 +113,7 @@ fun PingScreen(
     val context = LocalContext.current
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
+    val exportVpnWarning = stringResource(R.string.ping_export_warning_vpn_answered)
 
     Scaffold(
         modifier = modifier,
@@ -139,9 +141,14 @@ fun PingScreen(
                     ResultActions(
                         hasResults = state.results.isNotEmpty(),
                         isPro = isPro,
-                        onCopy = { ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText()) },
+                        onCopy = {
+                            ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning))
+                        },
                         copyContentDescription = stringResource(R.string.ping_cd_copy_results),
-                        onShare = { ResultExporter.shareAsText(context, "Ping Results", viewModel.buildExportText()) },
+                        onShare = {
+                            val text = viewModel.buildExportText(exportVpnWarning)
+                            ResultExporter.shareAsText(context, "Ping Results", text)
+                        },
                         shareContentDescription = stringResource(R.string.ping_cd_share),
                     )
                 },
@@ -156,7 +163,7 @@ fun PingScreen(
             onStartPing = viewModel::startPing,
             onStopPing = viewModel::stopPing,
             onCopyResults = {
-                ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText())
+                ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning))
             },
             modifier = Modifier.padding(innerPadding),
         )
@@ -311,14 +318,14 @@ internal fun PingContent(
             )
         }
 
-        if (state.vpnAnswering) {
+        vpnWarning(state)?.let { warning ->
             Spacer(modifier = Modifier.height(8.dp))
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
-                    text = stringResource(R.string.ping_warning_vpn_answering),
+                    text = stringResource(warning),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.padding(12.dp),
@@ -364,6 +371,14 @@ internal fun PingContent(
             }
         }
     }
+}
+
+/** The warning to show about a VPN answering probes, if any. */
+@StringRes
+internal fun vpnWarning(state: PingUiState): Int? = when {
+    state.vpnAnswering -> R.string.ping_warning_vpn_answering
+    state.vpnAnsweredDuringRun -> R.string.ping_warning_vpn_answered_earlier
+    else -> null
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

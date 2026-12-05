@@ -7,5 +7,6 @@ interface PingServiceController {
     fun start(host: String)
     fun stop()
     fun requestStop()
-    fun updateNotification(host: String, sent: Int, lossPercent: Float)
+    /** [vpnAnswered] replaces the loss figure, which replies faked by a VPN make meaningless. */
+    fun updateNotification(host: String, sent: Int, lossPercent: Float, vpnAnswered: Boolean)
 }

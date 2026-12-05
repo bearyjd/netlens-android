@@ -204,8 +204,9 @@ internal fun HostDetailSheet(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                    if (state.isScanning) {
-                        OutlinedButton(
+                    val scanAgain = { onScanPorts(com.ventouxlabs.netlens.core.scan.model.WellKnownPorts.TOP_1000_PORTS) }
+                    when (portScanAction(state)) {
+                        PortScanAction.CANCEL -> OutlinedButton(
                             onClick = onCancelScan,
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = MaterialTheme.colorScheme.error,
@@ -213,10 +214,13 @@ internal fun HostDetailSheet(
                         ) {
                             Text(stringResource(R.string.lanscan_cancel_port_scan))
                         }
-                    } else if (state.portResults.isNotEmpty()) {
-                        OutlinedButton(onClick = { onScanPorts(com.ventouxlabs.netlens.core.scan.model.WellKnownPorts.TOP_1000_PORTS) }) {
+                        PortScanAction.RESCAN -> OutlinedButton(onClick = scanAgain) {
                             Text(stringResource(R.string.lanscan_rescan))
                         }
+                        PortScanAction.RETRY -> OutlinedButton(onClick = scanAgain) {
+                            Text(stringResource(R.string.lanscan_port_scan_retry))
+                        }
+                        null -> Unit
                     }
                 }
             }

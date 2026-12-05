@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.feature.traceroute.engine.AnomalyDetector
 import com.ventouxlabs.netlens.feature.traceroute.engine.HopGeolocator
 import com.ventouxlabs.netlens.feature.traceroute.engine.Tracer
@@ -27,6 +28,7 @@ class TracerouteViewModel @Inject constructor(
     private val tracer: Tracer,
     private val tracerouteHistoryDao: TracerouteHistoryDao,
     private val hopGeolocator: HopGeolocator,
+    private val interceptionDetector: ProbeInterceptionDetector,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TracerouteUiState())
@@ -46,10 +48,12 @@ class TracerouteViewModel @Inject constructor(
                 isGeoLoading = false,
                 hops = emptyList(),
                 error = null,
+                vpnAnswering = false,
             )
         }
 
         traceJob = viewModelScope.launch {
+            if (discardIfIntercepted(host)) return@launch
             tracer.trace(host)
                 .catch { e ->
                     _state.update {
@@ -61,7 +65,9 @@ class TracerouteViewModel @Inject constructor(
                 }
                 .onCompletion { cause ->
                     _state.update { it.copy(isTracing = false) }
-                    if (cause == null) {
+                    // Checked again because a VPN turned on during the trace answers the
+                    // next probe itself, which reads as arrival.
+                    if (cause == null && _state.value.hops.isNotEmpty() && !discardIfIntercepted(host)) {
                         enrichWithGeolocation()
                         saveToHistory()
                     }
@@ -77,6 +83,16 @@ class TracerouteViewModel @Inject constructor(
     fun stopTrace() {
         traceJob?.cancel()
         _state.update { it.copy(isTracing = false) }
+    }
+
+    /**
+     * A VPN that answers probes itself makes the first hop look like the destination, so nothing
+     * traced under one is shown, looked up or saved. True when that is the case for [host].
+     */
+    private suspend fun discardIfIntercepted(host: String): Boolean {
+        if (!interceptionDetector.isIntercepted(host)) return false
+        _state.update { it.copy(isTracing = false, hops = emptyList(), vpnAnswering = true) }
+        return true
     }
 
     private suspend fun enrichWithGeolocation() {

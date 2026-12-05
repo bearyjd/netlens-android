@@ -10,6 +10,7 @@ data class SpeedTestHistoryEntry(
     val timestamp: Long = System.currentTimeMillis(),
     val downloadMbps: Float,
     val uploadMbps: Float,
+    // LATENCY_UNAVAILABLE_MS when the run has no latency figure; read it through measuredLatencyMs.
     val latencyMs: Long,
     val serverName: String,
     // How latencyMs was measured. New rows are raw TCP-connect RTT; rows written before
@@ -19,5 +20,10 @@ data class SpeedTestHistoryEntry(
     companion object {
         const val LATENCY_METHOD_TCP_CONNECT = "TCP_CONNECT"
         const val LATENCY_METHOD_LEGACY_HTTP = "LEGACY_HTTP"
+        const val LATENCY_UNAVAILABLE_MS = -1L
     }
 }
+
+/** The run's latency, or null when none was measured. */
+val SpeedTestHistoryEntry.measuredLatencyMs: Long?
+    get() = latencyMs.takeIf { it != SpeedTestHistoryEntry.LATENCY_UNAVAILABLE_MS }

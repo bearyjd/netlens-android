@@ -14,6 +14,9 @@
     <string name="speedtest_label_latency">Latency</string>
     <string name="speedtest_unit_mbps">Mbps</string>
     <string name="speedtest_unit_ms">ms</string>
+    <string name="speedtest_value_unavailable" translatable="false">—</string>
+    <string name="speedtest_latency_blocked_vpn">Latency not measured. The active VPN answers connections itself, so the time would not be the server\'s. Download and upload speeds are still measured.</string>
+    <string name="speedtest_export_latency_unavailable">Latency: unavailable (a VPN answers connections itself)</string>
     <string name="speedtest_label_results">Results</string>
     <string name="speedtest_label_history">History</string>
     <string name="speedtest_history_empty">No speed tests yet</string>

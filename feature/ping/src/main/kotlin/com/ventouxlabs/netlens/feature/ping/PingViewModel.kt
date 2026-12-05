@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -53,7 +54,7 @@ class PingViewModel @Inject constructor(
     private var pingJob: Job? = null
     private var elapsedJob: Job? = null
     private var watchdogJob: Job? = null
-    private var interceptionJob: Job? = null
+    private var recheckJob: Job? = null
     private var startTime: Long = 0
     private var serviceActive = false
     private var pingSessionId = 0
@@ -101,8 +102,9 @@ class PingViewModel @Inject constructor(
         if (current.isPinging) return false
         val count = target.packetCount ?: current.selectedCount
         savedStateHandle[SELECTED_COUNT] = count
-        // The check belongs to the run being cleared; it must not warn on the opened target.
-        interceptionJob?.cancel()
+        // The cleared run's checks carry on, because its history row waits for them, but they
+        // must not warn on the opened target.
+        pingSessionId++
         _state.value = PingUiState(
             host = target.host,
             mode = if (target.packetCount == null) PingMode.CONTINUOUS else PingMode.FIXED,
@@ -121,6 +123,7 @@ class PingViewModel @Inject constructor(
         pingJob?.cancel()
         elapsedJob?.cancel()
         watchdogJob?.cancel()
+        recheckJob?.cancel()
         if (serviceActive) {
             serviceActive = false
             serviceController.stop()
@@ -140,6 +143,7 @@ class PingViewModel @Inject constructor(
                 summary = null,
                 error = null,
                 vpnAnswering = false,
+                vpnAnsweredDuringRun = false,
                 totalSent = 0,
                 totalReceived = 0,
                 elapsedMs = 0,
@@ -165,14 +169,11 @@ class PingViewModel @Inject constructor(
 
         restartWatchdog(currentSessionId, isContinuous, host)
 
-        // Alongside the run, not before it: replies from a real host are still real, so this only
-        // warns. Stopping the run leaves it going, because the replies on screen still need it.
-        interceptionJob?.cancel()
-        interceptionJob = viewModelScope.launch {
-            if (interceptionDetector.isIntercepted(host) && currentSessionId == pingSessionId) {
-                _state.update { it.copy(vpnAnswering = true) }
-            }
-        }
+        // Alongside the run, not before it: replies from a real host are still real, so the run
+        // is not held back. Only saving it waits for the verdict.
+        val checks = RunChecks(currentSessionId, host)
+        startCheck(checks)
+        if (isContinuous) startRechecks(checks)
 
         pingJob = viewModelScope.launch {
             // `.catch` swallows the failure, so the downstream `.onCompletion` sees a null
@@ -200,6 +201,7 @@ class PingViewModel @Inject constructor(
                     if (currentSessionId != pingSessionId) return@onCompletion
                     watchdogJob?.cancel()
                     elapsedJob?.cancel()
+                    recheckJob?.cancel()
                     // A fixed run that ended on its own with fewer rows than packets got no
                     // reply for the remainder — Android's ping prints nothing for those, so
                     // the loss is derived here. Not on cancellation: the user stopping the
@@ -219,8 +221,10 @@ class PingViewModel @Inject constructor(
                         serviceActive = false
                         serviceController.stop()
                     }
+                    // Read now: a new run or an opened target may replace the state during the wait.
+                    val entry = historyEntry(host, isContinuous) ?: return@onCompletion
                     withContext(NonCancellable) {
-                        saveToHistory()
+                        saveUnlessIntercepted(entry, checks)
                     }
                 }
                 .collect { result ->
@@ -291,15 +295,50 @@ class PingViewModel @Inject constructor(
                 },
             )
         }
-        if (isContinuous) {
-            val s = _state.value
-            serviceController.updateNotification(
-                host,
-                s.totalSent,
-                s.summary?.lossPercent ?: 0f,
-            )
-        }
+        if (isContinuous) refreshNotification(host)
         return checkNotNull(applied) { "update ran at least once" }
+    }
+
+    private fun refreshNotification(host: String) {
+        val s = _state.value
+        serviceController.updateNotification(
+            host = host,
+            sent = s.totalSent,
+            lossPercent = s.summary?.lossPercent ?: 0f,
+            vpnAnswered = s.vpnAnsweredDuringRun,
+        )
+    }
+
+    /**
+     * Starts a check that finishes even if this ViewModel is cleared meanwhile, since a history
+     * row may be waiting for it. Undispatched, so it is shielded before anything can cancel it.
+     */
+    private fun startCheck(run: RunChecks) {
+        run.pending = viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) { checkInterception(run) }
+        }
+    }
+
+    /** A VPN can be turned on or off during a continuous run. One check at a time. */
+    private fun startRechecks(run: RunChecks) {
+        recheckJob = viewModelScope.launch {
+            while (isActive) {
+                run.pending?.join()
+                delay(VPN_RECHECK_INTERVAL_MS)
+                startCheck(run)
+            }
+        }
+    }
+
+    private suspend fun checkInterception(run: RunChecks) {
+        val intercepted = interceptionDetector.isIntercepted(run.host)
+        if (intercepted) run.flagged = true
+        // The verdict still counts for its own run, but the screen has moved on.
+        if (run.sessionId != pingSessionId) return
+        _state.update { it.copy(vpnAnswering = intercepted, vpnAnsweredDuringRun = run.flagged) }
+        // At once, not with the next packet. Never after the service stopped: that would post a
+        // notification nothing removes.
+        if (intercepted && serviceActive) refreshNotification(run.host)
     }
 
     /**
@@ -330,6 +369,7 @@ class PingViewModel @Inject constructor(
         pingJob?.cancel()
         elapsedJob?.cancel()
         watchdogJob?.cancel()
+        recheckJob?.cancel()
     }
 
     override fun onCleared() {
@@ -337,6 +377,7 @@ class PingViewModel @Inject constructor(
         pingJob?.cancel()
         elapsedJob?.cancel()
         watchdogJob?.cancel()
+        recheckJob?.cancel()
         if (serviceActive) {
             serviceActive = false
             serviceController.stop()
@@ -357,23 +398,31 @@ class PingViewModel @Inject constructor(
         }
     }
 
-    private suspend fun saveToHistory() {
+    /** The history row for the run that just ended, or null when it sent nothing. */
+    private fun historyEntry(host: String, isContinuous: Boolean): PingHistoryEntry? {
         val state = _state.value
-        val summary = state.summary ?: return
-        val sentCount = if (state.mode == PingMode.CONTINUOUS) state.totalSent else summary.transmitted
-        val receivedCount = if (state.mode == PingMode.CONTINUOUS) state.totalReceived else summary.received
-        if (sentCount == 0) return
-        pingHistoryDao.insert(
-            PingHistoryEntry(
-                host = state.host,
-                sentCount = sentCount,
-                receivedCount = receivedCount,
-                minMs = summary.minMs,
-                avgMs = summary.avgMs,
-                maxMs = summary.maxMs,
-                mode = state.mode.name,
-            ),
+        val summary = state.summary ?: return null
+        val sentCount = if (isContinuous) state.totalSent else summary.transmitted
+        val receivedCount = if (isContinuous) state.totalReceived else summary.received
+        if (sentCount == 0) return null
+        return PingHistoryEntry(
+            host = host,
+            sentCount = sentCount,
+            receivedCount = receivedCount,
+            minMs = summary.minMs,
+            avgMs = summary.avgMs,
+            maxMs = summary.maxMs,
+            mode = (if (isContinuous) PingMode.CONTINUOUS else PingMode.FIXED).name,
         )
+    }
+
+    /** History holds no run that a VPN may have answered at any point. */
+    private suspend fun saveUnlessIntercepted(entry: PingHistoryEntry, run: RunChecks) {
+        run.pending?.join()
+        // A VPN turned on since the last check would otherwise go unnoticed. A fixed run has only
+        // the one from its start.
+        if (!run.flagged) checkInterception(run)
+        if (!run.flagged) pingHistoryDao.insert(entry)
     }
 
     private fun computeLiveSummary(
@@ -443,12 +492,13 @@ class PingViewModel @Inject constructor(
         )
     }
 
-    fun buildExportText(): String {
+    /** [vpnWarning] is included when a VPN answered probes during the run. */
+    fun buildExportText(vpnWarning: String): String {
         val current = _state.value
         val sb = StringBuilder()
         sb.appendLine("Ping results for ${current.host}:")
-        if (current.vpnAnswering) {
-            sb.appendLine("Warning: the active VPN answers probes itself, so replies may be fake.")
+        if (current.vpnAnsweredDuringRun) {
+            sb.appendLine(vpnWarning)
         }
         if (current.mode == PingMode.CONTINUOUS) {
             sb.appendLine("Mode: Continuous")
@@ -485,11 +535,21 @@ class PingViewModel @Inject constructor(
         return sb.toString().trimEnd()
     }
 
+    /** One run's VPN checks, kept per run because the screen state can move on before they end. */
+    private class RunChecks(val sessionId: Int, val host: String) {
+        /** Set by any check of the run and never cleared. */
+        var flagged = false
+
+        /** The check started most recently. An earlier one has always finished by then. */
+        var pending: Job? = null
+    }
+
     companion object {
         private const val OPENED_TARGET_FORM = "opened_ping_target_form"
         private const val SELECTED_COUNT = "ping_selected_count"
         private const val ROLLING_BUFFER_SIZE = 100
         private const val MAX_CONTINUOUS_DURATION_MS = 3_600_000L
+        private const val VPN_RECHECK_INTERVAL_MS = 30_000L
 
         /** Silence before the first synthetic timeout: 1s send interval + generous reply grace. */
         private const val WATCHDOG_SILENCE_MS = 3_000L

@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
+import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.secure.KeyValueStore
 import com.ventouxlabs.netlens.feature.devices.model.WatchCadence
@@ -24,6 +25,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -106,6 +108,39 @@ class DevicesViewModelTest {
             assertEquals(1, state.devices.size)
             assertEquals("printer", state.devices.first().hostname)
         }
+    }
+
+    @Test
+    fun `a skipped background check is shown while a watch looks on, and survives a search`() = runTest {
+        identity.gatewayMac = "AA:BB:CC:DD:EE:FF"
+        identity.subnet = "192.168.1.0/24"
+        viewModel.watchCurrentNetwork()
+        userPreferences.setWatchMasterEnabled(true)
+
+        viewModel.uiState.test {
+            awaitStateWhere { it.masterWatchEnabled && it.watchedNetworks.isNotEmpty() }
+
+            userPreferences.setWatchSkippedByVpn(true)
+            awaitStateWhere { it.showWatchSkippedByVpn }
+
+            viewModel.setSearchQuery("print")
+            assertTrue(awaitStateWhere { it.searchQuery == "print" }.showWatchSkippedByVpn)
+
+            userPreferences.setWatchSkippedByVpn(false)
+            awaitStateWhere { !it.showWatchSkippedByVpn }
+        }
+    }
+
+    @Test
+    fun `a skipped background check is not shown once no watch is on`() {
+        val watched = WatchedNetworkEntity(displayName = "Home", gatewayMac = "AA:BB:CC:DD:EE:FF", subnet = "192.168.1.0/24", watchEnabled = true)
+        val skipped = DevicesUiState(watchSkippedByVpn = true, masterWatchEnabled = true, watchedNetworks = listOf(watched))
+
+        assertTrue(skipped.showWatchSkippedByVpn)
+        assertFalse(skipped.copy(masterWatchEnabled = false).showWatchSkippedByVpn)
+        assertFalse(skipped.copy(watchedNetworks = listOf(watched.copy(watchEnabled = false))).showWatchSkippedByVpn)
+        assertFalse(skipped.copy(watchedNetworks = emptyList()).showWatchSkippedByVpn)
+        assertFalse(skipped.copy(watchSkippedByVpn = false).showWatchSkippedByVpn)
     }
 
     @Test

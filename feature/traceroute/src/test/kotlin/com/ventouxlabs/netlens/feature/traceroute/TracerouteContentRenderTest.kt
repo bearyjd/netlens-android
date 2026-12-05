@@ -82,6 +82,11 @@ class TracerouteContentRenderTest {
     }
 
     @Test
+    fun `the blocked state under an answering VPN renders`() {
+        render(TracerouteUiState(host = "example.com", vpnAnswering = true))
+    }
+
+    @Test
     fun `an error renders`() {
         render(TracerouteUiState(host = "nope.invalid", error = "Unknown host"))
     }

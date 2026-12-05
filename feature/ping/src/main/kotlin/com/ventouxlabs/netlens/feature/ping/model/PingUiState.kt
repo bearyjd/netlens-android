@@ -16,4 +16,6 @@ data class PingUiState(
     val resultTarget: PingTargetOptions? = null,
     /** The active VPN answers probes itself, so a reply does not prove anything is at the address. */
     val vpnAnswering: Boolean = false,
+    /** [vpnAnswering] held at some point of this run, so its replies stay suspect and it is not saved. */
+    val vpnAnsweredDuringRun: Boolean = false,
 )

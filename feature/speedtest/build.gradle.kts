@@ -15,4 +15,5 @@ dependencies {
     implementation(libs.ktor.client.okhttp)
 
     testImplementation(libs.ktor.client.mock)
+    testImplementation(project(":core:network-testing"))
 }

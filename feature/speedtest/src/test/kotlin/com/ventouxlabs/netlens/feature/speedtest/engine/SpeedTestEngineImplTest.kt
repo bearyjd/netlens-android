@@ -245,6 +245,24 @@ class SpeedTestEngineImplTest {
     }
 
     @Test
+    fun `measureLatency connects to the advertised latency host`() = runTest {
+        val resolved = mutableListOf<String>()
+        val impl = SpeedTestEngineImpl(
+            engine = MockEngine { respond(content = "") },
+            ioDispatcher = StandardTestDispatcher(testScheduler),
+            connectProbe = { 10L },
+            resolveAddresses = {
+                resolved.add(it)
+                listOf(InetAddress.getLoopbackAddress())
+            },
+        )
+
+        impl.measureLatency()
+
+        assertEquals(listOf(SpeedTestEngine.LATENCY_HOST), resolved)
+    }
+
+    @Test
     fun `measureLatency throws IOException when every post-warmup connect fails`() = runTest {
         val impl = SpeedTestEngineImpl(
             engine = MockEngine { respond(content = "") },

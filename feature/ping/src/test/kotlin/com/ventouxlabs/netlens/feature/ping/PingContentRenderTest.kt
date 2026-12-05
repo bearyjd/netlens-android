@@ -113,6 +113,27 @@ class PingContentRenderTest {
     }
 
     @Test
+    fun `a run a VPN is answering renders`() {
+        render(
+            PingUiState(
+                host = "192.168.1.250",
+                results = listOf(reply(1, 2f)),
+                isPinging = true,
+                mode = PingMode.CONTINUOUS,
+                totalSent = 1,
+                totalReceived = 1,
+                vpnAnswering = true,
+                vpnAnsweredDuringRun = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `a run a VPN answered earlier renders`() {
+        render(PingUiState(host = "192.168.1.250", results = listOf(reply(1, 2f)), vpnAnsweredDuringRun = true))
+    }
+
+    @Test
     fun `an error renders`() {
         render(PingUiState(host = "nope.invalid", error = "Unknown host"))
     }

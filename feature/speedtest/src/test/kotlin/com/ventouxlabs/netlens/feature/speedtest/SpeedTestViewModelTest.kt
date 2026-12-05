@@ -22,6 +22,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import com.ventouxlabs.netlens.core.data.dao.SpeedTestHistoryDao
 import com.ventouxlabs.netlens.core.data.model.SpeedTestHistoryEntry
+import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import com.ventouxlabs.netlens.feature.speedtest.engine.SpeedTestEngine
 import com.ventouxlabs.netlens.feature.speedtest.engine.SpeedTestEngine.Companion.MEASURE_WINDOW_MS
 import com.ventouxlabs.netlens.feature.speedtest.model.SpeedProgress
@@ -36,11 +37,13 @@ class SpeedTestViewModelTest {
     private lateinit var fakeHistoryDao: FakeSpeedTestHistoryDao
     private lateinit var fakeMeteredNetworkChecker: FakeMeteredNetworkChecker
     private lateinit var viewModel: SpeedTestViewModel
+    private lateinit var detector: FakeProbeInterceptionDetector
 
     private class FakeSpeedTestEngine : SpeedTestEngine {
         var latencyResult: Long = 25L
         var latencyError: Throwable? = null
         var latencyRunsOnIo: Boolean = false
+        var latencyCalls: Int = 0
         var downloadProgress: List<SpeedProgress> = listOf(
             SpeedProgress(
                 bytesTransferred = 25_000_000L,
@@ -71,6 +74,7 @@ class SpeedTestViewModelTest {
         }
 
         override suspend fun measureLatency(): Long {
+            latencyCalls++
             latencyError?.let { throw it }
             if (latencyRunsOnIo) {
                 return withContext(Dispatchers.IO) {
@@ -104,7 +108,8 @@ class SpeedTestViewModelTest {
         fakeEngine = FakeSpeedTestEngine()
         fakeHistoryDao = FakeSpeedTestHistoryDao()
         fakeMeteredNetworkChecker = FakeMeteredNetworkChecker()
-        viewModel = SpeedTestViewModel(fakeEngine, fakeHistoryDao, fakeMeteredNetworkChecker)
+        detector = FakeProbeInterceptionDetector()
+        viewModel = SpeedTestViewModel(fakeEngine, fakeHistoryDao, fakeMeteredNetworkChecker, detector)
     }
 
     @AfterEach
@@ -122,7 +127,7 @@ class SpeedTestViewModelTest {
             assertNull(state.error)
             assertEquals(0f, state.downloadMbps)
             assertEquals(0f, state.uploadMbps)
-            assertEquals(0L, state.latencyMs)
+            assertNull(state.latencyMs)
         }
     }
 
@@ -231,11 +236,61 @@ class SpeedTestViewModelTest {
     fun `buildExportText formats results correctly`() = runTest {
         viewModel.startTest()
 
-        val text = viewModel.buildExportText()
+        val text = viewModel.buildExportText("no latency")
         assertTrue(text.contains("Speed Test Results:"))
         assertTrue(text.contains("Download: 200.0 Mbps"))
         assertTrue(text.contains("Upload: 80.0 Mbps"))
         assertTrue(text.contains("Latency: 25 ms"))
+    }
+
+    @Test
+    fun `under a VPN that answers connections latency is not measured but throughput is`() = runTest {
+        detector.intercepted = true
+
+        viewModel.startTest()
+
+        val state = viewModel.state.value
+        assertEquals(SpeedTestPhase.COMPLETE, state.phase)
+        assertTrue(state.vpnAnswering)
+        assertNull(state.latencyMs)
+        assertEquals(0, fakeEngine.latencyCalls)
+        assertEquals(200f, state.downloadMbps)
+        assertEquals(80f, state.uploadMbps)
+    }
+
+    @Test
+    fun `a run without latency is saved and exported as such`() = runTest {
+        detector.intercepted = true
+
+        viewModel.startTest()
+
+        val entry = fakeHistoryDao.inserted.single()
+        assertEquals(SpeedTestHistoryEntry.LATENCY_UNAVAILABLE_MS, entry.latencyMs)
+        assertEquals(200f, entry.downloadMbps)
+        val text = viewModel.buildExportText("no latency")
+        assertTrue(text.contains("no latency"), text)
+        assertFalse(text.contains(" ms"), text)
+    }
+
+    @Test
+    fun `the latency host is checked once per run`() = runTest {
+        viewModel.startTest()
+
+        assertEquals(listOf(SpeedTestEngine.LATENCY_HOST), detector.checkedHosts)
+        assertFalse(viewModel.state.value.vpnAnswering)
+        assertEquals(1, fakeEngine.latencyCalls)
+    }
+
+    @Test
+    fun `a new run after the VPN is gone measures latency again`() = runTest {
+        detector.intercepted = true
+        viewModel.startTest()
+
+        detector.intercepted = false
+        viewModel.startTest()
+
+        assertFalse(viewModel.state.value.vpnAnswering)
+        assertEquals(25L, viewModel.state.value.latencyMs)
     }
 
     @Test

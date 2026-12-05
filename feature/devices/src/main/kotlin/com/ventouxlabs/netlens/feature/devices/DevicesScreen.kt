@@ -19,9 +19,12 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -114,6 +117,7 @@ fun DevicesScreen(
                 watchedNetworks = uiState.watchedNetworks,
                 cadence = uiState.cadence,
                 masterEnabled = uiState.masterWatchEnabled,
+                showSkippedByVpn = uiState.showWatchSkippedByVpn,
                 onWatchThisNetwork = viewModel::watchCurrentNetwork,
                 onToggleNetwork = viewModel::toggleNetworkWatch,
                 onRemoveNetwork = viewModel::removeWatchedNetwork,
@@ -389,6 +393,7 @@ private fun WatchSection(
     watchedNetworks: List<WatchedNetworkEntity>,
     cadence: WatchCadence,
     masterEnabled: Boolean,
+    showSkippedByVpn: Boolean,
     onWatchThisNetwork: () -> Unit,
     onToggleNetwork: (Long, Boolean) -> Unit,
     onRemoveNetwork: (Long) -> Unit,
@@ -441,6 +446,9 @@ private fun WatchSection(
             Text(stringResource(R.string.devices_watch_master))
             Switch(checked = masterEnabled, onCheckedChange = onMasterToggle)
         }
+        if (showSkippedByVpn) {
+            WatchSkippedByVpnNotice()
+        }
         Text(stringResource(R.string.devices_watch_cadence), style = MaterialTheme.typography.labelMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             WatchCadence.entries.forEach { option ->
@@ -474,6 +482,31 @@ private fun WatchSection(
         }
     }
     HorizontalDivider()
+}
+
+/** Not styled as an error, like the LAN scan's blocked notice: nothing failed, the sweep was held back. */
+@Composable
+internal fun WatchSkippedByVpnNotice() {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Default.Info,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+            Text(
+                text = stringResource(R.string.devices_watch_skipped_vpn),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+    }
 }
 
 @Composable

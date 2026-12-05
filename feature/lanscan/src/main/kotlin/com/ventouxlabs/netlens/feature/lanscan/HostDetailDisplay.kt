@@ -1,10 +1,21 @@
 package com.ventouxlabs.netlens.feature.lanscan
 
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.feature.lanscan.model.HostDetailState
 
 /** Fingerprint evidence is derived from device responses; flatten each line and drop blanks. */
 internal fun hostDetailEvidenceLines(evidence: List<String>): List<String> =
     evidence.mapNotNull { DisplayText.flatten(it) }
+
+internal enum class PortScanAction { CANCEL, RESCAN, RETRY }
+
+/** The button beside the port scan heading, if any. A blocked scan has no results yet can be retried. */
+internal fun portScanAction(state: HostDetailState): PortScanAction? = when {
+    state.isScanning -> PortScanAction.CANCEL
+    state.blockedByVpn -> PortScanAction.RETRY
+    state.portResults.isNotEmpty() -> PortScanAction.RESCAN
+    else -> null
+}
 
 /** Type, OS, vendor and model chip labels in display order, flattened, blanks omitted. */
 internal fun hostDetailChipLabels(

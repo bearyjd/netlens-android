@@ -29,7 +29,7 @@ class DeviceWatchWorker(
                 is WatchOutcome.NoGateway,
                 is WatchOutcome.NotWatched,
                 is WatchOutcome.Swept,
-                is WatchOutcome.VpnAnswering,
+                is WatchOutcome.SkippedByVpn,
                 -> Result.success()
             }
         } catch (e: kotlinx.coroutines.CancellationException) {

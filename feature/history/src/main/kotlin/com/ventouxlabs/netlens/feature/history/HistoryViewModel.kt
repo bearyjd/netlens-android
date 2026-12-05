@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import com.ventouxlabs.netlens.core.data.model.measuredLatencyMs
 import com.ventouxlabs.netlens.core.data.repository.CombinedHistoryResults
 import com.ventouxlabs.netlens.core.data.repository.HistoryRepository
 import com.ventouxlabs.netlens.feature.history.model.HistoryDetailState
@@ -260,7 +261,10 @@ class HistoryViewModel @Inject constructor(
                 id = entry.id,
                 toolName = "Speed Test",
                 primaryLabel = entry.serverName,
-                secondarySummary = "↓ ${entry.downloadMbps} / ↑ ${entry.uploadMbps} Mbps · ${entry.latencyMs}ms",
+                secondarySummary = listOfNotNull(
+                    "↓ ${entry.downloadMbps} / ↑ ${entry.uploadMbps} Mbps",
+                    entry.measuredLatencyMs?.let { "${it}ms" },
+                ).joinToString(" · "),
                 timestamp = entry.timestamp,
                 toolFilter = ToolFilter.SpeedTest,
                 toolRoute = "speedtest",

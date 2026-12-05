@@ -19,6 +19,7 @@ import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
 import com.ventouxlabs.netlens.feature.lanscan.engine.FakeScanLocationProvider
 import com.ventouxlabs.netlens.feature.lanscan.model.EmptyScanReason
 import com.ventouxlabs.netlens.feature.lanscan.model.ScanRangeMode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -46,6 +47,12 @@ class LanScanVpnInterceptionTest {
     private val interception = FakeProbeInterceptionDetector()
     private val sweptSubnets = mutableListOf<String>()
     private val portScannedHosts = mutableListOf<String>()
+    private val boundDuringPortScan = mutableListOf<Boolean>()
+    private var boundDuringSweep: Boolean? = null
+
+    /** Set to hold a sweep or a port scan in flight until completed. */
+    private var sweepGate: CompletableDeferred<Unit>? = null
+    private var portScanGate: CompletableDeferred<Unit>? = null
     private val history = mutableListOf<LanScanHistoryEntry>()
     private val notified = mutableListOf<KnownDeviceEntity>()
     private var activeInterface: NetworkInterfaceInfo? = null
@@ -61,12 +68,20 @@ class LanScanVpnInterceptionTest {
         val sweep = object : SubnetScanner {
             override fun scan(subnet: String, prefixLength: Int): Flow<LanDevice> = flow {
                 sweptSubnets.add("$subnet/$prefixLength")
+                boundDuringSweep = binder.isBound
+                sweepGate?.await()
                 emit(LanDevice(ip = "192.168.1.77"))
             }
         }
         val ports = object : PortScanner {
             override fun scan(host: String, ports: List<Int>, timeoutMs: Int): Flow<PortResult> = flow {
                 portScannedHosts.add(host)
+                boundDuringPortScan.add(binder.isBound)
+                portScanGate?.await()
+                // Read again after the wait: the binding has to last as long as the probes do.
+                boundDuringPortScan.add(binder.isBound)
+                // One result per port, as the real scanner reports; the ViewModel batches on that.
+                ports.forEach { emit(PortResult(port = it, serviceName = "svc", isOpen = it == 80, latencyMs = 1)) }
             }
         }
         viewModel = LanScanViewModel(
@@ -144,15 +159,24 @@ class LanScanVpnInterceptionTest {
     }
 
     @Test
-    fun `interception is checked for the range, with the binding in place`() = runTest {
+    fun `an unbound scan checks hosts spread across the range`() = runTest {
+        startCustomScan()
+
+        assertEquals(listOf("192.168.1.1", "192.168.1.127", "192.168.1.254"), interception.checkedHosts)
+    }
+
+    @Test
+    fun `a bound scan runs without asking about interception`() = runTest {
         binder.lanNetworkAvailable = true
-        var boundAtCheck: Boolean? = null
-        interception.onCheck = { boundAtCheck = binder.isBound }
+        interception.intercepted = true
 
         startCustomScan()
 
-        assertEquals(listOf("192.168.1.1"), interception.checkedHosts)
-        assertEquals(true, boundAtCheck)
+        assertEquals(true, boundDuringSweep)
+        assertTrue(interception.checkedHosts.isEmpty())
+        assertTrue(interception.routeCheckedHosts.isEmpty())
+        assertNull(viewModel.uiState.value.emptyScanReason)
+        assertEquals(1, history.size)
     }
 
     @Test
@@ -186,6 +210,89 @@ class LanScanVpnInterceptionTest {
         assertTrue(detail.blockedByVpn)
         assertFalse(detail.isScanning)
         assertEquals(listOf("192.168.1.77"), interception.checkedHosts)
+    }
+
+    @Test
+    fun `a bound host port scan runs without asking, bound until it ends`() = runTest {
+        binder.lanNetworkAvailable = true
+        interception.intercepted = true
+        portScanGate = CompletableDeferred()
+
+        viewModel.selectDevice(LanDevice(ip = "192.168.1.77"))
+        assertTrue(binder.isBound)
+        portScanGate?.complete(Unit)
+
+        val detail = checkNotNull(viewModel.hostDetail.value)
+        assertEquals(listOf(true, true), boundDuringPortScan)
+        assertTrue(interception.checkedHosts.isEmpty())
+        assertFalse(detail.blockedByVpn)
+        assertFalse(detail.isScanning)
+        assertFalse(binder.isBound)
+    }
+
+    @Test
+    fun `closing the host detail releases the binding`() = runTest {
+        binder.lanNetworkAvailable = true
+        portScanGate = CompletableDeferred()
+        viewModel.selectDevice(LanDevice(ip = "192.168.1.77"))
+
+        viewModel.dismissDetail()
+
+        assertFalse(binder.isBound)
+    }
+
+    @Test
+    fun `cancelling a host port scan releases the binding`() = runTest {
+        binder.lanNetworkAvailable = true
+        portScanGate = CompletableDeferred()
+        viewModel.selectDevice(LanDevice(ip = "192.168.1.77"))
+
+        viewModel.cancelHostScan()
+
+        assertFalse(binder.isBound)
+    }
+
+    @Test
+    fun `a host port scan that ends during a LAN scan leaves the LAN scan bound`() = runTest {
+        binder.lanNetworkAvailable = true
+        interception.intercepted = true
+        sweepGate = CompletableDeferred()
+        startCustomScan()
+
+        viewModel.selectDevice(LanDevice(ip = "192.168.1.77"))
+
+        assertEquals(listOf(true, true), boundDuringPortScan)
+        assertFalse(checkNotNull(viewModel.hostDetail.value).isScanning)
+        assertTrue(viewModel.uiState.value.isScanning)
+        assertTrue(binder.isBound)
+
+        sweepGate?.complete(Unit)
+
+        assertFalse(viewModel.uiState.value.isScanning)
+        assertEquals(1, history.size)
+        assertFalse(binder.isBound)
+    }
+
+    @Test
+    fun `a LAN scan that ends during a host port scan leaves the port scan bound`() = runTest {
+        binder.lanNetworkAvailable = true
+        interception.intercepted = true
+        sweepGate = CompletableDeferred()
+        portScanGate = CompletableDeferred()
+        startCustomScan()
+        viewModel.selectDevice(LanDevice(ip = "192.168.1.77"))
+
+        sweepGate?.complete(Unit)
+
+        assertFalse(viewModel.uiState.value.isScanning)
+        assertTrue(checkNotNull(viewModel.hostDetail.value).isScanning)
+        assertTrue(binder.isBound)
+
+        portScanGate?.complete(Unit)
+
+        assertEquals(listOf(true, true), boundDuringPortScan)
+        assertEquals(1, checkNotNull(viewModel.hostDetail.value).openCount)
+        assertFalse(binder.isBound)
     }
 
     @Test

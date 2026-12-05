@@ -1,7 +1,9 @@
 package com.ventouxlabs.netlens.core.data
 
 import com.ventouxlabs.netlens.core.data.model.SpeedTestHistoryEntry
+import com.ventouxlabs.netlens.core.data.model.measuredLatencyMs
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 class SpeedTestHistoryEntryTest {
@@ -15,6 +17,14 @@ class SpeedTestHistoryEntryTest {
             serverName = "test",
         )
         assertEquals(SpeedTestHistoryEntry.LATENCY_METHOD_TCP_CONNECT, entry.latencyMethod)
+    }
+
+    @Test
+    fun `the unavailable marker reads as no latency while zero stays a measurement`() {
+        val entry = SpeedTestHistoryEntry(downloadMbps = 42f, uploadMbps = 12f, latencyMs = 0, serverName = "test")
+
+        assertEquals(0L, entry.measuredLatencyMs)
+        assertNull(entry.copy(latencyMs = SpeedTestHistoryEntry.LATENCY_UNAVAILABLE_MS).measuredLatencyMs)
     }
 
     @Test

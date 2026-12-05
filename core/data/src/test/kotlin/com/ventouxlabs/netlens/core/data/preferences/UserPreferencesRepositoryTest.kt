@@ -208,6 +208,17 @@ class UserPreferencesRepositoryTest {
         }
     }
 
+    @Test
+    fun `a skipped background watch is remembered until cleared`() = testScope.runTest {
+        assertFalse(repository.watchSkippedByVpn.first())
+
+        repository.setWatchSkippedByVpn(true)
+        assertTrue(repository.watchSkippedByVpn.first())
+
+        repository.setWatchSkippedByVpn(false)
+        assertFalse(repository.watchSkippedByVpn.first())
+    }
+
     companion object {
         // DataStore cleanup can outlive an individual test scope; keep the parent directory
         // available for the whole class while each test still receives its own store file.

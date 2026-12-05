@@ -11,10 +11,19 @@ fun calculateNetworkAddress(ip: String, prefixLength: Int): String {
     return "${(network shr 24) and 0xFF}.${(network shr 16) and 0xFF}.${(network shr 8) and 0xFF}.${network and 0xFF}"
 }
 
-/** The first host address of the IPv4 network [ip] belongs to. Returns [ip] if it does not parse. */
-fun firstHostAddress(ip: String, prefixLength: Int): String {
-    val network = calculateNetworkAddress(ip, prefixLength).split(".")
-    val last = network.lastOrNull()?.toIntOrNull()
-    if (network.size != 4 || last == null || prefixLength >= 31) return ip
-    return (network.dropLast(1) + (last + 1)).joinToString(".")
+/**
+ * The first, middle and last host addresses of the IPv4 network [ip] belongs to, without repeats.
+ * Just [ip] if it does not parse, or for a /31 or /32, which have no separate network address.
+ */
+fun spreadHostAddresses(ip: String, prefixLength: Int): List<String> {
+    val octets = ip.split(".").map { it.toIntOrNull() }
+    val parses = octets.size == 4 && octets.all { it != null && it in 0..255 }
+    if (!parses || prefixLength !in 0..30) return listOf(ip)
+    val address = octets.filterNotNull().fold(0L) { acc, octet -> (acc shl 8) or octet.toLong() }
+    val hostBits = 0xFFFFFFFFL shr prefixLength
+    val first = (address and hostBits.inv()) + 1
+    val last = (address or hostBits) - 1
+    return listOf(first, first + (last - first) / 2, last).distinct().map { host ->
+        "${(host shr 24) and 0xFF}.${(host shr 16) and 0xFF}.${(host shr 8) and 0xFF}.${host and 0xFF}"
+    }
 }

@@ -17,6 +17,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
+import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
+import kotlinx.coroutines.CompletableDeferred
 import com.ventouxlabs.netlens.feature.traceroute.engine.FakeTracer
 import com.ventouxlabs.netlens.feature.traceroute.engine.HopGeolocator
 import com.ventouxlabs.netlens.feature.traceroute.model.HopLocation
@@ -30,12 +32,18 @@ class TracerouteViewModelTest {
 
     private lateinit var fakeTracer: FakeTracer
     private lateinit var viewModel: TracerouteViewModel
+    private lateinit var detector: FakeProbeInterceptionDetector
+    private lateinit var historyDao: FakeTracerouteHistoryDao
+    private lateinit var geolocator: FakeHopGeolocator
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakeTracer = FakeTracer()
-        viewModel = TracerouteViewModel(fakeTracer, FakeTracerouteHistoryDao(), FakeHopGeolocator())
+        detector = FakeProbeInterceptionDetector()
+        historyDao = FakeTracerouteHistoryDao()
+        geolocator = FakeHopGeolocator()
+        viewModel = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector)
     }
 
     @AfterEach
@@ -172,6 +180,81 @@ class TracerouteViewModelTest {
             assertFalse(finalState.hops[2].isTimeout)
         }
     }
+
+    private val arrival = TracerouteHop(hopNumber = 1, ip = "93.184.216.34", rttMs = listOf(0.4f))
+
+    @Test
+    fun `nothing is traced through a VPN that answers probes`() = runTest {
+        detector.intercepted = true
+        fakeTracer.hops = listOf(arrival)
+
+        viewModel.startTrace("example.com")
+
+        val state = viewModel.state.value
+        assertTrue(state.vpnAnswering)
+        assertFalse(state.isTracing)
+        assertTrue(state.hops.isEmpty())
+        assertTrue(fakeTracer.tracedHosts.isEmpty())
+        assertTrue(historyDao.inserted.isEmpty())
+        assertEquals(listOf("example.com"), detector.checkedHosts)
+    }
+
+    @Test
+    fun `an honest trace is shown, located and saved`() = runTest {
+        fakeTracer.hops = listOf(arrival)
+
+        viewModel.startTrace("example.com")
+
+        assertFalse(viewModel.state.value.vpnAnswering)
+        assertEquals(listOf(arrival), viewModel.state.value.hops)
+        assertEquals(1, historyDao.inserted.size)
+        assertEquals(1, geolocator.lookups)
+    }
+
+    @Test
+    fun `a VPN turned on during a trace discards its hops`() = runTest {
+        fakeTracer.hops = listOf(arrival)
+        fakeTracer.beforeCompletion = { detector.intercepted = true }
+
+        viewModel.startTrace("example.com")
+
+        val state = viewModel.state.value
+        assertTrue(state.vpnAnswering)
+        assertFalse(state.isTracing)
+        assertTrue(state.hops.isEmpty())
+        assertTrue(historyDao.inserted.isEmpty())
+        assertEquals(0, geolocator.lookups)
+    }
+
+    @Test
+    fun `a trace waits for the verdict and stopping it then runs nothing`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        detector.gate = gate
+        fakeTracer.hops = listOf(arrival)
+
+        viewModel.startTrace("example.com")
+        assertTrue(viewModel.state.value.isTracing)
+        assertTrue(fakeTracer.tracedHosts.isEmpty())
+
+        viewModel.stopTrace()
+        gate.complete(Unit)
+
+        assertFalse(viewModel.state.value.isTracing)
+        assertTrue(fakeTracer.tracedHosts.isEmpty())
+    }
+
+    @Test
+    fun `a new trace clears the VPN warning`() = runTest {
+        detector.intercepted = true
+        viewModel.startTrace("example.com")
+
+        detector.intercepted = false
+        fakeTracer.hops = listOf(arrival)
+        viewModel.startTrace("example.com")
+
+        assertFalse(viewModel.state.value.vpnAnswering)
+        assertEquals(1, viewModel.state.value.hops.size)
+    }
 }
 
 /** Awaits the first emitted traceroute state satisfying [predicate]. */
@@ -184,14 +267,22 @@ private suspend fun TurbineTestContext<TracerouteUiState>.awaitStateWhere(
 }
 
 private class FakeHopGeolocator : HopGeolocator {
-    override suspend fun lookupAll(ips: List<String?>): Map<String, HopLocation> = emptyMap()
+    var lookups = 0
+
+    override suspend fun lookupAll(ips: List<String?>): Map<String, HopLocation> {
+        lookups++
+        return emptyMap()
+    }
 }
 
 private class FakeTracerouteHistoryDao : TracerouteHistoryDao {
+    val inserted = mutableListOf<TracerouteHistoryEntry>()
     override fun getRecent(limit: Int): Flow<List<TracerouteHistoryEntry>> = flowOf(emptyList())
     override fun search(query: String, limit: Int): Flow<List<TracerouteHistoryEntry>> = flowOf(emptyList())
     override suspend fun getById(id: Long): TracerouteHistoryEntry? = null
-    override suspend fun insert(entry: TracerouteHistoryEntry) {}
+    override suspend fun insert(entry: TracerouteHistoryEntry) {
+        inserted.add(entry)
+    }
     override suspend fun deleteById(id: Long) {}
     override suspend fun deleteOlderThan(before: Long) {}
     override suspend fun deleteAll() {}

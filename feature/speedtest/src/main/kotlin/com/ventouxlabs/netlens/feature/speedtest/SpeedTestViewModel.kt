@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.core.data.dao.SpeedTestHistoryDao
 import com.ventouxlabs.netlens.core.data.model.SpeedTestHistoryEntry
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.feature.speedtest.engine.SpeedTestEngine
 import com.ventouxlabs.netlens.feature.speedtest.model.SpeedTestPhase
 import com.ventouxlabs.netlens.feature.speedtest.model.SpeedTestUiState
@@ -27,6 +28,7 @@ class SpeedTestViewModel @Inject constructor(
     private val engine: SpeedTestEngine,
     private val historyDao: SpeedTestHistoryDao,
     private val meteredNetworkChecker: MeteredNetworkChecker,
+    private val interceptionDetector: ProbeInterceptionDetector,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SpeedTestUiState())
@@ -66,11 +68,14 @@ class SpeedTestViewModel @Inject constructor(
 
         testJob = viewModelScope.launch {
             try {
-                // Phase 1: Latency
-                val latency = engine.measureLatency()
+                // Phase 1: Latency. A VPN that answers connections itself would be timed
+                // instead of the server; the transfers below are real traffic either way.
+                val vpnAnswering = interceptionDetector.isIntercepted(SpeedTestEngine.LATENCY_HOST)
+                val latency = if (vpnAnswering) null else engine.measureLatency()
                 _state.update {
                     it.copy(
                         latencyMs = latency,
+                        vpnAnswering = vpnAnswering,
                         phase = SpeedTestPhase.DOWNLOAD,
                         progress = 0f,
                     )
@@ -167,13 +172,14 @@ class SpeedTestViewModel @Inject constructor(
         }
     }
 
-    fun buildExportText(): String {
+    /** [latencyUnavailable] replaces the latency line when none was measured. */
+    fun buildExportText(latencyUnavailable: String): String {
         val current = _state.value
         val sb = StringBuilder()
         sb.appendLine("Speed Test Results:")
         sb.appendLine("Download: %.1f Mbps".format(current.downloadMbps))
         sb.appendLine("Upload: %.1f Mbps".format(current.uploadMbps))
-        sb.appendLine("Latency: %d ms".format(current.latencyMs))
+        sb.appendLine(current.latencyMs?.let { "Latency: %d ms".format(it) } ?: latencyUnavailable)
         return sb.toString().trimEnd()
     }
 
@@ -184,7 +190,7 @@ class SpeedTestViewModel @Inject constructor(
             SpeedTestHistoryEntry(
                 downloadMbps = current.downloadMbps,
                 uploadMbps = current.uploadMbps,
-                latencyMs = current.latencyMs,
+                latencyMs = current.latencyMs ?: SpeedTestHistoryEntry.LATENCY_UNAVAILABLE_MS,
                 serverName = SERVER_NAME,
                 latencyMethod = SpeedTestHistoryEntry.LATENCY_METHOD_TCP_CONNECT,
             ),

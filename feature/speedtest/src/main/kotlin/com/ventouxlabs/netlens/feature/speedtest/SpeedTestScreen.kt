@@ -67,6 +67,7 @@ fun SpeedTestScreen(
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
     val hasResults = state.phase == SpeedTestPhase.COMPLETE
+    val exportLatencyUnavailable = stringResource(R.string.speedtest_export_latency_unavailable)
 
     Scaffold(
         modifier = modifier,
@@ -85,9 +86,9 @@ fun SpeedTestScreen(
                     ResultActions(
                         hasResults = hasResults,
                         isPro = isPro,
-                        onCopy = { ResultExporter.copyToClipboard(context, "Speed Test", viewModel.buildExportText()) },
+                        onCopy = { ResultExporter.copyToClipboard(context, "Speed Test", viewModel.buildExportText(exportLatencyUnavailable)) },
                         copyContentDescription = stringResource(R.string.speedtest_cd_copy_results),
-                        onShare = { ResultExporter.shareAsText(context, "Speed Test Results", viewModel.buildExportText()) },
+                        onShare = { ResultExporter.shareAsText(context, "Speed Test Results", viewModel.buildExportText(exportLatencyUnavailable)) },
                         shareContentDescription = stringResource(R.string.speedtest_cd_share),
                     )
                 },
@@ -177,6 +178,16 @@ private fun SpeedTestContent(
             item {
                 Text(
                     text = error,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+
+        if (state.vpnAnswering) {
+            item {
+                Text(
+                    text = stringResource(R.string.speedtest_latency_blocked_vpn),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -325,7 +336,8 @@ private fun ResultsCard(
                 )
                 StatItem(
                     label = stringResource(R.string.speedtest_label_latency),
-                    value = "${state.latencyMs}",
+                    value = state.latencyMs?.toString()
+                        ?: stringResource(R.string.speedtest_value_unavailable),
                     unit = stringResource(R.string.speedtest_unit_ms),
                     valueStyle = resultValueStyle,
                 )

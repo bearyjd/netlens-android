@@ -129,4 +129,5 @@
     <string name="devices_watch_remove">Remove</string>
     <string name="devices_watch_notif_prompt">Enable notifications to receive new-device alerts.</string>
     <string name="devices_watch_unresolved">Can\'t watch this network — connect to Wi-Fi and try again.</string>
+    <string name="devices_watch_skipped_vpn">The last background check was skipped because the active VPN would have handled its network probes. Exclude this app or your local network from the VPN, or turn it off.</string>
 </resources>
