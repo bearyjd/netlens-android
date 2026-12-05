@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-05
+
 ### Added
 - **Saved Ping targets.** Save a completed Ping run under a name, then open it later to fill in the
   host and the packet count or continuous mode. Nothing runs until you tap Ping.

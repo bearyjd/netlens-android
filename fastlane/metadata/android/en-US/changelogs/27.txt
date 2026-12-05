@@ -1,0 +1,2 @@
+Added: save Ping targets and DNS queries to reuse later.
+Fixed: with VPNs that answer network probes themselves (such as RethinkDNS), NetLens no longer shows their replies as real results where it detects them. Scans use Wi-Fi or Ethernet when the VPN allows, otherwise they are blocked or flagged. The background device watch no longer records devices through an active VPN. Automatic LAN Scan with a VPN now scans your Wi-Fi or Ethernet network.
