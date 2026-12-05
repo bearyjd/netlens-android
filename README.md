@@ -65,7 +65,7 @@ History cleanup and **Clear All**.
 
 After a trace finishes, choose **Save Traceroute target** in the toolbar. Open one from
 **Saved Traceroute targets** to fill in the host, then tap **Trace**. Saved targets survive
-automatic History cleanup.
+automatic History cleanup and **Clear All**.
 
 ## Building
 

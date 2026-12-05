@@ -107,6 +107,44 @@ class TracerouteViewModelTest {
     }
 
     @Test
+    fun `a trace that fails after its first hop is not offered for saving`() = runTest {
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1", rttMs = listOf(1f)))
+        fakeTracer.beforeCompletion = { throw RuntimeException("stream closed") }
+
+        viewModel.startTrace("example.com")
+
+        assertEquals("stream closed", viewModel.state.value.error)
+        assertNull(viewModel.state.value.completedHost)
+    }
+
+    @Test
+    fun `a target cannot be opened until the final check of a run has ended`() = runTest {
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1", rttMs = listOf(1f)))
+        val finalCheck = CompletableDeferred<Unit>()
+        fakeTracer.beforeCompletion = { detector.gate = finalCheck }
+
+        viewModel.startTrace("example.com")
+        assertFalse(viewModel.state.value.isTracing)
+        assertTrue(viewModel.state.value.isBusy)
+        assertFalse(viewModel.openTarget("router.local"))
+
+        finalCheck.complete(Unit)
+        assertFalse(viewModel.state.value.isBusy)
+        assertTrue(viewModel.openTarget("router.local"))
+    }
+
+    @Test
+    fun `an edit made after opening a target survives recreation`() = runTest {
+        val savedState = SavedStateHandle()
+        val original = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState)
+        original.openTarget("router.local")
+        original.onHostChange("router.lan")
+
+        val restored = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState)
+        assertEquals("router.lan", restored.state.value.host)
+    }
+
+    @Test
     fun `onHostChange updates host`() = runTest {
         viewModel.state.test {
             awaitItem() // initial state

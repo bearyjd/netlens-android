@@ -84,7 +84,7 @@ fun TracerouteScreen(
     if (showSaved) {
         SavedTracerouteTargetsDialog(
             state = saved,
-            canOpen = !state.isTracing && !state.isGeoLoading,
+            canOpen = !state.isBusy,
             onOpen = { id ->
                 val host = savedTargetsViewModel.targetToOpen(id)
                 if (host != null && viewModel.openTarget(host)) showSaved = false

@@ -40,6 +40,7 @@ class TracerouteViewModel @Inject constructor(
     val state: StateFlow<TracerouteUiState> = _state.asStateFlow()
 
     private var traceJob: Job? = null
+    private var currentRun = 0
 
     /** The screen re-applies its initial host on recreation; that must not undo an opened target. */
     fun applyInitialHost(host: String) {
@@ -50,7 +51,7 @@ class TracerouteViewModel @Inject constructor(
 
     /** Fills in a saved target without running it. False while a trace is still being worked on. */
     fun openTarget(host: String): Boolean {
-        if (traceJob?.isActive == true) return false
+        if (_state.value.isBusy) return false
         _state.value = TracerouteUiState(host = host)
         rememberOpenedTarget()
         return true
@@ -70,6 +71,7 @@ class TracerouteViewModel @Inject constructor(
         _state.update {
             it.copy(
                 isTracing = true,
+                isBusy = true,
                 isGeoLoading = false,
                 hops = emptyList(),
                 error = null,
@@ -78,32 +80,40 @@ class TracerouteViewModel @Inject constructor(
             )
         }
 
+        val run = ++currentRun
         traceJob = viewModelScope.launch {
-            if (discardIfIntercepted(host)) return@launch
-            tracer.trace(host)
-                .catch { e ->
-                    _state.update {
-                        it.copy(
-                            isTracing = false,
-                            error = e.message ?: "Traceroute failed",
-                        )
+            var failed = false
+            try {
+                if (discardIfIntercepted(host)) return@launch
+                tracer.trace(host)
+                    .catch { e ->
+                        failed = true
+                        _state.update {
+                            it.copy(
+                                isTracing = false,
+                                error = e.message ?: "Traceroute failed",
+                            )
+                        }
                     }
-                }
-                .onCompletion { cause ->
-                    _state.update { it.copy(isTracing = false) }
-                    // Checked again because a VPN turned on during the trace answers the
-                    // next probe itself, which reads as arrival.
-                    if (cause == null && _state.value.hops.isNotEmpty() && !discardIfIntercepted(host)) {
-                        _state.update { it.copy(completedHost = host) }
-                        enrichWithGeolocation()
-                        saveToHistory()
+                    .onCompletion { cause ->
+                        if (run == currentRun) _state.update { it.copy(isTracing = false) }
+                        // Checked again because a VPN turned on during the trace answers the
+                        // next probe itself, which reads as arrival.
+                        if (cause == null && _state.value.hops.isNotEmpty() && !discardIfIntercepted(host)) {
+                            if (!failed) _state.update { it.copy(completedHost = host) }
+                            enrichWithGeolocation()
+                            saveToHistory()
+                        }
                     }
-                }
-                .collect { hop ->
-                    _state.update { current ->
-                        current.copy(hops = current.hops + hop)
+                    .collect { hop ->
+                        _state.update { current ->
+                            current.copy(hops = current.hops + hop)
+                        }
                     }
-                }
+            } finally {
+                // A cancelled run can end after its successor has started.
+                if (run == currentRun) _state.update { it.copy(isBusy = false) }
+            }
         }
     }
 
