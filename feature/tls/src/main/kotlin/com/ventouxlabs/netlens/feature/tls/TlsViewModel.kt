@@ -43,6 +43,13 @@ class TlsViewModel @Inject constructor(
         return sb.toString().trimEnd()
     }
 
+    /** Clears the shown result so a saved target can be filled in. False while an inspection runs. */
+    fun clearResult(): Boolean {
+        if (_uiState.value is TlsUiState.Loading) return false
+        _uiState.value = TlsUiState.Idle
+        return true
+    }
+
     fun inspect(host: String, port: Int = 443) {
         viewModelScope.launch {
             _uiState.value = TlsUiState.Loading

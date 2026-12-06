@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -37,6 +38,20 @@ class TlsViewModelTest {
     @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `a result is cleared for a saved target only when no inspection is running`() = runTest {
+        fakeInspector.result = TlsInspectResult("example.com", 8443, "TLSv1.3", "cipher", emptyList())
+        fakeInspector.enableSuspend()
+        viewModel.inspect("example.com", 8443)
+
+        assertFalse(viewModel.clearResult())
+        assertEquals(TlsUiState.Loading, viewModel.uiState.value)
+
+        fakeInspector.resume()
+        assertTrue(viewModel.clearResult())
+        assertEquals(TlsUiState.Idle, viewModel.uiState.value)
     }
 
     @Test

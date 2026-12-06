@@ -21,6 +21,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material3.Button
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -37,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,6 +67,7 @@ fun TlsScreen(
     onNavigateToTool: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     viewModel: TlsViewModel = hiltViewModel(),
+    savedTargetsViewModel: SavedTlsTargetsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -71,6 +75,34 @@ fun TlsScreen(
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
     var host by rememberSaveable { mutableStateOf(initialHost ?: "") }
     var portText by rememberSaveable { mutableStateOf("443") }
+    val saved by savedTargetsViewModel.state.collectAsStateWithLifecycle()
+    var showSaved by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(showSaved) {
+        if (showSaved) savedTargetsViewModel.refresh()
+    }
+    if (showSaved) {
+        SavedTlsTargetsDialog(
+            state = saved,
+            canOpen = uiState !is TlsUiState.Loading,
+            onOpen = { id ->
+                openSavedTlsTarget(id, savedTargetsViewModel, viewModel)?.let { form ->
+                    host = form.host
+                    portText = form.portText
+                    showSaved = false
+                }
+            },
+            onRemove = savedTargetsViewModel::remove,
+            onRetry = savedTargetsViewModel::refresh,
+            onDismiss = { showSaved = false },
+        )
+    }
+    if (saved.draft != null) {
+        SaveTlsTargetDialog(
+            state = saved,
+            onSave = savedTargetsViewModel::save,
+            onDismiss = savedTargetsViewModel::dismissSave,
+        )
+    }
 
     Scaffold(
         modifier = modifier,
@@ -86,6 +118,18 @@ fun TlsScreen(
                     }
                 },
                 actions = {
+                    (uiState as? TlsUiState.Success)?.result?.let { result ->
+                        IconButton(
+                            onClick = {
+                                savedTargetsViewModel.beginSave(result.toTargetOptions())
+                            },
+                        ) {
+                            Icon(Icons.Default.BookmarkAdd, stringResource(R.string.tls_save_target))
+                        }
+                    }
+                    IconButton(onClick = { showSaved = true }) {
+                        Icon(Icons.Default.Bookmark, stringResource(R.string.tls_saved_targets))
+                    }
                     ResultActions(
                         hasResults = uiState is TlsUiState.Success,
                         isPro = isPro,
@@ -139,8 +183,7 @@ fun TlsScreen(
 
         Button(
             onClick = {
-                val port = portText.toIntOrNull() ?: 443
-                viewModel.inspect(host.trim(), port)
+                viewModel.inspect(host.trim(), inspectionPort(portText))
             },
             enabled = host.isNotBlank() && uiState !is TlsUiState.Loading,
             modifier = Modifier.fillMaxWidth(),
