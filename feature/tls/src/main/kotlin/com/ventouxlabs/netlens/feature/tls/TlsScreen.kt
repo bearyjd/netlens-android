@@ -48,7 +48,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
-import com.ventouxlabs.netlens.core.data.preferences.TlsTargetOptions
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
@@ -86,10 +85,9 @@ fun TlsScreen(
             state = saved,
             canOpen = uiState !is TlsUiState.Loading,
             onOpen = { id ->
-                val target = savedTargetsViewModel.targetToOpen(id)
-                if (target != null && viewModel.clearResult()) {
-                    host = target.host
-                    portText = target.port.toString()
+                openSavedTlsTarget(id, savedTargetsViewModel, viewModel)?.let { form ->
+                    host = form.host
+                    portText = form.portText
                     showSaved = false
                 }
             },
@@ -123,7 +121,7 @@ fun TlsScreen(
                     (uiState as? TlsUiState.Success)?.result?.let { result ->
                         IconButton(
                             onClick = {
-                                savedTargetsViewModel.beginSave(TlsTargetOptions(result.host, result.port))
+                                savedTargetsViewModel.beginSave(result.toTargetOptions())
                             },
                         ) {
                             Icon(Icons.Default.BookmarkAdd, stringResource(R.string.tls_save_target))
@@ -185,8 +183,7 @@ fun TlsScreen(
 
         Button(
             onClick = {
-                val port = portText.toIntOrNull() ?: 443
-                viewModel.inspect(host.trim(), port)
+                viewModel.inspect(host.trim(), inspectionPort(portText))
             },
             enabled = host.isNotBlank() && uiState !is TlsUiState.Loading,
             modifier = Modifier.fillMaxWidth(),
