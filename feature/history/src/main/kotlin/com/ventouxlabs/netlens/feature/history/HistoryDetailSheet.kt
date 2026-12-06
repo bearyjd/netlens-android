@@ -152,14 +152,7 @@ private fun LanScanDetail(entry: com.ventouxlabs.netlens.core.data.model.LanScan
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            val devices = try {
-                kotlinx.serialization.json.Json.decodeFromString<List<String>>(entry.devicesJson)
-            } catch (_: Exception) {
-                entry.devicesJson.removeSurrounding("[", "]")
-                    .split(",")
-                    .map { it.trim().removeSurrounding("\"") }
-            }
-            devices.forEach { ip ->
+            savedScanAddresses(entry.devicesJson).forEach { ip ->
                 Text(ip, style = MaterialTheme.typography.bodySmall, fontFamily = MaterialTheme.typography.labelSmall.fontFamily)
             }
         }

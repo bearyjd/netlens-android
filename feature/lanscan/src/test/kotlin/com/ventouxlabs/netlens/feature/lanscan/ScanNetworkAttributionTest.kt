@@ -9,7 +9,12 @@ import com.ventouxlabs.netlens.core.scan.engine.FakeLanNetworkBinder
 import com.ventouxlabs.netlens.core.scan.engine.FakeNetBiosProber
 import com.ventouxlabs.netlens.core.scan.engine.FakePortScanner
 import com.ventouxlabs.netlens.core.scan.engine.FakeSsdpScanner
-import com.ventouxlabs.netlens.core.scan.engine.FakeSubnetScanner
+import com.ventouxlabs.netlens.core.scan.engine.SubnetScanner
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+import com.ventouxlabs.netlens.core.data.dao.LanScanInventoryDao
+import com.ventouxlabs.netlens.core.data.model.LanScanInventoryEntry
+import com.ventouxlabs.netlens.feature.lanscan.model.LanScanHistoryUiModel
 import com.ventouxlabs.netlens.core.scan.model.LanDevice
 import com.ventouxlabs.netlens.core.scan.network.FakeNetworkIdentity
 import com.ventouxlabs.netlens.core.scan.network.NetworkSnapshot
@@ -46,15 +51,33 @@ class ScanNetworkAttributionTest {
     }
 
     private var interfaces = emptyList<NetworkInterfaceInfo>()
+    private var active = NetworkInterfaceInfo("192.168.1.20", 24, "wlan0", "Wi-Fi", false, "192.168.1.1")
+    private var sweepFailure: Throwable? = null
     private val interception = FakeProbeInterceptionDetector()
 
     private lateinit var viewModel: LanScanViewModel
+
+    private val sweep = object : SubnetScanner {
+        override fun scan(subnet: String, prefixLength: Int) = flow {
+            emit(LanDevice(ip = "192.168.1.10", macAddress = "00:BB:CC:00:00:01"))
+            sweepFailure?.let { throw it }
+        }
+    }
+    private val history = FakeLanScanHistoryDao()
+    private val saved = mutableListOf<LanScanInventoryEntry>()
+    private val inventories = object : LanScanInventoryDao {
+        override fun getAll() = flowOf(emptyList<LanScanInventoryEntry>())
+        override suspend fun insert(entry: LanScanInventoryEntry) {
+            saved += entry
+        }
+        override suspend fun deleteById(id: Long) {}
+    }
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         viewModel = LanScanViewModel(
-            discoveryPipeline = enginePipeline(subnetScanner = FakeSubnetScanner().apply { devices = listOf(LanDevice(ip = "192.168.1.10", macAddress = "00:BB:CC:00:00:01")) }, arpTableReader = FakeArpTableReader()),
+            discoveryPipeline = enginePipeline(subnetScanner = sweep, arpTableReader = FakeArpTableReader()),
             arpTableReader = FakeArpTableReader(),
             fingerprinter = FakeDeviceFingerprinter(),
             portScanner = FakePortScanner(),
@@ -62,13 +85,14 @@ class ScanNetworkAttributionTest {
             interceptionDetector = interception,
             networkInterfaceProvider = object : NetworkInterfaceProvider {
                 override fun getNetworkInterfaces() = interfaces
-                override fun getActiveNetworkInterface() = NetworkInterfaceInfo("192.168.1.20", 24, "wlan0", "Wi-Fi", false, "192.168.1.1")
+                override fun getActiveNetworkInterface() = active
             },
-            lanScanHistoryDao = FakeLanScanHistoryDao(),
+            lanScanHistoryDao = history,
             knownDeviceDao = fakes.known,
             deviceInventoryRepository = fakes.repository(FakeNewDeviceNotifier(), autoMerge = false),
             scanLocationProvider = FakeScanLocationProvider(),
             networkIdentity = identity,
+            lanScanInventoryDao = inventories,
         )
     }
 
@@ -78,6 +102,83 @@ class ScanNetworkAttributionTest {
     }
 
     private suspend fun sighting() = fakes.sightings.getForDevice(1).single()
+
+    @Test
+    fun `a saved scan records its network and that it was whole`() = runTest {
+        viewModel.startScan()
+
+        val entry = history.inserted.single()
+        assertEquals("gw-mac:aabbccddee00", entry.networkKey)
+        assertEquals("Home", entry.networkLabel)
+        assertEquals(true, entry.complete)
+    }
+
+    @Test
+    fun `without a readable gateway MAC a saved scan records the weak key`() = runTest {
+        identity.gatewayMac = null
+        viewModel.startScan()
+
+        assertTrue(history.inserted.single().networkKey!!.startsWith("l3:"))
+    }
+
+    @Test
+    fun `an unattributed saved scan has no network and is not whole`() = runTest {
+        binder.lanNetworkAvailable = false
+        interception.throughVpn = true
+        viewModel.startScan()
+
+        val entry = history.inserted.single()
+        assertEquals(null, entry.networkKey)
+        assertEquals(null, entry.networkLabel)
+        assertEquals(false, entry.complete)
+    }
+
+    @Test
+    fun `promoting an event copies what the scan recorded`() = runTest {
+        viewModel.saveEventToInventory(
+            LanScanHistoryUiModel(1, 2, "192.168.1.0/24", 1, networkKey = "gw-mac:aa", networkLabel = "Home", complete = true),
+        )
+
+        val entry = saved.single()
+        assertEquals(listOf("gw-mac:aa", "Home", true), listOf(entry.networkKey, entry.networkLabel, entry.complete))
+    }
+
+    @Test
+    fun `a failed ping sweep leaves the saved scan not whole`() = runTest {
+        sweepFailure = IllegalStateException("socket closed")
+        viewModel.startScan()
+
+        assertEquals(false, history.inserted.single().complete)
+    }
+
+    @Test
+    fun `a range above the sweep limit is not whole`() = runTest {
+        active = NetworkInterfaceInfo("192.168.1.20", 21, "wlan0", "Wi-Fi", false, "192.168.1.1")
+        identity.subnet = "192.168.0.0/21"
+        viewModel.startScan()
+
+        val entry = history.inserted.single()
+        assertEquals("gw-mac:aabbccddee00", entry.networkKey)
+        assertEquals(false, entry.complete)
+    }
+
+    @Test
+    fun `an unbound scan is not whole`() = runTest {
+        binder.lanNetworkAvailable = false
+        viewModel.startScan()
+
+        assertEquals(false, history.inserted.single().complete)
+    }
+
+    @Test
+    fun `a sweep of another range than the identified network records no key`() = runTest {
+        active = NetworkInterfaceInfo("10.55.1.9", 30, "rmnet0", "Mobile", false, null)
+        viewModel.startScan()
+
+        val entry = history.inserted.single()
+        assertEquals(null, entry.networkKey)
+        assertEquals(false, entry.complete)
+    }
 
     @Test
     fun `an automatic scan stores the canonical key and the label`() = runTest {

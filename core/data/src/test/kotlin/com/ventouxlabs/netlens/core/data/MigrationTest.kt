@@ -31,6 +31,7 @@ class MigrationTest {
         DataModule.MIGRATION_13_14, DataModule.MIGRATION_14_15, DataModule.MIGRATION_15_16,
         DataModule.MIGRATION_16_17, DataModule.MIGRATION_17_18, DataModule.MIGRATION_18_19,
         DataModule.MIGRATION_19_20,
+        DataModule.MIGRATION_20_21,
     )
 
     @get:Rule
@@ -304,6 +305,30 @@ class MigrationTest {
             listOf(listOf("index_merge_log_mergedAt"), listOf("index_merge_log_survivorId")),
             rows(migrated, "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'merge_log' ORDER BY name"),
         )
+    }
+
+    @Test
+    fun `migrate 20 to 21 keeps saved scans and leaves their new columns null`() {
+        helper.createDatabase(TEST_DB, 20).apply {
+            execSQL(
+                "INSERT INTO history_lanscan (timestamp, ssid, subnet, deviceCount, devicesJson) " +
+                    "VALUES (1, NULL, '10.0.0.0/24', 1, '[]')",
+            )
+            execSQL(
+                "INSERT INTO lan_scan_inventories (name, createdAt, sourceEventId, capturedAt, subnet, deviceCount, devicesJson) " +
+                    "VALUES ('Home', 2, 1, 1, '10.0.0.0/24', 1, '[]')",
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(TEST_DB, 21, true, DataModule.MIGRATION_20_21)
+
+        for (table in listOf("history_lanscan", "lan_scan_inventories")) {
+            assertEquals(
+                listOf(listOf("10.0.0.0/24", null, null, null)),
+                rows(db, "SELECT subnet, networkKey, networkLabel, complete FROM $table"),
+            )
+        }
     }
 
     @Test

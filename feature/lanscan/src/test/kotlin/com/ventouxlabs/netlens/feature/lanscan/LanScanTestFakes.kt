@@ -79,7 +79,10 @@ internal class FakeLanScanHistoryDao : LanScanHistoryDao {
     override fun getRecent(limit: Int): Flow<List<LanScanHistoryEntry>> = flowOf(emptyList())
     override fun search(query: String, limit: Int): Flow<List<LanScanHistoryEntry>> = flowOf(emptyList())
     override suspend fun getById(id: Long): LanScanHistoryEntry? = null
-    override suspend fun insert(entry: LanScanHistoryEntry) {}
+    val inserted = mutableListOf<LanScanHistoryEntry>()
+    override suspend fun insert(entry: LanScanHistoryEntry) {
+        inserted += entry
+    }
     override suspend fun deleteById(id: Long) {}
     override suspend fun deleteOlderThan(before: Long) {}
     override suspend fun deleteAll() {}
