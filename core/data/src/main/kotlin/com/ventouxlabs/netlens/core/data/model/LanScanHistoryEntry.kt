@@ -15,4 +15,13 @@ data class LanScanHistoryEntry(
     /** Coordinates are optional: scans remain useful when location is unavailable or declined. */
     val latitude: Double? = null,
     val longitude: Double? = null,
+    /**
+     * The scanned network's key (`gw-mac:`, `gw-id:` or the weak `l3:` hint that two networks can
+     * share), null when the scan could not be attributed or predates this column.
+     */
+    val networkKey: String? = null,
+    /** SSID or subnet, for display beside [networkKey]. */
+    val networkLabel: String? = null,
+    /** True when no discovery stage reported failure and the whole attributed range was swept. */
+    val complete: Boolean? = null,
 )

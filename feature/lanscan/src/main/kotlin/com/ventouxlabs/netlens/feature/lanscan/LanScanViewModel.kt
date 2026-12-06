@@ -74,6 +74,9 @@ import java.time.format.FormatStyle
 
 enum class SortOrder { IP, LATENCY }
 
+/** Mirrors the ping sweep's limit: a larger range is not swept. */
+private const val MAX_SWEPT_HOSTS = 1024
+
 @HiltViewModel
 class LanScanViewModel @Inject constructor(
     private val discoveryPipeline: DeviceDiscoveryPipeline,
@@ -118,6 +121,9 @@ class LanScanViewModel @Inject constructor(
                     devicesJson = entry.devicesJson,
                     latitude = entry.latitude,
                     longitude = entry.longitude,
+                    networkKey = entry.networkKey,
+                    networkLabel = entry.networkLabel,
+                    complete = entry.complete,
                 )
             }
         }
@@ -312,7 +318,8 @@ class LanScanViewModel @Inject constructor(
                 Triple(iface.ip, iface.prefixLength, "${iface.ip}/${iface.prefixLength}")
             }
         }
-        val expectedHosts = ((1 shl (32 - prefixLength)) - 2).coerceIn(1, 1024).toFloat()
+        val expectedHostCount = (1 shl (32 - prefixLength)) - 2
+        val expectedHosts = expectedHostCount.coerceIn(1, MAX_SWEPT_HOSTS).toFloat()
 
         // Order is load-bearing: this drop, then the identity snapshot inside the LAN binding (which
         // re-reads ARP, so the cache holds the PRE-sweep table), then the sweep, then enrichment from
@@ -370,6 +377,7 @@ class LanScanViewModel @Inject constructor(
             // stay outside it.
             var network = NetworkContext.NONE
             var intercepted = false
+            var stageFailed = false
             val boundToLanNetwork = lanNetworkBinder.withLanNetwork { bound ->
                 // Bound for the whole sweep, the probes leave over the LAN and no VPN can answer
                 // them. Only an unbound run has to ask.
@@ -416,8 +424,11 @@ class LanScanViewModel @Inject constructor(
                                     flushDiscovered()
                                     enriching = true
                                 }
-                                is DiscoveryEvent.StageFailed -> _uiState.update {
-                                    it.copy(error = event.message ?: PING_SWEEP_FAILED_MESSAGE)
+                                is DiscoveryEvent.StageFailed -> {
+                                    stageFailed = true
+                                    _uiState.update {
+                                        it.copy(error = event.message ?: PING_SWEEP_FAILED_MESSAGE)
+                                    }
                                 }
                                 is DiscoveryEvent.Finished -> Unit
                             }
@@ -450,7 +461,16 @@ class LanScanViewModel @Inject constructor(
                     },
                 )
             }
-            saveToHistory(scanStartedAt, location)
+            val networkKey = deviceInventoryRepository.snapshotNetworkKey(network)
+            // A range above the sweep's limit is not pinged at all.
+            val wholeRange = expectedHostCount <= MAX_SWEPT_HOSTS
+            saveToHistory(
+                scanStartedAt,
+                location,
+                networkKey = networkKey,
+                networkLabel = network.label.takeIf { networkKey != null },
+                complete = networkKey != null && !stageFailed && wholeRange,
+            )
             deviceInventoryRepository.persistScan(_uiState.value.devices, networkId = null, network = network)
         }
     }
@@ -509,7 +529,13 @@ class LanScanViewModel @Inject constructor(
         _inventorySortAscending.value = !_inventorySortAscending.value
     }
 
-    private suspend fun saveToHistory(timestamp: Long, location: ScanCoordinates?) {
+    private suspend fun saveToHistory(
+        timestamp: Long,
+        location: ScanCoordinates?,
+        networkKey: String?,
+        networkLabel: String?,
+        complete: Boolean,
+    ) {
         val state = _uiState.value
         if (state.devices.isEmpty()) return
         lanScanHistoryDao.insert(
@@ -521,6 +547,9 @@ class LanScanViewModel @Inject constructor(
                 devicesJson = Json.encodeToString(state.devices.map { it.toSnapshotDevice() }),
                 latitude = location?.latitude,
                 longitude = location?.longitude,
+                networkKey = networkKey,
+                networkLabel = networkLabel,
+                complete = complete,
             ),
         )
     }
@@ -538,6 +567,9 @@ class LanScanViewModel @Inject constructor(
                     devicesJson = event.devicesJson,
                     latitude = event.latitude,
                     longitude = event.longitude,
+                    networkKey = event.networkKey,
+                    networkLabel = event.networkLabel,
+                    complete = event.complete,
                 ),
             )
         }

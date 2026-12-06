@@ -255,6 +255,18 @@ object DataModule {
         }
     }
 
+    // v21: what a saved scan knew about its network and whether it was whole, for comparing
+    // snapshots later. Nullable and never backfilled.
+    internal val MIGRATION_20_21 = object : Migration(20, 21) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            for (table in listOf("history_lanscan", "lan_scan_inventories")) {
+                db.execSQL("ALTER TABLE $table ADD COLUMN networkKey TEXT")
+                db.execSQL("ALTER TABLE $table ADD COLUMN networkLabel TEXT")
+                db.execSQL("ALTER TABLE $table ADD COLUMN complete INTEGER")
+            }
+        }
+    }
+
     private val IDENTITY_TABLE_SQL = listOf(
         "CREATE TABLE IF NOT EXISTS device_identifiers (" +
             "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
@@ -319,6 +331,7 @@ object DataModule {
                 MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
                 MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
                 MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20,
+                MIGRATION_20_21,
             )
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()

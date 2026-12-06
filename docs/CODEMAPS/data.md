@@ -4,7 +4,7 @@
 
 ## Database
 
-`NetLensDatabase` — Room, version 19, exportSchema = true
+`NetLensDatabase` — Room, version 21, exportSchema = true
 
 Migrations: additive throughout, `MIGRATION_4_5` … `MIGRATION_18_19` in `DataModule`.
 Recent: v13 = device inventory (`WatchedNetworkEntity`, `KnownDeviceEntity.customName/
@@ -12,7 +12,8 @@ networkId`); v14 = `SpeedTestHistoryEntry.latencyMethod` (distinguishes old full
 latency rows from new TCP-connect-RTT rows); v15 = Wi-Fi coverage survey
 (`WifiSurveySessionEntity`, `WifiSurveyPointEntity`); v16 = `LanScanInventoryEntry`
 (saved LAN scan collections); v17 = fingerprint confidence/evidence; v18 = `model` + user
-override columns; v19 = device identity (see below).
+override columns; v19 = device identity (see below); v20 = merge log; v21 = network key, label and
+completeness on LAN scan history and saved inventories.
 
 **Every schema change needs a `Migration`** — the builder falls back destructively only on
 *downgrade*. Schemas are committed under `core/data/schemas/` (`1.json` … `19.json`).

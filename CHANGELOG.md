@@ -8,12 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Saved LAN scans now record which network they ran on, whether the scan was whole, and the
+  identifiers devices announced, ready for comparing snapshots later.
 - **Saved TLS targets.** Save the host and port of a successful inspection under a name, then open it
   from the TLS Inspector toolbar to fill in both fields. Nothing runs until you tap Inspect. Saved
   targets are kept when History is cleared or old entries are removed.
 - **Saved Traceroute targets.** Save the host of a finished trace under a name, then open it from the
   Traceroute toolbar to fill in the field. Nothing runs until you tap Trace. Saved targets are kept
   when History is cleared or old entries are removed.
+
+### Fixed
+- A LAN scan opened in History lists device addresses instead of fragments of the stored data.
 
 ## [1.7.0] - 2026-12-05
 

@@ -40,6 +40,13 @@ interface DeviceInventoryRepository {
      */
     suspend fun persistScan(devices: List<LanDevice>, networkId: Long?, network: NetworkContext = NetworkContext.NONE)
 
+    /**
+     * The key a saved snapshot of a scan on [network] records. Read-only. The canonical strong key
+     * when there is one and the strong keys agree, null when they disagree; with no strong key, the
+     * weak `l3` hint as it is. Null for an unattributed scan.
+     */
+    suspend fun snapshotNetworkKey(network: NetworkContext): String?
+
     /** Possible duplicates the resolver or the user's scans found, strongest first; read from `SUGGESTED` decisions. */
     val pendingMergeSuggestions: Flow<List<MergeSuggestion.BetweenRows>>
 
@@ -92,6 +99,13 @@ class DeviceInventoryRepositoryImpl @Inject constructor(
             rows.map {
                 MergeSuggestion.BetweenRows(it.deviceIdLow, it.deviceIdHigh, it.score, it.reasons.orEmpty().split(',').filter(String::isNotEmpty))
             }
+        }
+
+    override suspend fun snapshotNetworkKey(network: NetworkContext): String? =
+        if (network.keys.any { it.isStrong }) {
+            networkKeys.currentIdentity(network.keys)
+        } else {
+            network.keys.firstOrNull()?.key
         }
 
     override suspend fun persistScan(devices: List<LanDevice>, networkId: Long?, network: NetworkContext) = writeLock.withLock {

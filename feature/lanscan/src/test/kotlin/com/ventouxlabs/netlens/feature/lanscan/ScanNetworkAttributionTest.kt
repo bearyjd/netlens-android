@@ -49,6 +49,7 @@ class ScanNetworkAttributionTest {
     private val interception = FakeProbeInterceptionDetector()
 
     private lateinit var viewModel: LanScanViewModel
+    private val history = FakeLanScanHistoryDao()
 
     @BeforeEach
     fun setUp() {
@@ -64,7 +65,7 @@ class ScanNetworkAttributionTest {
                 override fun getNetworkInterfaces() = interfaces
                 override fun getActiveNetworkInterface() = NetworkInterfaceInfo("192.168.1.20", 24, "wlan0", "Wi-Fi", false, "192.168.1.1")
             },
-            lanScanHistoryDao = FakeLanScanHistoryDao(),
+            lanScanHistoryDao = history,
             knownDeviceDao = fakes.known,
             deviceInventoryRepository = fakes.repository(FakeNewDeviceNotifier(), autoMerge = false),
             scanLocationProvider = FakeScanLocationProvider(),
@@ -78,6 +79,36 @@ class ScanNetworkAttributionTest {
     }
 
     private suspend fun sighting() = fakes.sightings.getForDevice(1).single()
+
+    @Test
+    fun `a saved scan records its network and that it was whole`() = runTest {
+        viewModel.startScan()
+
+        val entry = history.inserted.single()
+        assertEquals("gw-mac:aabbccddee00", entry.networkKey)
+        assertEquals("Home", entry.networkLabel)
+        assertEquals(true, entry.complete)
+    }
+
+    @Test
+    fun `without a readable gateway MAC a saved scan records the weak key`() = runTest {
+        identity.gatewayMac = null
+        viewModel.startScan()
+
+        assertTrue(history.inserted.single().networkKey!!.startsWith("l3:"))
+    }
+
+    @Test
+    fun `an unattributed saved scan has no network and is not whole`() = runTest {
+        binder.lanNetworkAvailable = false
+        interception.throughVpn = true
+        viewModel.startScan()
+
+        val entry = history.inserted.single()
+        assertEquals(null, entry.networkKey)
+        assertEquals(null, entry.networkLabel)
+        assertEquals(false, entry.complete)
+    }
 
     @Test
     fun `an automatic scan stores the canonical key and the label`() = runTest {

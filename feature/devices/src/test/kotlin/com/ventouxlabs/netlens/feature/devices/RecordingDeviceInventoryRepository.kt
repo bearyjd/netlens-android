@@ -15,6 +15,7 @@ class RecordingDeviceInventoryRepository : DeviceInventoryRepository {
         calls.add(Call(devices, networkId, network))
     }
 
+    override suspend fun snapshotNetworkKey(network: NetworkContext): String? = null
     override val pendingMergeSuggestions: Flow<List<MergeSuggestion.BetweenRows>> = flowOf(emptyList())
     override suspend fun acceptSuggestion(pair: MergeSuggestion.BetweenRows, isKnown: Boolean?, expectedSurvivorId: Long, previewHash: Int): Boolean = false
     override suspend fun identifiersFor(deviceId: Long): List<DeviceIdentifierEntity> = emptyList()
