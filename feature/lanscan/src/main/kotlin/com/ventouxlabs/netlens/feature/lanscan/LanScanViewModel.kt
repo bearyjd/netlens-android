@@ -378,6 +378,9 @@ class LanScanViewModel @Inject constructor(
             var network = NetworkContext.NONE
             var intercepted = false
             var stageFailed = false
+            // An automatic scan sweeps the active interface, which need not be the network whose
+            // identity is read. A saved snapshot takes a key only when the two are the same range.
+            var sweptIdentityRange = false
             val boundToLanNetwork = lanNetworkBinder.withLanNetwork { bound ->
                 // Bound for the whole sweep, the probes leave over the LAN and no VPN can answer
                 // them. Only an unbound run has to ask.
@@ -392,6 +395,8 @@ class LanScanViewModel @Inject constructor(
                 } else {
                     null
                 }
+                sweptIdentityRange = identityAtStart != null &&
+                    normalizedCidr(identityAtStart.subnet) == normalizedCidr("$subnet/$prefixLength")
                 coroutineScope {
                     val emitterJob = launch {
                         while (isActive) {
@@ -461,15 +466,15 @@ class LanScanViewModel @Inject constructor(
                     },
                 )
             }
-            val networkKey = deviceInventoryRepository.snapshotNetworkKey(network)
-            // A range above the sweep's limit is not pinged at all.
-            val wholeRange = expectedHostCount <= MAX_SWEPT_HOSTS
+            val networkKey = if (sweptIdentityRange) deviceInventoryRepository.snapshotNetworkKey(network) else null
+            // A range with no hosts or above the sweep's limit is not pinged at all.
+            val wholeRange = expectedHostCount in 1..MAX_SWEPT_HOSTS
             saveToHistory(
                 scanStartedAt,
                 location,
                 networkKey = networkKey,
                 networkLabel = network.label.takeIf { networkKey != null },
-                complete = networkKey != null && !stageFailed && wholeRange,
+                complete = networkKey != null && boundToLanNetwork && !stageFailed && wholeRange,
             )
             deviceInventoryRepository.persistScan(_uiState.value.devices, networkId = null, network = network)
         }

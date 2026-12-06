@@ -1,6 +1,5 @@
 package com.ventouxlabs.netlens.feature.lanscan.model
 
-import com.ventouxlabs.netlens.core.scan.identity.IdentityPolicy
 import com.ventouxlabs.netlens.core.scan.model.LanDevice
 import kotlinx.serialization.Serializable
 
@@ -18,12 +17,7 @@ data class ScanSnapshotDevice(
     val services: List<String> = emptyList(),
     // Added after the first snapshots shipped: defaults to null so older stored JSON still decodes.
     val model: String? = null,
-    val identifiers: List<ScanSnapshotIdentifier> = emptyList(),
 )
-
-/** One announced identifier. [value] comes off the network: flatten before any display. */
-@Serializable
-data class ScanSnapshotIdentifier(val kind: String, val value: String, val proven: Boolean = false)
 
 fun LanDevice.toSnapshotDevice() = ScanSnapshotDevice(
     ip = ip,
@@ -35,7 +29,4 @@ fun LanDevice.toSnapshotDevice() = ScanSnapshotDevice(
     osGuess = osGuess,
     services = services,
     model = model,
-    // Same sanitising as the inventory: bounded per kind, hostile values dropped.
-    identifiers = IdentityPolicy.sanitizeIdentifiers(identifiers)
-        .map { ScanSnapshotIdentifier(it.kind.name, it.value, it.proven) },
 )

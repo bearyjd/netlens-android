@@ -3,6 +3,15 @@
 Date: 2026-12-06
 Status: Approved with the recommendations; slice 1 implemented.
 
+**Corrections from the slice 1 review (these override the text below).**
+
+- Scanners never fill `LanDevice.identifiers`, so snapshots record none. The only identity is the MAC
+  (usually unavailable) and the IP. "Address changed" cannot be detected for most devices until a
+  scanner produces identifiers.
+- `complete` means no problem was detected, not that the scan was whole: mDNS, SSDP and single-ping
+  errors are swallowed. "Not seen" must stay a hint.
+- Subnets are stored with the phone's own address on automatic scans; compare them normalised.
+
 **Correction found while implementing slice 1.** The strong network key needs the router's MAC, which
 comes from the ARP table that Android denies. On current phones most scans will only get the weak `l3:`
 key (router IP plus range), which two networks can share. Slice 1 therefore records the best key

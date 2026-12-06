@@ -24,6 +24,9 @@ data class LanScanInventoryEntry(
     val networkKey: String? = null,
     /** SSID or subnet, for display beside [networkKey]. */
     val networkLabel: String? = null,
-    /** True when no discovery stage reported failure and the whole attributed range was swept. */
+    /**
+     * True when the scan was bound to the LAN, its range was within the sweep limit and no failure
+     * was reported. Not proof of wholeness: mDNS, SSDP and single-ping errors are not reported.
+     */
     val complete: Boolean? = null,
 )

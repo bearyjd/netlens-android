@@ -8,8 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Saved LAN scans now record which network they ran on, whether the scan was whole, and the
-  identifiers devices announced, ready for comparing snapshots later.
+- Saved LAN scans now record which network they ran on and whether any problem was detected,
+  ready for comparing snapshots later.
 - **Saved TLS targets.** Save the host and port of a successful inspection under a name, then open it
   from the TLS Inspector toolbar to fill in both fields. Nothing runs until you tap Inspect. Saved
   targets are kept when History is cleared or old entries are removed.
