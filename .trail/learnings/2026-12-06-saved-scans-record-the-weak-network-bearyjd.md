@@ -3,7 +3,7 @@ title: "Saved scans record the weak network key too, because Android hides the r
 author: Bearyjd
 date: 2026-12-06
 branch: feat/scan-snapshot-evidence
-cost: { minutes: 8, tokens: 131713 }
+cost: { minutes: 15, tokens: 168593 }
 id: l-38b57df6
 scope: repo
 status: active
@@ -23,11 +23,16 @@ touches:
 
 ## Decided
 A saved scan snapshot stores the best network key available, including the weak router-IP-plus-range hint, with the network label. Whether two weak-key snapshots count as the same network is left open until the comparison is built.
+Saved scans do not record identifiers. Their completeness flag is treated as "no problem detected", not proof that every device was looked for.
 
 ## Tried and ruled out
 Storing only the strong, vouched key. It needs the router MAC from the ARP table, which Android denies, so on current phones almost no snapshot would ever be comparable.
+Storing each scanned device's identifiers for later snapshot matching. The identity types, resolver and tests make identifiers look populated, but discovery never sets them; only a MAC-derived one is added later, and Android usually hides the MAC. A unit test with hand-built identifiers passed while every real list would have been empty.
 
 ## Watch out
 Two networks with the same router IP and range share the weak key. A comparison must not treat it alone as proof of the same network.
 
 In the code: DeviceInventoryRepository.snapshotNetworkKey, MIGRATION_20_21, docs/superpowers/specs/2026-12-06-inventory-changes-design.md.
+mDNS, SSDP and single-ping errors are swallowed, so a scan can miss devices without reporting failure. Anything saying a device was "not seen" is a hint only. Check that production code fills a field before relying on fakes that do.
+
+In the code: LanDevice.identifiers, IdentityPolicy.prepare, DeviceDiscoveryPipelineImpl, toSnapshotDevice.
