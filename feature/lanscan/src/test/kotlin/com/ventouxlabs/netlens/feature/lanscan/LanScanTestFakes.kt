@@ -71,8 +71,11 @@ internal class FakeDeviceFingerprinter(
 }
 
 internal class FakeNetworkInterfaceProvider : NetworkInterfaceProvider {
-    override fun getNetworkInterfaces(): List<NetworkInterfaceInfo> = emptyList()
-    override fun getActiveNetworkInterface(): NetworkInterfaceInfo? = null
+    var interfaces: List<NetworkInterfaceInfo> = emptyList()
+    var active: NetworkInterfaceInfo? = null
+
+    override fun getNetworkInterfaces(): List<NetworkInterfaceInfo> = interfaces
+    override fun getActiveNetworkInterface(): NetworkInterfaceInfo? = active
 }
 
 internal class FakeLanScanHistoryDao : LanScanHistoryDao {

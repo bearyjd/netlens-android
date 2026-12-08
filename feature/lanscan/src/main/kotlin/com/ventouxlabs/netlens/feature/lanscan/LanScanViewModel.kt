@@ -182,7 +182,30 @@ class LanScanViewModel @Inject constructor(
                 isVpn = iface.isVpn,
             )
         }.sortedBy { it.isVpn }
-        _uiState.update { it.copy(suggestedNetworks = suggestions) }
+        val smartRange = currentSmartScanRange()
+        _uiState.update {
+            it.copy(suggestedNetworks = suggestions, smartScanRange = smartRange, smartScanRangeChanged = false)
+        }
+    }
+
+    private fun currentSmartScanRange(): String? {
+        val iface = autoScanInterface() ?: return null
+        if (!iface.isLan || iface.isVpn) return null
+        val range = normalizedCidr("${iface.ip}/${iface.prefixLength}") ?: return null
+        return range.takeIf { hostCount(iface.prefixLength) <= MAX_SWEPT_HOSTS }
+    }
+
+    fun startSmartScan(expectedCidr: String, location: ScanCoordinates? = null) {
+        val state = _uiState.value
+        if (scanJob?.isActive == true || state.selectedTab != LanScanTab.SCAN) return
+        if (state.rangeMode == ScanRangeMode.CUSTOM && state.customRange.isNotBlank()) return
+        val current = currentSmartScanRange()
+        if (current != expectedCidr || state.smartScanRange != expectedCidr) {
+            refreshSuggestedNetworks()
+            _uiState.update { it.copy(smartScanRangeChanged = true) }
+            return
+        }
+        startScanWithCidr(expectedCidr, location)
     }
 
     fun startScanWithCidr(cidr: String, location: ScanCoordinates? = null) {
@@ -192,6 +215,7 @@ class LanScanViewModel @Inject constructor(
                 rangeMode = ScanRangeMode.CUSTOM,
                 customRange = cidr,
                 selectedTab = LanScanTab.SCAN,
+                smartScanRangeChanged = false,
             )
         }
         startScan(location)
@@ -225,11 +249,11 @@ class LanScanViewModel @Inject constructor(
     }
 
     fun onRangeModeChanged(mode: ScanRangeMode) {
-        _uiState.update { it.copy(rangeMode = mode, rangeError = null, error = null) }
+        _uiState.update { it.copy(rangeMode = mode, rangeError = null, error = null, smartScanRangeChanged = false) }
     }
 
     fun onCustomRangeChanged(range: String) {
-        _uiState.update { it.copy(customRange = range, rangeError = null) }
+        _uiState.update { it.copy(customRange = range, rangeError = null, smartScanRangeChanged = false) }
     }
 
     fun onManualLatitudeChanged(latitude: String) {
@@ -318,7 +342,7 @@ class LanScanViewModel @Inject constructor(
                 Triple(iface.ip, iface.prefixLength, "${iface.ip}/${iface.prefixLength}")
             }
         }
-        val expectedHostCount = (1 shl (32 - prefixLength)) - 2
+        val expectedHostCount = hostCount(prefixLength)
         val expectedHosts = expectedHostCount.coerceIn(1, MAX_SWEPT_HOSTS).toFloat()
 
         // Order is load-bearing: this drop, then the identity snapshot inside the LAN binding (which
@@ -789,8 +813,10 @@ class LanScanViewModel @Inject constructor(
         // Bounded cadence for flushing accumulated LAN-scan discoveries to the UI.
         private const val DISCOVERY_EMIT_INTERVAL_MS = 200L
 
+        private fun hostCount(prefixLength: Int): Int = (1 shl (32 - prefixLength)) - 2
+
         /** `a.b.c.d/p` with host bits cleared, or null when [cidr] is null or does not parse. */
-        private fun normalizedCidr(cidr: String?): String? {
+        internal fun normalizedCidr(cidr: String?): String? {
             val (ip, prefix) = parseCidr(cidr ?: return null) ?: return null
             return "${calculateNetworkAddress(ip, prefix)}/$prefix"
         }

@@ -24,6 +24,8 @@ data class LanScanUiState(
     val rangeError: String? = null,
     val selectedDevice: LanDevice? = null,
     val suggestedNetworks: List<SuggestedNetwork> = emptyList(),
+    val smartScanRange: String? = null,
+    val smartScanRangeChanged: Boolean = false,
     val selectedTab: LanScanTab = LanScanTab.SCAN,
     val historyEntries: List<LanScanHistoryUiModel> = emptyList(),
     val savedInventories: List<LanScanInventoryEntry> = emptyList(),

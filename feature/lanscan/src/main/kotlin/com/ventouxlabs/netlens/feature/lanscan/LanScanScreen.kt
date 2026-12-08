@@ -63,11 +63,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -81,11 +83,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.core.content.ContextCompat
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.feature.lanscan.model.DeviceSortField
 import com.ventouxlabs.netlens.feature.lanscan.model.EmptyScanReason
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
 import com.ventouxlabs.netlens.core.scan.model.DiscoveryMethod
 import com.ventouxlabs.netlens.feature.lanscan.model.HostDetailState
 import com.ventouxlabs.netlens.core.scan.model.LanDevice
@@ -113,6 +118,7 @@ fun LanScanScreen(
     val context = LocalContext.current
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshSuggestedNetworks() }
 
     // Request notification permission on API 33+
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -154,6 +160,9 @@ fun LanScanScreen(
         onTabSelected = viewModel::selectTab,
         onScanWithCidr = { cidr ->
             viewModel.startScanWithCidr(cidr, viewModel.resolveScanCoordinates())
+        },
+        onSmartScan = { cidr ->
+            viewModel.startSmartScan(cidr, viewModel.resolveScanCoordinates())
         },
         onClearHistory = viewModel::clearHistory,
         onSaveEventToInventory = viewModel::saveEventToInventory,
@@ -223,6 +232,7 @@ private fun LanScanContent(
     onCancelHostScan: () -> Unit,
     onTabSelected: (LanScanTab) -> Unit,
     onScanWithCidr: (String) -> Unit,
+    onSmartScan: (String) -> Unit,
     onClearHistory: () -> Unit,
     onSaveEventToInventory: (LanScanHistoryUiModel) -> Unit = {},
     onCopyEvent: (LanScanHistoryUiModel) -> Unit = {},
@@ -381,6 +391,7 @@ private fun LanScanContent(
                     onClearLocation = onClearLocation,
                     onShowManualEntry = onShowManualEntry,
                     onScanWithCidr = onScanWithCidr,
+                    onSmartScan = onSmartScan,
                     onStartScan = onStartScan,
                     onDeviceClick = onDeviceClick,
                 )
@@ -435,7 +446,22 @@ internal fun ScanTabContent(
     onScanWithCidr: (String) -> Unit,
     onStartScan: () -> Unit,
     onDeviceClick: (LanDevice) -> Unit,
+    onSmartScan: (String) -> Unit = {},
 ) {
+    if (uiState.smartScanRangeChanged) {
+        Text(
+            stringResource(R.string.lanscan_smart_changed),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    if (!uiState.isScanning && (!showCustomField || uiState.customRange.isBlank())) {
+        uiState.smartScanRange?.let { cidr ->
+            key(cidr) {
+                SmartScanAction(cidr, onSmartScan)
+            }
+        }
+    }
     if (uiState.suggestedNetworks.isNotEmpty() || !uiState.isScanning) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
             Text(
@@ -595,6 +621,27 @@ internal fun ScanTabContent(
 }
 
 @Composable
+private fun SmartScanAction(cidr: String, onStart: (String) -> Unit) {
+    val action = stringResource(R.string.lanscan_smart_scan, cidr)
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        OutlinedButton(
+            onClick = { onStart(cidr) },
+            modifier = Modifier.fillMaxWidth().swipeToFillSuggestion(
+                suggestion = cidr,
+                enabled = true,
+                actionLabel = action,
+                onFill = onStart,
+            ),
+        ) { Text(action) }
+        Text(
+            stringResource(R.string.lanscan_smart_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
 private fun HistoryTabContent(
     entries: List<LanScanHistoryUiModel>,
     onRescan: (String) -> Unit,
@@ -706,13 +753,23 @@ private fun HistoryCard(
 }
 
 @Composable
-private fun SavedInventoriesTabContent(
+internal fun SavedInventoriesTabContent(
     inventories: List<com.ventouxlabs.netlens.core.data.model.LanScanInventoryEntry>,
     onCopy: (com.ventouxlabs.netlens.core.data.model.LanScanInventoryEntry) -> Unit,
     onShare: ((com.ventouxlabs.netlens.core.data.model.LanScanInventoryEntry) -> Unit)?,
     onDelete: (Long) -> Unit,
 ) {
     var pendingDelete by remember { mutableStateOf<com.ventouxlabs.netlens.core.data.model.LanScanInventoryEntry?>(null) }
+    var compareFrom by rememberSaveable { mutableStateOf<Long?>(null) }
+    var compareTo by rememberSaveable { mutableStateOf<Long?>(null) }
+    val first = inventories.firstOrNull { it.id == compareFrom }
+    val second = inventories.firstOrNull { it.id == compareTo }
+    if (first != null && second != null) {
+        SavedScanComparisonDialog(first, second) {
+            compareFrom = null
+            compareTo = null
+        }
+    }
     pendingDelete?.let { inventory ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
@@ -739,11 +796,39 @@ private fun SavedInventoriesTabContent(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (first != null) {
+            item(key = "compare_selection") {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(
+                            R.string.lanscan_compare_pick,
+                            stringResource(
+                                R.string.lanscan_compare_snapshot,
+                                DisplayText.flatten(first.name).orEmpty(),
+                                savedScanCaptureTime(first.capturedAt),
+                            ),
+                        ),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = {
+                        compareFrom = null
+                        compareTo = null
+                    }) {
+                        Text(stringResource(R.string.lanscan_inventory_clear_cancel))
+                    }
+                }
+            }
+        }
         items(inventories, key = { it.id }) { inventory ->
             Card(modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(inventory.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            DisplayText.flatten(inventory.name).orEmpty(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(savedScanCaptureTime(inventory.capturedAt), style = MaterialTheme.typography.bodySmall)
                         Text(stringResource(R.string.lanscan_history_devices, inventory.deviceCount), style = MaterialTheme.typography.bodySmall)
                         inventory.subnet?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
@@ -755,6 +840,21 @@ private fun SavedInventoriesTabContent(
                     }
                     IconButton(onClick = { pendingDelete = inventory }) {
                         Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.lanscan_cd_delete_inventory))
+                    }
+                }
+                if (inventories.size > 1 && first?.id != inventory.id) {
+                    TextButton(
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        onClick = {
+                            if (first == null) {
+                                compareFrom = inventory.id
+                                compareTo = null
+                            } else {
+                                compareTo = inventory.id
+                            }
+                        },
+                    ) {
+                        Text(stringResource(if (first == null) R.string.lanscan_compare else R.string.lanscan_compare_with))
                     }
                 }
             }
