@@ -7,8 +7,12 @@ import com.ventouxlabs.netlens.core.data.dao.DeviceMergeDecisionDao
 import com.ventouxlabs.netlens.core.data.dao.DeviceObservationDao
 import com.ventouxlabs.netlens.core.data.dao.DeviceSightingDao
 import com.ventouxlabs.netlens.core.data.dao.KnownDeviceDao
+import com.ventouxlabs.netlens.core.data.model.DeviceAlertEntity
+import com.ventouxlabs.netlens.core.data.model.DeviceAlertKind
 import com.ventouxlabs.netlens.core.data.model.DeviceIdentifierEntity
+import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.data.model.MergeKind
+import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.core.scan.identity.DeviceIdentifierRecorder
 import com.ventouxlabs.netlens.core.scan.identity.DeviceIdentityResolver
 import com.ventouxlabs.netlens.core.scan.identity.IdentityPolicy
@@ -114,7 +118,7 @@ class DeviceInventoryRepositoryImpl @Inject constructor(
         val canonical = networkKeys.canonicalize(network.keys, now)
         val run = ScanRun(networkId, now, canonical, network.label, ResolveOptions(autoMergeSetting.isEnabled()))
         val first = resolver.resolve(devices, canonical, run.now, run.options)
-        first.newConflictRows.forEach(newDeviceNotifier::notify)
+        first.newConflictRows.forEach { recordAndNotify(it, DeviceAlertKind.IDENTITY_CONFLICT, run.now) }
         for (resolved in first.devices) {
             persist(resolved, first.suggestions.forNewDevice(resolved), run)
         }
@@ -159,7 +163,7 @@ class DeviceInventoryRepositoryImpl @Inject constructor(
     private suspend fun reResolve(resolved: ResolvedDevice, run: ScanRun): Pair<ResolvedDevice, List<MergeSuggestion.ForNewDevice>> {
         val device = resolved.device.copy(identifiers = resolved.ownedIdentifiers)
         val result = resolver.resolve(listOf(device), run.canonicalKey, run.now, run.options)
-        result.newConflictRows.forEach(newDeviceNotifier::notify)
+        result.newConflictRows.forEach { recordAndNotify(it, DeviceAlertKind.IDENTITY_CONFLICT, run.now) }
         val again = result.devices.single()
         return again.copy(untrustedClaims = again.untrustedClaims + resolved.untrustedClaims) to result.suggestions.forNewDevice(again)
     }
@@ -200,9 +204,24 @@ class DeviceInventoryRepositoryImpl @Inject constructor(
             inserted
         }
         if (id == DeviceIdentityDao.DUPLICATE) return false
-        newDeviceNotifier.notify(row.copy(id = id))
+        recordAndNotify(row.copy(id = id), DeviceAlertKind.NEW_DEVICE, run.now)
         suggestions.forEach { resolver.persistSuggestion(id, it, run.now) }
         return true
+    }
+
+    private suspend fun recordAndNotify(device: KnownDeviceEntity, kind: DeviceAlertKind, now: Long) {
+        val ip = DisplayText.flatten(device.ip).orEmpty()
+        val recorded = knownDeviceDao.recordAlert(
+            DeviceAlertEntity(
+                deviceId = device.id,
+                occurredAt = now,
+                kind = kind,
+                name = DisplayText.flatten(device.hostname) ?: ip,
+                ip = ip,
+                vendor = DisplayText.flatten(device.vendor),
+            ),
+        )
+        if (recorded) newDeviceNotifier.notify(device)
     }
 
     private fun List<MergeSuggestion>.forNewDevice(resolved: ResolvedDevice) =

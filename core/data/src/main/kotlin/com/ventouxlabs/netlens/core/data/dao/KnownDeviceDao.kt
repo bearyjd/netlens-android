@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import kotlinx.coroutines.flow.Flow
+import com.ventouxlabs.netlens.core.data.model.DeviceAlertEntity
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.data.model.SaveOutcome
 import com.ventouxlabs.netlens.core.data.model.UserDetails
@@ -13,6 +14,27 @@ import com.ventouxlabs.netlens.core.data.model.userDetails
 
 @Dao
 interface KnownDeviceDao {
+    @Query("SELECT * FROM device_alerts ORDER BY id DESC")
+    fun observeAlerts(): Flow<List<DeviceAlertEntity>>
+
+    @Query("SELECT deviceId FROM device_alerts JOIN known_devices ON known_devices.id = deviceId WHERE device_alerts.id = :id")
+    suspend fun deviceIdForAlert(id: Long): Long?
+
+    @Insert
+    suspend fun insertAlert(entry: DeviceAlertEntity)
+
+    @Query("DELETE FROM device_alerts WHERE id NOT IN (SELECT id FROM device_alerts ORDER BY id DESC LIMIT :cap)")
+    suspend fun pruneAlerts(cap: Int)
+
+    @Transaction
+    suspend fun recordAlert(entry: DeviceAlertEntity): Boolean {
+        val deviceId = if (getById(entry.deviceId) != null) entry.deviceId
+        else mergedInto(entry.deviceId) ?: return false
+        insertAlert(entry.copy(deviceId = deviceId))
+        pruneAlerts(ALERT_CAP)
+        return true
+    }
+
     @Query("SELECT * FROM known_devices ORDER BY lastSeen DESC")
     fun getAllDevices(): Flow<List<KnownDeviceEntity>>
 
@@ -188,6 +210,12 @@ interface KnownDeviceDao {
     @Query("DELETE FROM merge_log")
     suspend fun deleteAllMergeLog()
 
+    @Query("DELETE FROM device_alerts WHERE deviceId = :id")
+    suspend fun deleteAlerts(id: Long)
+
+    @Query("DELETE FROM device_alerts")
+    suspend fun deleteAllAlerts()
+
     /**
      * User delete of one device. Also drops every merge_log row whose survivor is the device or any
      * loser reachable from it, so no snapshot of anything folded into it (directly or through an
@@ -195,6 +223,7 @@ interface KnownDeviceDao {
      */
     @Transaction
     suspend fun delete(id: Long) {
+        deleteAlerts(id)
         deleteMergeLogChain(id)
         deleteRow(id)
     }
@@ -202,7 +231,12 @@ interface KnownDeviceDao {
     /** "Clear inventory": every device and the whole merge_log, which snapshots their contents. */
     @Transaction
     suspend fun deleteAll() {
+        deleteAllAlerts()
         deleteAllMergeLog()
         deleteAllRows()
+    }
+
+    companion object {
+        const val ALERT_CAP = 200
     }
 }

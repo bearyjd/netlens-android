@@ -60,6 +60,8 @@ class FakeDeviceIdentityDao(
 
     override suspend fun moveSightings(from: Long, to: Long) = sightings.moveAll(from, to)
 
+    override suspend fun moveAlerts(from: Long, to: Long) = devices.moveAlerts(from, to)
+
     override suspend fun writeUserFields(
         id: Long,
         customName: String?,

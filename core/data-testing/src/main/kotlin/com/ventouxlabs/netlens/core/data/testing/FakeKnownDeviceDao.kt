@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.core.data.testing
 
 import com.ventouxlabs.netlens.core.data.dao.KnownDeviceDao
+import com.ventouxlabs.netlens.core.data.model.DeviceAlertEntity
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.data.model.MergeKind
 import com.ventouxlabs.netlens.core.data.model.MergeLogEntity
@@ -37,6 +38,34 @@ class FakeKnownDeviceDao : KnownDeviceDao {
     private val flow = MutableStateFlow<List<KnownDeviceEntity>>(emptyList())
     private val mergeLogRows = mutableListOf<MergeLogEntity>()
     private var nextMergeLogId = 1L
+    private val alerts = MutableStateFlow<List<DeviceAlertEntity>>(emptyList())
+    private var nextAlertId = 1L
+
+    override fun observeAlerts(): Flow<List<DeviceAlertEntity>> = alerts
+
+    override suspend fun deviceIdForAlert(id: Long): Long? =
+        alerts.value.find { it.id == id }?.deviceId?.takeIf { byId(it) != null }
+
+    override suspend fun insertAlert(entry: DeviceAlertEntity) {
+        val saved = entry.copy(id = nextAlertId++)
+        alerts.update { listOf(saved) + it }
+    }
+
+    override suspend fun pruneAlerts(cap: Int) {
+        alerts.update { it.take(cap) }
+    }
+
+    override suspend fun deleteAlerts(id: Long) {
+        alerts.update { entries -> entries.filterNot { it.deviceId == id } }
+    }
+
+    override suspend fun deleteAllAlerts() {
+        alerts.value = emptyList()
+    }
+
+    internal fun moveAlerts(from: Long, to: Long) {
+        alerts.update { entries -> entries.map { if (it.deviceId == from) it.copy(deviceId = to) else it } }
+    }
 
     /** `merge_log` rows currently stored, oldest first. */
     val mergeLog: List<MergeLogEntity> get() = mergeLogRows.toList()

@@ -46,6 +46,7 @@ import com.ventouxlabs.netlens.core.data.dao.WifiSurveyDao
 import com.ventouxlabs.netlens.core.data.dao.WolHistoryDao
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.data.model.MergeLogEntity
+import com.ventouxlabs.netlens.core.data.model.DeviceAlertEntity
 import com.ventouxlabs.netlens.core.data.model.WifiSurveyPointEntity
 import com.ventouxlabs.netlens.core.data.model.WifiSurveySessionEntity
 import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
@@ -86,8 +87,9 @@ import com.ventouxlabs.netlens.core.data.model.WolHistoryEntry
         DeviceMergeDecisionEntity::class,
         NetworkKeyAliasEntity::class,
         MergeLogEntity::class,
+        DeviceAlertEntity::class,
     ],
-    version = 21,
+    version = 22,
     exportSchema = true,
 )
 abstract class NetLensDatabase : RoomDatabase() {
