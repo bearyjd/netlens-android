@@ -40,7 +40,7 @@ object SsrfGuard {
         return addresses.toList()
     }
 
-    private fun isBlockedAddress(addr: InetAddress): Boolean =
+    internal fun isBlockedAddress(addr: InetAddress): Boolean =
         addr.isLoopbackAddress ||
             addr.isLinkLocalAddress ||
             addr.isSiteLocalAddress ||

@@ -168,6 +168,7 @@ dependencies {
     implementation(project(":feature:wifiaudit"))
     implementation(project(":feature:celltower"))
     implementation(project(":feature:vpnstatus"))
+    implementation(project(":feature:diagnosis"))
 
     // Baseline Profile: consume the generated profile and honor it at runtime.
     baselineProfile(project(":baselineprofile"))

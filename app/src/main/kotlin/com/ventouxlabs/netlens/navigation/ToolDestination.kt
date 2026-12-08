@@ -79,6 +79,13 @@ enum class ToolDestination(
         category = ToolCategory.Connectivity,
         queryKind = QueryKind.Host,
     ),
+    Diagnosis(
+        route = "diagnosis",
+        icon = Icons.Default.Monitor,
+        label = "Connection Diagnosis",
+        description = "Android connection and sign-in status",
+        category = ToolCategory.Connectivity,
+    ),
     Dns(
         route = "dns",
         icon = Icons.Default.Dns,
