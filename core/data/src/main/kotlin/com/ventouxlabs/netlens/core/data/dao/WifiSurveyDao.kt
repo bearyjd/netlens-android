@@ -3,10 +3,16 @@ package com.ventouxlabs.netlens.core.data.dao
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.Transaction
 import com.ventouxlabs.netlens.core.data.model.WifiSurveyPointEntity
 import com.ventouxlabs.netlens.core.data.model.WifiSurveySessionEntity
 import com.ventouxlabs.netlens.core.data.model.WifiSurveySessionSummary
 import kotlinx.coroutines.flow.Flow
+
+data class WifiSurveySnapshot(
+    val session: WifiSurveySessionEntity,
+    val points: List<WifiSurveyPointEntity>,
+)
 
 @Dao
 interface WifiSurveyDao {
@@ -38,6 +44,19 @@ interface WifiSurveyDao {
 
     @Query("SELECT * FROM wifi_survey_points WHERE sessionId = :sessionId ORDER BY capturedAt ASC")
     fun observePoints(sessionId: Long): Flow<List<WifiSurveyPointEntity>>
+
+    @Query("SELECT * FROM wifi_survey_points WHERE sessionId = :sessionId ORDER BY capturedAt, id")
+    suspend fun getPoints(sessionId: Long): List<WifiSurveyPointEntity>
+
+    @Transaction
+    suspend fun completedPair(firstId: Long, secondId: Long): Pair<WifiSurveySnapshot, WifiSurveySnapshot>? {
+        if (firstId == secondId) return null
+        val first = getSession(firstId)?.takeIf { it.endedAt != null } ?: return null
+        val second = getSession(secondId)?.takeIf { it.endedAt != null } ?: return null
+        val firstPoints = getPoints(first.id).takeIf { it.isNotEmpty() } ?: return null
+        val secondPoints = getPoints(second.id).takeIf { it.isNotEmpty() } ?: return null
+        return WifiSurveySnapshot(first, firstPoints) to WifiSurveySnapshot(second, secondPoints)
+    }
 
     @Query("DELETE FROM wifi_survey_points WHERE id = :id")
     suspend fun deletePoint(id: Long)

@@ -8,6 +8,7 @@ import com.ventouxlabs.netlens.core.data.di.ApplicationScope
 import com.ventouxlabs.netlens.core.data.model.WifiSurveySessionEntity
 import com.ventouxlabs.netlens.feature.wifi.engine.SurveyAggregator
 import com.ventouxlabs.netlens.feature.wifi.engine.WifiSignalSampler
+import com.ventouxlabs.netlens.feature.wifi.engine.compareSurveys
 import com.ventouxlabs.netlens.feature.wifi.model.CaptureProgress
 import com.ventouxlabs.netlens.feature.wifi.model.SurveyError
 import com.ventouxlabs.netlens.feature.wifi.model.WifiSignalSample
@@ -337,6 +338,11 @@ class WifiSurveyViewModel @Inject constructor(
     fun deletePoint(pointId: Long) {
         viewModelScope.launch { surveyDao.deletePoint(pointId) }
     }
+
+    internal suspend fun compareSavedSurveys(firstId: Long, secondId: Long) =
+        surveyDao.completedPair(firstId, secondId)?.let { (first, second) ->
+            compareSurveys(first, second)
+        }
 
     fun deleteSession(sessionId: Long) {
         // A deleted session can't keep recording into itself — stop first, then delete, so no

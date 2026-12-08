@@ -58,4 +58,28 @@
     <string name="wifi_quality_fair">Fair</string>
     <string name="wifi_quality_weak">Weak</string>
     <string name="wifi_quality_unusable">Unusable</string>
+    <string name="wifi_survey_compare_title">Compare surveys</string>
+    <string name="wifi_survey_compare_pick_first">Choose a saved survey.</string>
+    <string name="wifi_survey_compare_pick_second">Choose a survey to compare with %1$s.</string>
+    <string name="wifi_survey_compare_close">Close</string>
+    <string name="wifi_survey_compare_unavailable">Two completed surveys with captured spots are needed. One may no longer be available.</string>
+    <string name="wifi_survey_compare_earlier">Earlier: %1$s</string>
+    <string name="wifi_survey_compare_later">Later: %1$s</string>
+    <string name="wifi_survey_compare_session">%1$s · %2$s</string>
+    <string name="wifi_survey_compare_unnamed">Unnamed survey</string>
+    <string name="wifi_survey_compare_limits">Spots are matched by name. Check that the names refer to the same locations. Signal can vary between captures.</string>
+    <string name="wifi_survey_compare_no_matches">No uniquely named spots matched.</string>
+    <plurals name="wifi_survey_compare_duplicates">
+        <item quantity="one">%1$d repeated spot name skipped.</item>
+        <item quantity="other">%1$d repeated spot names skipped.</item>
+    </plurals>
+    <plurals name="wifi_survey_compare_unmatched">
+        <item quantity="one">%1$d spot name appeared in only one survey.</item>
+        <item quantity="other">%1$d spot names appeared in only one survey.</item>
+    </plurals>
+    <string name="wifi_survey_compare_signal">%1$d → %2$d dBm (%3$+d dB)</string>
+    <string name="wifi_survey_compare_same_ap">Same access point recorded</string>
+    <string name="wifi_survey_compare_different_ap">Different access points recorded</string>
+    <string name="wifi_survey_compare_unknown_ap">Access point comparison unavailable</string>
+    <string name="wifi_survey_ap_changed_between_spots">Different access point from the previous capture</string>
 </resources>
