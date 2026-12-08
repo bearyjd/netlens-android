@@ -1,6 +1,8 @@
 # NetLens competitive feature roadmap
 
-Draft based on NetLens 1.6.0 and public Android product documentation reviewed November 28, 2026. Start with saved targets and inventory changes, then build a connection diagnosis that can use the results from tools NetLens already ships. The phases are proposed priorities without release dates.
+Status reviewed December 7, 2026 against the v1.7.0 release tag, merged changes, and the local
+debug build. See the [changelog](../../CHANGELOG.md) for tagged releases. The phases are priorities,
+not release commitments. The competitive baseline below was recorded in November 2026.
 
 ## Android benchmarks
 
@@ -14,19 +16,43 @@ Draft based on NetLens 1.6.0 and public Android product documentation reviewed N
 
 NetLens baseline references: [changelog](../../CHANGELOG.md), [feature map](../CODEMAPS/features.md), [device inventory handoff](../handoffs/release-v1.4.0-2026-10-21.md).
 
+## Release readiness
+
+See the [unreleased review handoff](../handoffs/unreleased-review-2026-12-07.md) for review slices,
+local build verification, and outstanding phone checks.
+
+| Area | Current status | Remaining |
+| --- | --- | --- |
+| Saved targets | Ping and DNS shipped in v1.7.0. Traceroute and TLS merged after the tag and are listed in the unreleased changelog | Run the [saved-target phone checks](../handoffs/unreleased-review-2026-12-07.md#saved-traceroute-and-tls-targets) and carry both entries into the next release's notes |
+| LAN inventory | Snapshot evidence merged after v1.7.0; comparison, alert history and swipe-to-scan implemented locally | v21→v22 verified on a copy of the debug database on a Pixel; complete the [UI checks](../superpowers/specs/2026-12-06-inventory-changes-design.md#combined-phone-check-debug-app-only) |
+| Connection Diagnosis | Passive check, opt-in DNS/TLS, and private report preview implemented locally | Run the network and sharing checks below; review channel disclosures before tagging |
+| Wi-Fi survey comparison | Saved-survey comparison and adjacent-capture AP markers implemented locally | Walk two real surveys, including a mesh AP change |
+| LAN throughput | Source-build feasibility only | Prove Android runtime routing and cancellation before adding a screen or History storage |
+
 ## First phase
 
-1. **Saved diagnostic targets.** Save a named target from a Ping, DNS, Traceroute, or TLS result. Reopen it with the original options filled in and run it explicitly. A saved target should survive History's 90-day cleanup. Ping shipped in PR #238. DNS Lookup adds named domains and record-type selections next. Traceroute and TLS Inspector remain open.
-2. **Inventory changes and alert history.** Compare two saved snapshots from the same network and show new devices, devices absent from the later scan, and changed addresses where identity is supported. Let users review new-device notifications from Devices and mute repeat alerts for a known device. Keep comparisons read-only. Verify that an incomplete scan and a device changing IP do not create false claims of departure or arrival.
+1. **Saved diagnostic targets.** Ping (#238), DNS Lookup (#239), Traceroute (#246), and TLS Inspector (#247). Targets preserve their original options, run only on request, and are separate from History's 90-day cleanup.
+2. **Inventory changes and alert history.** Snapshot evidence merged in #248. Comparison reports devices not seen, not departures. Repeat-alert muting remains deferred until alerts from an existing row are demonstrated.
 
 ## Next phase
 
 3. **Guided connection diagnosis.** Make one user-started check show current network and captive-portal state, DNS resolution, and reachability of a known endpoint. Report evidence and inconclusive checks individually, and let the user preview a shareable report with SSIDs and local addresses omitted by default. Test captive portals, DNS failures, endpoint-specific failures, and VPN routing on real devices. Android exposes validation and captive-portal state through network capabilities. [Android network state documentation](https://developer.android.com/develop/connectivity/network-ops/reading-network-state)
 4. **Wi-Fi survey comparison.** Show signal change at matching named spots across two saved surveys and mark serving AP changes during a walk. Include scan age if channel ratings are added. Android throttles active Wi-Fi scans, and the existing survey can continue using connected-link samples for live signal. [Android Wi-Fi scanning documentation](https://developer.android.com/develop/connectivity/wifi/wifi-scan)
+   - Implemented locally: compare completed surveys by unique spot name, showing earlier/later signal and the dB change. A change marker refers to the APs saved at adjacent captures, not a record of every roam. No new scans or schema changes are needed. On a phone, take two walks with matching and repeated labels and verify the deltas, skipped names, and a change between two mesh APs.
+
+### Guided diagnosis verification
+
+- Implemented locally: **Connection Diagnosis** in Connectivity takes a manual snapshot of the app's default network: transport, VPN context, and Android's validation and captive-portal signals. It sends no outbound probes. The existing `NetworkMonitor.isOnline` is not a substitute for validation.
+- Show missing capabilities and network changes as inconclusive evidence. Do not infer “DNS is broken” or “internet is down” from validation alone, and do not bypass a VPN to make a result look successful.
+- The optional endpoint check discloses `www.google.com:443` before sending any traffic. It resolves the hostname on the app's default network and attempts a direct, verified TLS handshake, without sending an HTTP request. It reports DNS and TLS separately, skips direct TLS on a proxy-configured network or an unsuitable answer, and discards results if the default network changes.
+- The report preview uses the same text that Copy and Share export. It includes only completed checks, warns that they may have run on different networks, and excludes SSIDs and IP addresses entirely.
+- Phone check: run on normal Wi-Fi, with the device's VPN active, with no default network, and on a sign-in network before and after authenticating. Verify separate DNS/TLS outcomes and that copied/shared text matches the preview.
+- Before tagging: verify the optional Google destination is disclosed in the privacy policy and relevant channel disclosures. Do not add it to notes for v1.7.0 or earlier.
 
 ## Later candidates
 
 5. **LAN throughput.** Evaluate a foreground iPerf3 client against a user-supplied server. Start with TCP, download and upload directions, cancellation, and History integration. Check FOSS packaging and license compatibility before choosing an implementation.
+   - [Feasibility spike](../superpowers/specs/2026-12-07-lan-throughput-feasibility.md): source-built `libiperf` crossed the Android compiler and ELF alignment checks. Next, prove cancellation and LAN-only routing in an Android runtime harness before adding a screen or schema.
 6. **Outage context and advanced diagnostics.** Consider a regional outage lookup after guided diagnosis ships and only if a suitable provider supports a private, opt-in lookup. Progressive traceroute and richer DNS response details are separate candidates for users who need deeper path or resolver analysis.
 
 ## Platform checks

@@ -10,10 +10,10 @@ This doc has two parts:
 1. Ready-to-paste **store listing copy** for creating the new app.
 2. The **fastlane supply** automation set up in this repo for future releases.
 
-> **Distribution policy:** Google Play is the public Android distribution channel.
-> GitHub Releases intentionally publish notes only, not APK or AAB files. Play App
-> Signing re-signs its delivered APKs, so installing a GitHub-built binary for this
-> package would prevent it from updating through Play.
+> **Distribution policy:** Google Play distributes the Play build. GitHub Releases
+> provide notes and the FOSS APK, and F-Droid independently builds the FOSS flavor.
+> Play App Signing uses a different key, so do not install the GitHub APK over a
+> Play-installed app or use it as a Play update.
 
 ---
 
@@ -28,10 +28,9 @@ text below is a snapshot. Keep them in sync.
 - **Full description** (`full_description.txt`): see the file — feature-grouped,
   no package references, ready as-is.
 - **What's new**: use the changelog for the versionCode you are uploading —
-  `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. At bootstrap time
-  that is the latest release's file, not `6.txt` (which was the v1.1.3 migration note
-  this doc originally shipped with). `supply` reads the versionCode from the AAB and
-  picks the matching file automatically.
+  `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Keep the note within
+  [500 Unicode characters](https://support.google.com/googleplay/android-developer/answer/9859348).
+  `supply` reads the versionCode from the AAB and picks the matching file automatically.
 
 **Assets** (from `fastlane/metadata/android/en-US/images/`):
 - App icon — `icon.png` (Play requires 512×512 PNG; verify dimensions)
@@ -144,9 +143,9 @@ Four things that cost time, so they are written down:
   does fix the clock, carrier, roaming and battery — but **persistent/ongoing notification icons
   survive it**, and those reveal which apps the device owner uses. Cropping removes the whole
   class of leak. Remember to `exit` demo mode and reset `sysui_demo_allowed` to 0 afterwards.
-- **Not every `ToolDestination` route is a deep link.** `lanscan` and `devices` resolve;
-  **`wifi` silently lands on Home**. Verify by hashing the crop — two screens that hash
-  identically means the route did not resolve, and a wrong screenshot is easy to miss by eye.
+- **Confirm the destination before capturing.** Current builds accept `lanscan` (alias
+  `scan`), `devices`, and `wifi`. Verify the screen title after navigation instead of
+  assuming the intent opened the requested screen.
 - **Populate the device first.** A wiped phone yields empty forms. The current `4_ping.png`
   shows a real ping to `8.8.8.8` with latency bars and summary stats; an empty Ping form is a
   strictly worse listing image. **Before capturing, set custom names on inventoried devices**
@@ -155,38 +154,22 @@ Four things that cost time, so they are written down:
 
 **What not to show:** the Wi-Fi analyzer channel graph lists *neighbours'* SSIDs, which are
 often surnames or flat numbers — third-party data you cannot rename. Use the Coverage tab
-instead; it shows your own APs by short name, and full BSSIDs never leave the device by design.
+instead; it shows your own APs by short name, and survey exports omit full BSSIDs.
 
-### Data safety form answers
+### Data safety review
 
-Derived from a permissions/dependency audit (no analytics, crash reporting, or
-ads SDKs anywhere in the dependency graph) and the F-Droid recipe's
-`NonFreeNet` disclosure — see `docs/PRIVACY_POLICY.md` for the full reasoning.
+Use the [privacy policy](PRIVACY_POLICY.md) as the network and storage inventory, and check
+it against the candidate build and [Google Play's current disclosure guidance](https://support.google.com/googleplay/android-developer/answer/10787469).
+These are review inputs, not prefilled Console answers:
 
-Master toggle: **"Yes, collects some data"** (not "No collection") — see the
-IP address item below for why a blanket "No" would understate what actually
-happens on the wire.
-
-| Category | Answer | Why |
-|---|---|---|
-| Location | Not collected | `ACCESS_FINE_LOCATION` is only requested because Android gates reading Wi-Fi SSID/BSSID (`feature/wifi`) and cell tower info (`feature/celltower`) behind it. Displayed on-device only, never transmitted. |
-| Personal info | Not collected | No accounts, no forms |
-| Financial info (purchase history) | Not collected *(defensible middle ground: declare "collected, not shared, purpose: app functionality" if you want zero ambiguity)* | gplay Pro entitlement is a local boolean flag in `EncryptedSharedPreferences`; Google Play Billing itself handles all payment processing under Google's own terms |
-| Health & fitness / Messages / Photos-videos-audio / Files-docs / Calendar / Contacts | Not collected | App doesn't touch any of these |
-| App activity | Not collected | Scan/history data (`core:data` Room DB) never leaves the device |
-| Web browsing history | Not collected | HTTP Tester sends only requests you compose; doesn't log external browsing |
-| App info & performance | Not collected | Confirmed no crash/analytics SDK in `libs.versions.toml` or anywhere in the dependency graph |
-| **Device or other IDs (IP address)** | **Collected, not shared for advertising, purpose: App functionality, user-initiated only** | IP Info, Traceroute, IP reputation lookup, and Speed Test send direct HTTP requests to `ipinfo.io`, `ipwho.is`, `api.abuseipdb.com`, `speed.cloudflare.com` — any HTTP request inherently exposes the device's IP to that server. The same endpoints are in the F-Droid `NonFreeNet` disclosure drafted for the fdroiddata submission (not live: the MR was closed 2026-10-15); keep the two consistent. The home screen widget also calls `ipinfo.io` on its scheduled refresh, so "user-initiated only" is not strictly true for widget users; see `PRIVACY.md`. |
-
-Free-text justification for the IP-address item (paste as-is): *"IP address
-is exposed as an inherent side effect of HTTP requests to third-party
-diagnostic services (IP lookup, traceroute geolocation, IP reputation check,
-speed test). These run when the user opens the tool, except that the optional
-home-screen widget refreshes its IP lookup on a schedule after the user grants
-consent. No IP address or other data is collected,
-stored, or shared by the app's developer — requests go directly from the
-user's device to the third-party service. Not used for advertising or
-tracking."*
+- Verify what third-party IP lookups, DNS, WHOIS, and speed measurements send directly
+  from the device. Scheduled widget traffic is not the same as a manual tool action.
+- Distinguish results stored locally from user-initiated exports. Saved scans can contain
+  optional coordinates. The new Connection Diagnosis report excludes Wi-Fi names and IP
+  addresses, but its explicitly requested DNS/TLS check contacts Google and the resolver.
+- Confirm Google Play Billing behavior from the Play flavor. The FOSS build has no Play Billing.
+- Check the actual release and update disclosures before rollout; do not assume every
+  network diagnostic is HTTPS or every provider processes data only ephemerally.
 
 **B. Service account + the repository secret:**
 - [x] Google Cloud Console → create a **service account** → create a **JSON key**
@@ -206,5 +189,4 @@ tracking."*
   (`RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`,
   `RELEASE_KEY_PASSWORD`) to build the signed AAB.
 - `supply` reads the versionCode from the AAB; bump `gradle.properties` as usual.
-- `ruby/setup-ruby` is pinned to `95ef2b04` (v1.321.0) as of 2026-08-06, matching
-  the SHA-pinning convention used by every other action in this repo.
+- The workflows pin third-party actions by commit SHA; consult the workflow for the current revision.

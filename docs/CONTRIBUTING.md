@@ -26,7 +26,11 @@ Test failures print the full exception and stack trace (`testLogging` in `Androi
 
 ## Project Layout
 
-Multi-module Gradle project: `app` + 24 `feature:*` modules + 9 `core:*` modules + `widget` + `baselineprofile`, with convention plugins in `build-logic/`. The core modules are `network`, `data`, `billing`, `ui`, `oui`, `scan`, plus three test-only modules (`scan-testing`, `data-testing`, `network-testing`) that are consumed via `testImplementation` and never appear on a runtime classpath. **Feature modules must not depend on each other** — anything two features both need belongs in `core:*`. Each feature module follows `Screen.kt` + `ViewModel.kt` (StateFlow UiState) + `di/Module.kt` + `engine/` + `model/`. See `docs/CODEMAPS/` for the full architecture maps and `CLAUDE.md` for pattern details (pro-gating variants, result export, navigation).
+Multi-module Gradle project: `app`, `feature:*`, `core:*`, `widget` and `baselineprofile`, with
+convention plugins in `build-logic/`. **Feature modules must not depend on each other** —
+shared code belongs in `core:*`. Consume the test-only core modules with `testImplementation`;
+they never appear on a runtime classpath. See the [feature index](CODEMAPS/features.md),
+[architecture maps](CODEMAPS/architecture.md), and [agent guide](../CLAUDE.md) for module and UI patterns.
 
 ## Testing Conventions
 
@@ -36,7 +40,11 @@ Multi-module Gradle project: `app` + 24 `feature:*` modules + 9 `core:*` modules
 - HTTP-touching code uses Ktor `MockEngine` (see `HttpRequesterImplTest.kt`). To assert the SSRF guard use `SsrfRedirectProbe` from `core:network-testing` rather than hand-rolling a redirect engine — get the scheme wrong and Ktor's own https→http protection makes the test pass whether or not the guard exists.
 - Composition smoke tests (Paparazzi, via `netlens.android.screenshot`) render a screen on the JVM and fail if it cannot compose — catching duplicate `LazyColumn` keys and measure/layout crashes. No golden images are recorded or committed. Only state-driven composables work, which is why screen-level `Content` functions are `internal` rather than `private`.
 - CI picks up tests in any module with a `src/test` tree automatically — no workflow edits needed.
-- Robolectric is **opt-in and deliberately scoped**: the `netlens.android.robolectric` convention plugin is applied only to `core:data` (real Room SQL + migration tests) and `widget` (framework-bound lifecycle tests). Everywhere else, code touching `Context`/system services gets an interface seam instead — extract the pure logic and test that hard before reaching for Robolectric. Known shadow limits are recorded in [the roadmap archive](archive/agent-roadmap-2026-09-13.md).
+- Robolectric is **opt-in and deliberately scoped**: use it for real Room SQL and migrations
+  (`core:data`), widget lifecycle, and Compose interactions that need Android windows or
+  saved-instance state (`core:ui`, `feature:diagnosis`, `feature:lanscan`, `feature:wifi`). Keep pure logic behind
+  testable seams and use Paparazzi for render-only smoke tests. Known shadow limits are recorded in
+  [the roadmap archive](archive/agent-roadmap-2026-09-13.md).
 - No instrumentation (`androidTest`) tests exist; anything needing a real device (live `WifiInfo` via `transportInfo`, `SignalStrength` dbm extraction) is flagged in the roadmap rather than faked.
 
 ## Code Style

@@ -1,3 +1,5 @@
+# Historical submission reference. The live recipe is linked from:
+# https://f-droid.org/packages/com.ventouxlabs.netlens/
 AntiFeatures:
   NonFreeNet:
     en-US: "Connects to third-party network services for optional, user-initiated

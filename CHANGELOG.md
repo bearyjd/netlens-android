@@ -8,8 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Saved LAN scans now record which network they ran on and whether any problem was detected,
-  ready for comparing snapshots later.
+- **Saved LAN scan comparison.** Saved scans record the network and whether the scan reported a
+  problem. In **LAN Scan → Saved**, compare two matching snapshots; weak network matches require
+  confirmation and snapshots without a usable network record cannot be compared. Results distinguish
+  address changes from tentative address matches and never treat “not seen” as a departure.
+- **Device alert history.** Review up to 200 new-device and identity-conflict alerts under
+  **Devices → Alert history**, even when Android notifications are off. Tap an alert to open its
+  device. Alerts follow merged devices and are removed when the corresponding device is deleted.
+- **Smart LAN subnet suggestion.** Swipe or tap the suggested Wi-Fi or Ethernet subnet to fill the
+  range and scan. NetLens does not overwrite a manual range or start from a stale suggestion.
+- **Connection Diagnosis.** Check the app's default network, VPN context, Android validation, and
+  sign-in portal state without sending probes. An optional check discloses `www.google.com:443` and
+  reports DNS and TLS separately. Preview the exact text before copying or sharing a report;
+  reports exclude Wi-Fi names and IP addresses.
+- **Wi-Fi survey comparison.** In **WiFi Analyzer → Coverage**, compare signal readings at
+  uniquely named spots across two saved surveys. Survey rows mark different access points between
+  adjacent captures; they do not claim to track every roam.
 - **Saved TLS targets.** Save the host and port of a successful inspection under a name, then open it
   from the TLS Inspector toolbar to fill in both fields. Nothing runs until you tap Inspect. Saved
   targets are kept when History is cleared or old entries are removed.
@@ -19,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - A LAN scan opened in History lists device addresses instead of fragments of the stored data.
+- LAN scan and Wi-Fi survey comparisons keep their selections when the screen is recreated.
 
 ## [1.7.0] - 2026-12-05
 
@@ -48,7 +63,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - An automatic LAN Scan with a VPN active now scans the Wi-Fi or Ethernet network instead of the
   VPN's own address range.
 
-## [1.6.0] - 2026-11-25
+### Internal
+- Added a reviewed diagnostics delivery workflow and stabilized resolver-setting tests in CI.
+
+## [1.6.0] - 2026-11-28
 
 ### Added
 - **DNS resolver setting.** Settings now lets you choose the resolver the DNS Lookup tool queries
@@ -83,6 +101,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - A `netlens://feature/scan` link with a network range now only fills in the range; you start the
   scan yourself. Before, it began sweeping the range as soon as the link opened.
 
+### Internal
+- Device merges keep a bounded, on-device audit log. The baseline startup profile was regenerated.
+
 ## [1.5.1] - 2026-11-16
 
 ### Fixed
@@ -106,8 +127,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `netlens://feature/{mdns,wifi,celltower,ipcalc,history}` deep links now open their screens; the router had no path for these destinations (`ipcalc` was listed as query-capable but unreachable). A unit test now fails if a `ToolDestination` has no deep-link path.
 
 ### Changed
-- Device inventory groundwork for recognising the same device across rescans (storage upgrade and
-  merge suggestions). No visible change is expected yet.
+- Devices recognize duplicates using stored identity evidence. Review possible duplicates to merge
+  or mark them as distinct; automatic merging can be turned off in Devices.
+- GitHub releases now attach the FOSS APK. The Google Play build remains a separate download.
 
 ## [1.4.0] - 2026-10-21
 
@@ -133,6 +155,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   fill the sheet with hundreds of rows ahead of the fingerprint; they are now summarized in a
   single line ("4 open · 890 closed or filtered of 894 scanned"), unnamed ports show just
   their number, and a finished scan with nothing open says so.
+
+## [1.3.8] - 2026-09-14
+
+### Changed
+- Refined widget typography, spacing, signal display, and shortcut routing. The startup profile
+  was regenerated.
+
+### Fixed
+- Dashboard and compact widget content no longer disappears in tight layouts. The 4×2 widget
+  uses its full width, and the dashboard no longer draws a sparkline when there is too little data.
 
 ## [1.3.7] - 2026-09-06
 
@@ -280,7 +312,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Release build would fail under F-Droid's reproducible-build tooling, which strips signing configuration before building from source; the release build type now tolerates a missing signing config instead of throwing
 
-## [1.2.0] - 2026-07-09
+## [1.2.0] - 2026-07-11
 
 ### Added
 - App Settings screen with a manual light/dark theme override (follows the system setting by default)
@@ -405,7 +437,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - AGP 8.7.3 NPE resolved by upgrading to Gradle 8.14 / AGP 8.9.0
 - Widget security vulnerabilities closed
 
-[Unreleased]: https://github.com/bearyjd/netlens-android/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/bearyjd/netlens-android/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.7.0
+[1.6.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.6.0
+[1.5.1]: https://github.com/bearyjd/netlens-android/releases/tag/v1.5.1
+[1.5.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.5.0
+[1.4.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.4.0
+[1.3.8]: https://github.com/bearyjd/netlens-android/releases/tag/v1.3.8
+[1.3.7]: https://github.com/bearyjd/netlens-android/releases/tag/v1.3.7
+[1.3.6]: https://github.com/bearyjd/netlens-android/releases/tag/v1.3.6
+[1.3.5]: https://github.com/bearyjd/netlens-android/releases/tag/v1.3.5
+[1.3.4]: https://github.com/bearyjd/netlens-android/releases/tag/v1.3.4
+[1.3.3]: https://github.com/bearyjd/netlens-android/releases/tag/v1.3.3
+[1.3.2]: https://github.com/bearyjd/netlens-android/releases/tag/v1.3.2
+[1.3.1]: https://github.com/bearyjd/netlens-android/releases/tag/v1.3.1
+[1.3.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.3.0
+[1.2.6]: https://github.com/bearyjd/netlens-android/releases/tag/v1.2.6
+[1.2.5]: https://github.com/bearyjd/netlens-android/releases/tag/v1.2.5
+[1.2.4]: https://github.com/bearyjd/netlens-android/releases/tag/v1.2.4
+[1.2.3]: https://github.com/bearyjd/netlens-android/releases/tag/v1.2.3
+[1.2.2]: https://github.com/bearyjd/netlens-android/releases/tag/v1.2.2
+[1.2.1]: https://github.com/bearyjd/netlens-android/releases/tag/v1.2.1
+[1.2.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.2.0
+[1.1.3]: https://github.com/bearyjd/netlens-android/releases/tag/v1.1.3
+[1.1.2]: https://github.com/bearyjd/netlens-android/releases/tag/v1.1.2
+[1.1.1]: https://github.com/bearyjd/netlens-android/releases/tag/v1.1.1
 [1.1.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.1.0
 [1.0.1]: https://github.com/bearyjd/netlens-android/releases/tag/v1.0.1
 [1.0.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.0.0

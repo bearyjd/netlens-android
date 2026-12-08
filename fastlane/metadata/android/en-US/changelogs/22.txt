@@ -1,0 +1,1 @@
+Updated home-screen widgets with clearer type, signal readings, and shortcut routing. Fixed widget content disappearing in tight layouts and the 4×2 widget not filling its width. Regenerated the startup profile.

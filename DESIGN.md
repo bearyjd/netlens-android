@@ -7,7 +7,8 @@ feature modules; the design system is intentionally compact and Material 3 nativ
 
 ## Product Context
 
-- **What:** Android network diagnostics toolkit (`com.ventouxlabs.netlens`) — 20 tools, each in its own feature module.
+- **What:** Android network diagnostics toolkit (`com.ventouxlabs.netlens`) with tools organized in
+  [feature modules](docs/CODEMAPS/features.md).
 - **Surface type:** Information-dense utility app. Lots of tabular and code-like data (IPs, MACs, ports, TTLs, hex), short-lived task screens, and a few persistent monitors.
 - **Users:** Network admins, security engineers, hobbyists. Expect data legibility over decoration.
 - **Platform:** Material 3, compileSdk 35, minSdk 29. Dark theme is a first-class peer of light.
