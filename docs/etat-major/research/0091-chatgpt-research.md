@@ -19,7 +19,7 @@ sources:
 - url: https://www.reddit.com/r/Ubiquiti/comments/1crah9a/wifiman_wizard_export/
   date: '2024-05-13'
   kind: reddit
-  evidence: firsthand
+  evidence: author
 - url: https://github.com/EnthusiastDeveloper/NetInspector/releases/tag/v0.4.0
   date: '2026-08-24'
   kind: docs
@@ -36,6 +36,10 @@ sources:
   date: '2026-08-25'
   kind: github-issue
   evidence: opinion
+- url: https://www.reddit.com/r/androidapps/comments/1xpxxxf/is_there_an_app_to_monitor_internet_connectivity/
+  date: '2026-11-07'
+  kind: reddit
+  evidence: firsthand
 findings:
 - id: f1
   text: Shipped. Fing documents a network timeline with online and offline events
@@ -59,7 +63,7 @@ findings:
   text: User requested. A WiFiman user asked how to share evidence of expected signal
     coverage after an installation.
   source: https://www.reddit.com/r/Ubiquiti/comments/1crah9a/wifiman_wizard_export/
-  evidence: firsthand
+  evidence: author
   conflicts_with: []
 - id: f5
   text: Shipped. The Android NetInspector v0.4.0 release lists comparison of two saved
@@ -86,16 +90,29 @@ findings:
   source: https://github.com/EnthusiastDeveloper/NetInspector/issues/26
   evidence: opinion
   conflicts_with: []
+- id: f9
+  text: User requested. A first-hand poster says mobile internet dies for several
+    minutes many times a day and asks for an app that shows when the dead periods
+    occur, to send as a report to their provider. Replies point to existing tools
+    such as KeepItUp, which logs timestamped ping checks.
+  source: https://www.reddit.com/r/androidapps/comments/1xpxxxf/is_there_an_app_to_monitor_internet_connectivity/
+  evidence: firsthand
+  conflicts_with: []
 collected_by: chatgpt
 unresolved:
 - 'f1: Timing accuracy and availability for all subscription levels or monitoring
-  setups.'
+  setups. A later read of the page (2026-12-11, by Codex, not a person) confirms device
+  online and offline events with time in the previous state, and network outages with a
+  duration. It describes no recovery event for network outages and no label for gaps
+  where nothing was measured.'
 - 'f2: Desktop release behavior was documented rather than reproduced; it does not
   establish demand in a mobile scanner.'
 - 'f3: Android parity, document formats, and whether a signal or latency time series
   can be exported.'
 - 'f4 conflicts: A reply in the same thread points to sharing a completed map. F3
   records a later iOS release.'
+- 'f4 evidence: Retagged from firsthand to author; the poster does not report using
+  WiFiman themselves. The thread is about a coverage map, not latency.'
 - 'f4: One anecdote about WiFi coverage; it does not establish demand for host latency
   reports or a current missing WiFiman feature.'
 - 'f5: Whether change comparison works across network transitions or compares host
@@ -103,6 +120,9 @@ unresolved:
 - 'f6: Issue is open with no milestone at review; it is not a release commitment.'
 - 'f7: Issue is open with no milestone at review; release, device coverage and battery
   cost are unknown.'
+- 'f9: Read from a page the maintainer pasted. One poster on one phone, 5 up and 11
+  down votes. The exact date came from Codex; the page shows only 1mo ago. The need
+  is an exportable outage log, not labelling gaps in the live Ping chart.'
 - 'f8 conflicts: F6 and F7 describe separate features and neither promises a combined
   view.'
 - 'f8: Treat this as a hypothesis. A maintainer rejection or documented designs that
