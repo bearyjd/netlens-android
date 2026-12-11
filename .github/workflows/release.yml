@@ -70,7 +70,7 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease
+        run: ./gradlew --no-parallel --max-workers=1 assembleRelease bundleRelease
 
       - name: Upload artifacts
         if: startsWith(github.ref, 'refs/tags/v')
