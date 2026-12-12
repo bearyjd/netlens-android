@@ -73,10 +73,20 @@ Verified on the cover display, notifications denied, with a logcat check that fo
 - Saved TLS (`cloudflare.com`, port 8443) and Traceroute targets fill their fields and wait for
   an explicit run. The TLS target survived Clear all history. Test targets were removed.
 
-Still to verify: folding or unfolding with a comparison picker open, and two saved Wi-Fi walks
-with repeated names and an AP change. A Traceroute to `1.1.1.1` over the VPN showed several late
-hops answering from the destination; that was not investigated. The iPerf3 runtime harness,
-device routing and cancellation are separate follow-up work.
+### Pixel 8 Pro Wi-Fi survey pass, December 13
+
+The same test package was freshly installed on a Pixel 8 Pro that stayed in one place. Walk A
+captured `spot-one`, `spot-two` and a second `spot-one`; walk B captured `spot-one` and
+`spot-two`. Comparing them skipped the repeated name ("1 repeated spot name skipped") and showed
+`spot-two` as -55 to -55 dBm (+0 dB) with "Same access point recorded". The first picker
+selection survived rotation, and the results reloaded after rotating with them showing. No
+NetLens crash appeared in logcat.
+
+Still to verify: folding or unfolding with a comparison picker open, and a saved walk where the
+phone moves between mesh nodes. That shows an access-point change and a non-zero signal
+difference, neither of which a stationary phone can produce. A Traceroute to `1.1.1.1` over the
+VPN showed several late hops answering from the destination; that was not investigated. The
+iPerf3 runtime harness, device routing and cancellation are separate follow-up work.
 
 For both comparison pickers, rotate or fold the phone after choosing the first item and again
 after choosing the second. The selections should survive. LAN Scan must still ask again before
