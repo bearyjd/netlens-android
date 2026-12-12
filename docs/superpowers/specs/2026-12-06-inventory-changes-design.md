@@ -1,7 +1,7 @@
 # Inventory changes and alert history (roadmap item 2): design
 
 Date: 2026-12-06
-Status: Approved with the recommendations; slice 1 implemented.
+Status: Approved with the recommendations; slices 1–3 implemented.
 
 **Corrections from the slice 1 review (these override the text below).**
 
@@ -15,9 +15,9 @@ Status: Approved with the recommendations; slice 1 implemented.
 **Correction found while implementing slice 1.** The strong network key needs the router's MAC, which
 comes from the ARP table that Android denies. On current phones most scans will only get the weak `l3:`
 key (router IP plus range), which two networks can share. Slice 1 therefore records the best key
-available, weak ones included, with the network label. Whether a weak-key pair may be compared (for
-example only when the labels also match, or after the user confirms) is **open and must be decided
-before slice 2**. The "same non-null `networkKey`" rule below is not sufficient on its own.
+available, weak ones included, with the network label. Slice 2 asks users to confirm a matching
+weak-key pair came from the same network. A missing key blocks comparison, including when a VPN
+prevented attribution even though the scan found LAN hosts.
 
 ## Goal
 
@@ -49,12 +49,13 @@ Old rows are never backfilled.
 
 ### Which snapshots can be compared
 
-Both must have the same non-null `networkKey` and the same subnet. **Old snapshots therefore cannot be
-compared.** The screen says why.
+Both must have the same recognized `networkKey` and the same normalized subnet. A weak `l3:` match
+also requires explicit confirmation. **Old snapshots therefore cannot be compared.** The screen says
+why. Two copies of the same scan cannot be compared.
 
 ### Matching, in order
 
-1. A shared identifier that the identity resolver already treats as strong.
+1. A shared, unique universally administered MAC, the only strong identifier stored in snapshots.
 2. Same IP and nothing contradicting it: reported as "same address", not as a confirmed device.
 3. Otherwise unmatched.
 
@@ -65,7 +66,7 @@ An identifier claimed by more than one row on either side matches nothing.
 | Result | Rule |
 |--------|------|
 | Address changed | Identifier match, different IP |
-| New in later scan | Unmatched in later, and has a strong identifier |
+| New in later scan | Unmatched in later, has a strong identifier, and the earlier scan is `complete` |
 | Not seen in later scan | Unmatched in earlier, has a strong identifier, and the later scan is `complete` |
 | Cannot tell | Unmatched without a strong identifier, or the relevant scan is incomplete |
 
@@ -85,10 +86,10 @@ inventories. History events are out of the first slice. Display text goes throug
   vendor as shown. No foreign key, so a merge or delete cannot silently erase it. Capped at 200 rows.
 - Written where `notify` is called today, whether or not Android allowed the notification.
 - Devices gains an alert list. Tapping a row opens the device if it still exists.
-- Deleting a device removes its alert rows, including those of devices merged into it. Clearing the
-  inventory empties the table.
-- `known_devices` gains `alertsMuted`, a user-authored column: only the detail sheet writes it, with the
-  same only-if-unchanged guard, and a rescan never does. A merge keeps it muted only if both rows were.
+- Merges retarget existing alert rows to the survivor without rewriting their historical text.
+  Deleting a device removes its alert rows, including those of devices merged into it, even if the
+  separate merge log has been pruned. Clearing the inventory empties the alert table.
+- Deferred: `alertsMuted` is not added in schema v22. Revisit only if an existing row can alert again.
 
 ### An open question about "repeat alerts"
 
@@ -118,7 +119,24 @@ Each slice gets a migration test where it changes the schema, and an adversarial
 - Old snapshot JSON still decodes.
 - Hostile names cannot add rows or reorder the display.
 
-Device check: two real scans of one network, with one device switched off and one given a new address.
+### Combined phone check (debug app only)
+
+On December 7, a separate test package migrated a copy of the Pixel's v21 debug database to v22.
+The integrity check passed; all 3 scan events, 2 saved snapshots and 40 known devices matched, and
+alert history started empty. This verifies migration on the copied database, not a package update.
+The existing debug and release app data were untouched. The UI checks below remain pending.
+
+1. Upgrade the v21 debug app in place to v22. Verify the existing saved scans and device inventory
+   remain visible, and that alert history starts empty.
+2. Compare two different scans from the same network. Verify the confirmation for a weak network key
+   and the explanation for a scan without a key. If a device with a visible universal MAC changes
+   address, verify it appears under “Address changed”. A missed device is never shown as removed.
+3. With notifications denied, discover a device not already in the debug inventory. Check that an
+   alert appears in Devices → Alert history, its row opens the device, and rescanning doesn’t add
+   another alert. Delete the test device and verify its alert is removed.
+4. In LAN Scan, verify the smart suggestion shows the current Wi-Fi subnet. Swipe across the
+   suggestion to fill it and start once; a vertical scroll or short swipe should not start a scan.
+   Verify the equivalent tap action and that a manually entered range is left alone.
 
 ## Decisions needed
 

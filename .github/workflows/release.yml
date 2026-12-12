@@ -25,22 +25,16 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Verify tag, Markdown changelog, and store release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python3 tools/check_release_notes.py --tag "$GITHUB_REF_NAME"
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
 
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v4
-
-      - name: Verify tag matches gradle version
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          GRADLE_VERSION=$(grep '^netlens.versionName=' gradle.properties | cut -d= -f2)
-          if [ "$TAG_VERSION" != "$GRADLE_VERSION" ]; then
-            echo "Tag version ($TAG_VERSION) does not match gradle.properties ($GRADLE_VERSION)"
-            exit 1
-          fi
 
       - name: Guard against shadowing local.properties
         run: |
@@ -76,7 +70,7 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-        run: ./gradlew assembleRelease bundleRelease
+        run: ./gradlew --no-parallel --max-workers=1 assembleRelease bundleRelease
 
       - name: Upload artifacts
         if: startsWith(github.ref, 'refs/tags/v')

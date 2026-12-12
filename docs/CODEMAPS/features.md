@@ -1,5 +1,3 @@
-<!-- Generated: 2026-08-04 | Files scanned: 24 feature modules | Token estimate: ~840 -->
-
 # Feature Modules
 
 Each feature follows: `Screen.kt` + `ViewModel.kt` + `di/Module.kt` + `engine/` + `model/`
@@ -16,6 +14,7 @@ Pro-gating: share-export buttons gated via `LocalProStatus.current`.
 | feature:celltower | CellTowerScreen | NetworkInfo | no | — |
 | feature:posture | PostureScreen | NetworkInfo | no | — |
 | feature:ping | PingScreen | Connectivity | no | PingHistoryDao |
+| feature:diagnosis | DiagnosisScreen | Connectivity | no | — |
 | feature:dns | DnsLookupScreen | Connectivity | yes | DnsHistoryDao |
 | feature:traceroute | TracerouteScreen | Connectivity | yes | TracerouteHistoryDao |
 | feature:speedtest | SpeedTestScreen | Connectivity | no | SpeedTestHistoryDao |
@@ -35,6 +34,11 @@ Pro-gating: share-export buttons gated via `LocalProStatus.current`.
 | feature:netlog | NetLogScreen | Tools | no | NetworkEventDao |
 | feature:history | HistoryScreen | Tools | yes | (reads all) |
 | feature:widgetsettings | WidgetSettingsScreen | Tools | no | — |
+
+**Unreleased:** Connection Diagnosis uses the default-network evidence reader and optional endpoint
+probe from `core:network`, with no History storage. LAN Scan compares saved inventories and adds a
+swipe-to-scan suggestion; Devices reads local alert history from `KnownDeviceDao`. Wi-Fi Coverage
+compares completed sessions from `WifiSurveyDao` without changing either survey.
 
 ## Pro-Gating Patterns
 

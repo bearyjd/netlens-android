@@ -5,12 +5,18 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
+import com.ventouxlabs.netlens.core.data.dao.KnownDeviceDao
+import com.ventouxlabs.netlens.core.data.model.DeviceAlertEntity
+import com.ventouxlabs.netlens.core.data.model.DeviceAlertKind
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
+import com.ventouxlabs.netlens.core.data.model.MergeKind
 import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.secure.KeyValueStore
+import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
 import com.ventouxlabs.netlens.feature.devices.model.WatchCadence
 import com.ventouxlabs.netlens.feature.devices.model.DevicesUiState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +27,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
@@ -151,6 +158,73 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun `opening an alert after a merge selects the surviving device`() = runTest {
+        val loser = device(7)
+        val survivor = device(8)
+        knownDao.seed(loser, survivor)
+        val alert = DeviceAlertEntity(
+            deviceId = loser.id, occurredAt = 100, kind = DeviceAlertKind.NEW_DEVICE,
+            name = "Before merge", ip = loser.ip, vendor = null,
+        )
+        assertTrue(knownDao.recordAlert(alert))
+        val alertId = knownDao.observeAlerts().first().single().id
+        assertTrue(InventoryFakes(knownDao).identity.mergeDevices(survivor.id, loser.id, false, MergeKind.USER))
+
+        val (vm, _) = buildViewModelOnStandardDispatcher()
+        vm.selectAlertDevice(alertId)
+        advanceUntilIdle()
+        assertEquals(survivor.id, vm.uiState.value.selectedDevice?.id)
+    }
+
+    @Test
+    fun `a newer alert tap cancels the older lookup`() = runTest {
+        knownDao.seed(device(7), device(8))
+        val earlierLookup = CompletableDeferred<Long?>()
+        val laterLookup = CompletableDeferred<Long?>()
+        val lookupIds = mutableListOf<Long>()
+        val delayedDao = object : KnownDeviceDao by knownDao {
+            override suspend fun deviceIdForAlert(id: Long): Long? {
+                lookupIds += id
+                return if (id == 21L) earlierLookup.await() else laterLookup.await()
+            }
+        }
+        val (vm, _) = buildViewModelOnStandardDispatcher(delayedDao)
+        vm.selectAlertDevice(21)
+        runCurrent()
+        vm.selectAlertDevice(22)
+        runCurrent()
+        assertEquals(listOf(21L, 22L), lookupIds)
+
+        earlierLookup.complete(7)
+        runCurrent()
+        assertNull(vm.uiState.value.selectedDevice)
+
+        laterLookup.complete(8)
+        advanceUntilIdle()
+        assertEquals(8L, vm.uiState.value.selectedDevice?.id)
+    }
+
+    @Test
+    fun `an alert lookup cannot override a newer manual selection`() = runTest {
+        knownDao.seed(device(7), device(8))
+        val pending = CompletableDeferred<Long?>()
+        val delayedDao = object : KnownDeviceDao by knownDao {
+            override suspend fun deviceIdForAlert(id: Long): Long? = pending.await()
+        }
+        val (vm, _) = buildViewModelOnStandardDispatcher(delayedDao)
+
+        vm.selectAlertDevice(21)
+        runCurrent()
+        vm.selectDevice(8)
+        pending.complete(7)
+        advanceUntilIdle()
+        assertEquals(8L, vm.uiState.value.selectedDevice?.id)
+    }
+
+    private fun device(id: Long) =
+        KnownDeviceEntity(id = id, macAddress = null, hostname = "Device $id", ip = "192.168.1.$id", vendor = null)
+
+    @Test
     fun `watchCurrentNetwork captures gateway identity into a watched network`() = runTest {
         identity.gatewayMac = "AA:BB:CC:DD:EE:FF"
         identity.subnet = "192.168.1.0/24"
@@ -270,7 +344,7 @@ class DevicesViewModelTest {
         assertEquals(WatchCadence.SIX_HOURS, standardScheduler.calls.single().cadence)
     }
 
-    private fun kotlinx.coroutines.test.TestScope.buildViewModelOnStandardDispatcher():
+    private fun kotlinx.coroutines.test.TestScope.buildViewModelOnStandardDispatcher(dao: KnownDeviceDao = knownDao):
         Pair<DevicesViewModel, RecordingWatchScheduler> {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val dataStore = PreferenceDataStoreFactory.create(
@@ -287,7 +361,7 @@ class DevicesViewModelTest {
         val prefs = UserPreferencesRepository(dataStore, fakeKeyValueStore)
         val standardScheduler = RecordingWatchScheduler()
         val vm = DevicesViewModel(
-            knownDao, watchedDao, identity, prefs,
+            dao, watchedDao, identity, prefs,
             RecordingDeviceInventoryRepository(), standardScheduler,
             StandardTestDispatcher(testScheduler),
         )

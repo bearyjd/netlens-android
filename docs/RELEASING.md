@@ -33,26 +33,44 @@ Use the GitHub Actions workflow **or** bump manually:
 ### Automated (recommended)
 1. Go to Actions > "Bump Version & Release" > Run workflow
 2. Select bump type: `patch`, `minor`, or `major`
-3. The workflow updates `gradle.properties`, commits, tags, and pushes
+3. Prepare both sets of release notes before dispatch. The workflow updates
+   `gradle.properties`, commits, tags, and pushes.
 4. The `v*` tag triggers the signed Release workflow, then a completed Google
    Play production upload after the release build succeeds
 
 ### Manual
 ```bash
-# Edit gradle.properties — current is 1.3.1 / 15
-netlens.versionName=1.3.2
-netlens.versionCode=16
+# Example only: replace both values with the candidate's version and code.
+netlens.versionName=1.8.0
+netlens.versionCode=28
 
 # Commit and tag
 git add gradle.properties
-git commit -m "chore: bump version to 1.3.2"
-git tag v1.3.2
+git commit -m "chore: bump version to 1.8.0"
+git tag v1.8.0
 git push && git push --tags
 ```
 
-Three things must agree or the release is broken: the tag (`v<versionName>`), the `gradle.properties` values, and the CHANGELOG heading (`## [<versionName>] - <date>`). `release.yml` fails at its version-verification step on a tag/properties mismatch. The CHANGELOG is not verified by CI — it is on you.
+The tag, `gradle.properties`, and the dated changelog section must agree. The automated bump
+validates both sets of notes before committing or tagging. The tagged Release workflow validates
+them again, before building or publishing.
 
-Also required: `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Without it F-Droid silently ships the new code with no release note.
+### Release notes (before tagging)
+
+1. Compare the previous release tag with the candidate. Move **only** changes in that candidate
+   from **Unreleased** into its dated section in `CHANGELOG.md`, update the comparison links,
+   and leave local experiments and roadmap work out.
+2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` on the commit that will
+   be tagged. Summarize the user-visible changes in no more than
+   [500 Unicode characters](https://support.google.com/googleplay/android-developer/answer/9859348);
+   keep full details in the Markdown changelog. This file feeds Play and F-Droid.
+3. If a feature introduces a new network destination or new stored data, update the
+   [privacy policy](PRIVACY_POLICY.md), verify the channel disclosures, and update store copy
+   only for features shipping in the candidate.
+
+For a manual release, run `python3 tools/check_release_notes.py --tag v<versionName>` after
+setting the planned version and code in `gradle.properties` and before creating the tag.
+This checks the files and format, not whether the notes cover everything in the candidate.
 
 ## Channel Checklist
 
@@ -72,15 +90,15 @@ Fully automated via CI:
 
 ### F-Droid
 
-**NetLens is not listed on F-Droid.** [fdroiddata MR !42628](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/42628) was CI-green and passed the tester review, then was closed by a maintainer on 2026-10-15 for inactivity, not rejected. It was waiting on two requests from linsui: change the `UpdateCheckData` line to `gradle.properties|netlens\.versionCode=(\d+)|.|netlens\.versionName=(.*)`, and pick a better category from fdroiddata's `config/categories.yml`. To resubmit, make those two changes, re-pin the build entry to the current release's full commit hash, verify the APK is reproducible with no dependency-metadata signing block, and reopen the MR (the staging branch is `add-com.ventouxlabs.netlens` on the `selector4560/fdroiddata` fork). See `docs/HANDOFF.md` for the submission history. `fdroid/com.ventouxlabs.netlens.yml` in this repo is an informational copy — the recipe F-Droid builds from lives in fdroiddata. Once the MR merges, allow 1-2 weeks for the first build to appear, then switch to the routine-update flow below.
+NetLens is [listed on F-Droid](https://f-droid.org/packages/com.ventouxlabs.netlens/).
+The [live fdroiddata recipe](https://gitlab.com/fdroid/fdroiddata/-/blob/master/metadata/com.ventouxlabs.netlens.yml)
+is authoritative; this repo's `fdroid/` files are historical submission references.
 
-Routine updates (once the recipe is merged and the app has a real F-Droid listing):
-1. Ensure the `v*` tag exists on GitHub (F-Droid's `UpdateCheckMode: Tags ...` picks it up automatically — this repo's `fdroid/` copy does NOT need to change for F-Droid itself to notice)
-2. Update `fdroid/com.ventouxlabs.netlens.yml` in this repo to stay in sync (informational — the copy F-Droid actually builds from lives in fdroiddata):
-   - Add a new entry under `Builds:` with the new versionName/versionCode
-   - Update `CurrentVersion` and `CurrentVersionCode`
-3. Submit a pull request to [fdroiddata](https://gitlab.com/fdroid/fdroiddata) with the same change
-4. F-Droid maintainers review and build — typically 1-2 weeks
+1. Check that the tagged GitHub release has the FOSS APK and the version-code note.
+2. Check the live recipe and package listing after tagging. F-Droid builds independently and
+   a new GitHub or Play release does not prove that F-Droid already offers it.
+3. If the recipe needs a correction, propose it in fdroiddata and verify the reproducible build.
+   Updating the reference file in this repository does not update F-Droid.
 
 ### Google Play Store
 
@@ -94,13 +112,12 @@ Routine updates (once the recipe is merged and the app has a real F-Droid listin
 - App icon: 512x512 PNG
 - Feature graphic: 1024x500 PNG
 - Screenshots: 2-8 phone screenshots (1080x1920)
-- Privacy policy URL pointing to `PRIVACY.md` on GitHub or hosted page
+- Privacy policy URL pointing to `docs/PRIVACY_POLICY.md` on GitHub or its hosted equivalent
 - Content rating questionnaire completed in Play Console
 
 ## Post-Release
 
-1. Update `CHANGELOG.md` with the new version section
-2. Create the fastlane changelog file: `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
-3. Verify the GitHub Release contains notes and only `app-foss-release.apk`; the gplay
+1. Verify the tagged commit contains the dated changelog section and matching Fastlane note.
+2. Verify the GitHub Release contains notes and only `app-foss-release.apk`; the gplay
    APK and AABs stay in the authenticated CI artifact store
-4. If NetLens is listed on F-Droid, verify its build status; if not, nothing to do here (see the F-Droid section)
+3. Check Play Publish and F-Droid status separately; record the observed versions in the release handoff.

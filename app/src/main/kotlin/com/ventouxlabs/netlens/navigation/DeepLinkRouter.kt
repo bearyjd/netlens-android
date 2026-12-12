@@ -25,6 +25,7 @@ private val PATH_TO_ROUTE = mapOf(
     "settings" to ToolDestination.Settings.route,
     "posture" to ToolDestination.Posture.route,
     "vpnstatus" to ToolDestination.VpnStatus.route,
+    "diagnosis" to ToolDestination.Diagnosis.route,
     "wifiaudit" to ToolDestination.WifiAudit.route,
     "speedtest" to ToolDestination.SpeedTest.route,
     "mdns" to ToolDestination.Mdns.route,

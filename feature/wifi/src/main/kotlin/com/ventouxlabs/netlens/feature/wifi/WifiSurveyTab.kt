@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +43,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ventouxlabs.netlens.core.data.model.WifiSurveySessionSummary
+import com.ventouxlabs.netlens.feature.wifi.engine.SurveyComparison
 import com.ventouxlabs.netlens.feature.wifi.engine.SurveyAggregator
+import com.ventouxlabs.netlens.feature.wifi.engine.accessPointChanges
 import com.ventouxlabs.netlens.feature.wifi.model.SignalQuality
 import com.ventouxlabs.netlens.feature.wifi.model.SurveyError
 import com.ventouxlabs.netlens.feature.wifi.model.surveyPointKey
@@ -57,7 +60,7 @@ import com.ventouxlabs.netlens.feature.wifi.ui.color
  * are, capture a few seconds of readings, repeat — then read the weak spots off the map.
  */
 @Composable
-fun WifiSurveyTab(
+internal fun WifiSurveyTab(
     state: WifiSurveyUiState,
     onStartSurvey: (String) -> Unit,
     onStopSurvey: () -> Unit,
@@ -69,11 +72,18 @@ fun WifiSurveyTab(
     onDeleteSession: (Long) -> Unit,
     onToggleSort: () -> Unit,
     modifier: Modifier = Modifier,
+    onCompareSurveys: (suspend (Long, Long) -> SurveyComparison?)? = null,
 ) {
     val orderedPoints = remember(state.points, state.sortWorstFirst) {
         if (state.sortWorstFirst) state.points.sortedBy { it.avgRssi } else state.points
     }
     val weakSpots = remember(state.points) { SurveyAggregator.weakSpots(state.points) }
+    val apChanges = remember(state.points) { accessPointChanges(state.points) }
+    val comparableSessions = remember(state.sessions) { state.sessions.filter { it.endedAt != null && it.pointCount > 0 } }
+    var comparisonOpen by rememberSaveable { mutableStateOf(false) }
+    if (comparisonOpen && !state.isSurveying && onCompareSurveys != null) {
+        SurveyComparisonDialog(comparableSessions, onCompareSurveys, onDismiss = { comparisonOpen = false })
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -151,7 +161,16 @@ fun WifiSurveyTab(
             // house runs to dozens of spots, and wrapping them in a single item would compose and
             // measure all of them on every emission — including at the live meter's 1.4 Hz tick.
             items(orderedPoints, key = { surveyPointKey(it.id) }) { point ->
-                CoverageBar(point = point, onDelete = { onDeletePoint(point.id) })
+                Column {
+                    CoverageBar(point = point, onDelete = { onDeletePoint(point.id) })
+                    if (point.id in apChanges) {
+                        Text(
+                            stringResource(R.string.wifi_survey_ap_changed_between_spots),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         } else if (!state.isSurveying) {
             item {
@@ -174,6 +193,13 @@ fun WifiSurveyTab(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(top = 8.dp),
                 )
+            }
+            if (comparableSessions.size >= 2 && !state.isSurveying && onCompareSurveys != null) {
+                item(key = "survey-compare-action") {
+                    OutlinedButton(onClick = { comparisonOpen = true }) {
+                        Text(stringResource(R.string.wifi_survey_compare_title))
+                    }
+                }
             }
             items(state.sessions, key = { surveySessionKey(it.id) }) { session ->
                 SessionRow(

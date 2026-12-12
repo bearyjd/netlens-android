@@ -26,6 +26,7 @@ import com.ventouxlabs.netlens.feature.traceroute.TracerouteScreen
 import com.ventouxlabs.netlens.feature.portscan.PortScanScreen
 import com.ventouxlabs.netlens.feature.tls.TlsScreen
 import com.ventouxlabs.netlens.feature.vpnstatus.VpnStatusScreen
+import com.ventouxlabs.netlens.feature.diagnosis.DiagnosisScreen
 import com.ventouxlabs.netlens.feature.ipcalc.IpCalcScreen
 import com.ventouxlabs.netlens.feature.whois.WhoisScreen
 import com.ventouxlabs.netlens.feature.widgetsettings.WidgetSettingsScreen
@@ -106,6 +107,7 @@ fun NetLensNavHost(
                 },
             )
         }
+        composable(ToolDestination.Diagnosis.route) { DiagnosisScreen(onBack = navController::popBackStack) }
         composable(ToolDestination.DnsLeak.route) { DnsLeakScreen(onBack = navController::popBackStack) }
         composable(ToolDestination.IpInfo.route) { IpInfoScreen(onBack = navController::popBackStack, onNavigateToTool = navigateToTool) }
         composable(

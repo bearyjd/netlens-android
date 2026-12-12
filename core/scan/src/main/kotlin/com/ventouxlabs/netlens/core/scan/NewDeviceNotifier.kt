@@ -12,6 +12,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
+import com.ventouxlabs.netlens.core.network.DisplayText
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -43,8 +44,8 @@ class NewDeviceNotifierImpl @Inject constructor(
         val title = context.getString(R.string.lanscan_notification_new_device_title)
         val text = context.getString(
             R.string.lanscan_notification_new_device_text,
-            device.hostname ?: device.ip,
-            device.vendor ?: context.getString(R.string.lanscan_notification_unknown_vendor),
+            DisplayText.flatten(device.hostname) ?: DisplayText.flatten(device.ip).orEmpty(),
+            DisplayText.flatten(device.vendor) ?: context.getString(R.string.lanscan_notification_unknown_vendor),
         )
         val deepLink = Intent(
             Intent.ACTION_VIEW,

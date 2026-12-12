@@ -1,5 +1,8 @@
 ## New app: NetLens (com.ventouxlabs.netlens)
 
+> Historical submission text. For the current listing and active recipe, see the
+> [F-Droid package page](https://f-droid.org/packages/com.ventouxlabs.netlens/).
+
 NetLens is a network diagnostics toolkit for Android — ping, traceroute, DNS lookup, LAN/port scanning, WHOIS, TLS inspection, HTTP testing, mDNS browsing, Wi-Fi analysis, Wake-on-LAN, IP info, subnet calculator, endpoint uptime monitoring, connection log, speed test, Wi-Fi/security posture audit, cell tower info, and DNS leak testing. It is **not** a VPN and does not claim to provide network protection — the "posture"/"security" language in the app refers to passive diagnostics (e.g. detecting whether a VPN is active, checking Wi-Fi encryption), not active protection.
 
 - Source: https://github.com/bearyjd/netlens-android

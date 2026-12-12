@@ -72,6 +72,9 @@ class InMemoryWifiSurveyDao : WifiSurveyDao {
     override fun observePoints(sessionId: Long): Flow<List<WifiSurveyPointEntity>> =
         points.map { list -> list.filter { it.sessionId == sessionId }.sortedBy { it.capturedAt } }
 
+    override suspend fun getPoints(sessionId: Long): List<WifiSurveyPointEntity> =
+        points.value.filter { it.sessionId == sessionId }.sortedWith(compareBy({ it.capturedAt }, { it.id }))
+
     override suspend fun deletePoint(id: Long) {
         points.value = points.value.filterNot { it.id == id }
     }

@@ -1,5 +1,8 @@
 package com.ventouxlabs.netlens.core.scan.inventory
 
+import com.ventouxlabs.netlens.core.data.model.DeviceAlertKind
+import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
+import com.ventouxlabs.netlens.core.scan.NewDeviceNotifier
 import com.ventouxlabs.netlens.core.scan.RecordingNewDeviceNotifier
 import com.ventouxlabs.netlens.core.scan.identity.IdentityHarness
 import com.ventouxlabs.netlens.core.scan.identity.MAC1
@@ -7,10 +10,12 @@ import com.ventouxlabs.netlens.core.scan.identity.MAC1_ID
 import com.ventouxlabs.netlens.core.scan.identity.lan
 import com.ventouxlabs.netlens.core.scan.identity.udn
 import com.ventouxlabs.netlens.core.scan.identity.universalMac
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /** NewDeviceNotifier fires only for a newly inserted New or Conflict row: never Existing, merges or Ambiguous. */
@@ -31,6 +36,27 @@ class InventoryNotifyTest {
 
         assertEquals(1, notifier.notified.size)
         assertEquals(h.known.allDevices.single().id, notifier.notified.single().id)
+        val alert = h.known.observeAlerts().first().single()
+        assertEquals(DeviceAlertKind.NEW_DEVICE, alert.kind)
+        assertEquals(notifier.notified.single().id, alert.deviceId)
+        assertEquals("10.0.0.3", alert.name)
+    }
+
+    @Test
+    fun `alert history keeps the original display text even when no notification is posted`() = runTest {
+        val silent = object : NewDeviceNotifier {
+            override fun createChannel() = Unit
+            override fun notify(device: KnownDeviceEntity) = Unit
+        }
+        val inventory = h.fakes.repository(silent, autoMerge = true)
+        val device = lan("10.0.0.3", MAC1).copy(hostname = "original\nname", vendor = "ven\u202Edor")
+        inventory.persistScan(listOf(device), networkId = null)
+        inventory.persistScan(listOf(device.copy(hostname = "new name")), networkId = null)
+
+        val alert = h.known.observeAlerts().first().single()
+        assertEquals("original name", alert.name)
+        assertEquals("vendor", alert.vendor)
+        assertEquals("new name", h.known.byId(alert.deviceId)?.hostname)
     }
 
     @Test
@@ -41,6 +67,9 @@ class InventoryNotifyTest {
 
         assertEquals(listOf("10.0.0.20"), notifier.notified.map { it.ip })
         assertEquals(2, h.known.allDevices.size)
+        val alert = h.known.observeAlerts().first().single()
+        assertEquals(DeviceAlertKind.IDENTITY_CONFLICT, alert.kind)
+        assertEquals(notifier.notified.single().id, alert.deviceId)
     }
 
     @Test
@@ -54,6 +83,7 @@ class InventoryNotifyTest {
 
         assertEquals(0, notifier.notified.size)
         assertEquals(2, h.known.allDevices.size)
+        assertEquals(1, h.known.observeAlerts().first().size)
     }
 
     @Test
@@ -66,6 +96,7 @@ class InventoryNotifyTest {
         assertEquals(0, notifier.notified.size)
         assertNull(h.known.byId(101))
         assertNotNull(h.known.byId(102))
+        assertTrue(h.known.observeAlerts().first().isEmpty())
     }
 
     @Test

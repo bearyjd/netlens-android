@@ -1,22 +1,21 @@
-<!-- Generated: 2026-11-13 | Files scanned: core:data (27 entities, 24 DAOs, schema v19) | Token estimate: ~1080 -->
-
 # Data Layer
 
 ## Database
 
-`NetLensDatabase` — Room, version 21, exportSchema = true
+`NetLensDatabase` — Room with exported schemas. v1.7.0 ships schema v20; v21 adds
+saved-scan evidence, and the local unreleased build uses v22 for alert history.
 
-Migrations: additive throughout, `MIGRATION_4_5` … `MIGRATION_18_19` in `DataModule`.
+Forward migrations: `MIGRATION_4_5` … `MIGRATION_21_22` in `DataModule`.
 Recent: v13 = device inventory (`WatchedNetworkEntity`, `KnownDeviceEntity.customName/
 networkId`); v14 = `SpeedTestHistoryEntry.latencyMethod` (distinguishes old full-HTTPS
 latency rows from new TCP-connect-RTT rows); v15 = Wi-Fi coverage survey
 (`WifiSurveySessionEntity`, `WifiSurveyPointEntity`); v16 = `LanScanInventoryEntry`
 (saved LAN scan collections); v17 = fingerprint confidence/evidence; v18 = `model` + user
 override columns; v19 = device identity (see below); v20 = merge log; v21 = network key, label and
-completeness on LAN scan history and saved inventories.
+completeness on LAN scan history and saved inventories; v22 = device alert history.
 
 **Every schema change needs a `Migration`** — the builder falls back destructively only on
-*downgrade*. Schemas are committed under `core/data/schemas/` (`1.json` … `19.json`).
+*downgrade*. Keep exported schema JSON in [`core/data/schemas/`](../../core/data/schemas/).
 
 Migrations and real `@Query` SQL are covered by Robolectric tests (`MigrationTest`,
 `KnownDeviceDaoTest` — via the opt-in `netlens.android.robolectric` plugin, PR #155).
@@ -25,8 +24,8 @@ constructor that Room 2.7's KMP release removed.
 
 ```
 core/data/src/main/kotlin/com/ventouxlabs/netlens/core/data/
-├── NetLensDatabase.kt              (RoomDatabase, 27 entities)
-├── dao/                            (24 DAOs)
+├── NetLensDatabase.kt              (RoomDatabase and entity registry)
+├── dao/                            (Room queries and transactions)
 ├── model/                          (entity + UI projection classes)
 ├── repository/                     (HistoryRepository interface + Impl over 11 DAOs)
 ├── preferences/                    (UserPreferencesRepository — injectable DataStore)
@@ -59,6 +58,7 @@ core/data/src/main/kotlin/com/ventouxlabs/netlens/core/data/
 | WolHistoryEntry | WolHistoryDao | WoL, History |
 | SpeedTestHistoryEntry | SpeedTestHistoryDao | SpeedTest, History (+ latencyMethod tag; latencyMs -1 = not measured, read via `measuredLatencyMs`) |
 | KnownDeviceEntity | KnownDeviceDao | LanScan + Devices (inventory, custom names, new-device alerts) |
+| DeviceAlertEntity | KnownDeviceDao | Device alert history (v22): newest 200, retargeted on merge and removed on device deletion |
 | WatchedNetworkEntity | WatchedNetworkDao | Devices (Pro background watch; identity = gateway MAC) |
 | LanScanInventoryEntry | LanScanInventoryDao | LanScan (saved scan collections, v16) |
 | DeviceIdentifierEntity | DeviceIdentifierDao | Identity (v19): MAC/UDN/key identifiers per device; UNIQUE (kind, value, scopeKey), scopeKey '' = global |
@@ -66,13 +66,14 @@ core/data/src/main/kotlin/com/ventouxlabs/netlens/core/data/
 | DeviceSightingEntity | DeviceSightingDao | Identity (v19): which network a device was seen on |
 | DeviceMergeDecisionEntity | DeviceMergeDecisionDao | Identity (v19): persisted merge suggestions / 'distinct' decisions |
 | NetworkKeyAliasEntity | NetworkKeyAliasDao | Identity (v19): alias network key -> canonical key |
+| MergeLogEntity | DeviceIdentityDao | Bounded on-device merge audit (v20) |
 | (no entity) | DeviceIdentityDao | Identity (v19): the two multi-table `@Transaction` writes, `mergeDevices` (move children, combine user fields via `mergeUserFields`: tags/notes union, others fill only when empty; delete loser last) and `insertDeviceWithIdentifiers` (replaces the dropped MAC unique index) |
 | WifiSurveySessionEntity | WifiSurveyDao | WiFi coverage survey (v15) |
-| WifiSurveyPointEntity | WifiSurveyDao | WiFi coverage survey — aggregated capture spots (v15) |
+| WifiSurveyPointEntity | WifiSurveyDao | Wi-Fi coverage survey — aggregated capture spots (v15); completed pair loads in one transaction for comparison |
 
 **Write-path ownership (`known_devices`):** scan-derived columns (`hostname`, `ip`,
 `vendor`, `deviceType`, `osGuess`) belong to `DeviceInventoryRepository.persistScan` via
-`KnownDeviceDao.updateLastSeen`; user-authored columns (`customName`, `tags`, `notes`,
+`KnownDeviceDao.updateScanDetails`; user-authored columns (`customName`, `tags`, `notes`,
 `location`) belong to the Devices detail sheet via the guarded `KnownDeviceDao.saveUserDetails`
 (writes only the fields the user changed; returns Merged/Conflict/Gone instead of writing when the
 row was merged away or changed since the editor opened). `isKnown` toggles use the compare-and-set

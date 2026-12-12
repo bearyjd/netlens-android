@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
@@ -96,6 +97,19 @@ fun DevicesScreen(
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var alertsOpen by rememberSaveable { mutableStateOf(false) }
+
+    if (alertsOpen) {
+        val alerts by viewModel.alerts.collectAsStateWithLifecycle(initialValue = null)
+        DeviceAlertHistorySheet(
+            alerts = alerts,
+            onDismiss = { alertsOpen = false },
+            onOpenDevice = { alertId ->
+                alertsOpen = false
+                viewModel.selectAlertDevice(alertId)
+            },
+        )
+    }
 
     uiState.watchError?.let { messageRes ->
         val message = stringResource(messageRes)
@@ -138,6 +152,11 @@ fun DevicesScreen(
         onToggleKnown = viewModel::toggleKnown,
         onDelete = viewModel::delete,
         snackbarHostState = snackbarHostState,
+        alertHistoryAction = {
+            IconButton(onClick = { alertsOpen = true }) {
+                Icon(Icons.Default.Notifications, stringResource(R.string.devices_alert_history))
+            }
+        },
     )
 }
 
@@ -164,6 +183,7 @@ internal fun DevicesContent(
     onToggleKnown: (Long) -> Unit,
     onDelete: (Long) -> Unit,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    alertHistoryAction: @Composable () -> Unit = {},
 ) {
     // From the unfiltered inventory, or the vanished row's last copy: see DevicesUiState.selectedDevice.
     val selected = state.selectedDevice?.takeIf { it.id == state.selectedDeviceId }
@@ -203,6 +223,7 @@ internal fun DevicesContent(
                     }
                 },
                 actions = {
+                    alertHistoryAction()
                     ResultActions(
                         // Always true: the inventory is persistent, so unlike a scan tool there is
                         // no "no results yet" state that should hide the copy button.

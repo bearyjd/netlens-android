@@ -35,6 +35,11 @@ class ScanTabContentRenderTest {
     }
 
     @Test
+    fun `the smart subnet action renders before a scan starts`() {
+        render(LanScanUiState(smartScanRange = "192.168.1.0/24"))
+    }
+
+    @Test
     fun `an empty completed scan with no reason renders nothing extra`() {
         render(LanScanUiState(subnetInfo = "192.168.1.0/24"))
     }

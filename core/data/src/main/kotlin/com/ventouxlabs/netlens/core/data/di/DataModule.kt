@@ -267,6 +267,17 @@ object DataModule {
         }
     }
 
+    internal val MIGRATION_21_22 = object : Migration(21, 22) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS device_alerts (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, deviceId INTEGER NOT NULL, " +
+                    "occurredAt INTEGER NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, ip TEXT NOT NULL, vendor TEXT)",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS index_device_alerts_deviceId ON device_alerts (deviceId)")
+        }
+    }
+
     private val IDENTITY_TABLE_SQL = listOf(
         "CREATE TABLE IF NOT EXISTS device_identifiers (" +
             "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
@@ -331,7 +342,7 @@ object DataModule {
                 MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
                 MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
                 MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20,
-                MIGRATION_20_21,
+                MIGRATION_20_21, MIGRATION_21_22,
             )
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()

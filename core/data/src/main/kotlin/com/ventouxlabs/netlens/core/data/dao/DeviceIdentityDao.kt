@@ -80,6 +80,9 @@ interface DeviceIdentityDao {
     @Query("UPDATE OR IGNORE device_sightings SET deviceId = :to WHERE deviceId = :from")
     suspend fun moveSightings(from: Long, to: Long)
 
+    @Query("UPDATE device_alerts SET deviceId = :to WHERE deviceId = :from")
+    suspend fun moveAlerts(from: Long, to: Long)
+
     @Query(
         "UPDATE known_devices SET customName = :customName, tags = :tags, notes = :notes, " +
             "location = :location, deviceTypeOverride = :deviceTypeOverride, " +
@@ -159,6 +162,7 @@ interface DeviceIdentityDao {
         moveIdentifiers(loserId, survivorId)
         moveObservations(loserId, survivorId)
         moveSightings(loserId, survivorId)
+        moveAlerts(loserId, survivorId)
         val merged = mergeUserFields(survivor.userDetails(), loser.userDetails()).merged
         writeUserFields(
             survivorId, merged.customName, merged.tags, merged.notes, merged.location,

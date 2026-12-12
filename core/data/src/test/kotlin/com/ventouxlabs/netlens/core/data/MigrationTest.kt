@@ -31,7 +31,7 @@ class MigrationTest {
         DataModule.MIGRATION_13_14, DataModule.MIGRATION_14_15, DataModule.MIGRATION_15_16,
         DataModule.MIGRATION_16_17, DataModule.MIGRATION_17_18, DataModule.MIGRATION_18_19,
         DataModule.MIGRATION_19_20,
-        DataModule.MIGRATION_20_21,
+        DataModule.MIGRATION_20_21, DataModule.MIGRATION_21_22,
     )
 
     @get:Rule
@@ -46,9 +46,9 @@ class MigrationTest {
     // every step but does NOT exercise row-preserving migrations (e.g. MIGRATION_11_12's
     // known_devices rename-and-copy). That needs its own data-integrity test as a follow-up.
     @Test
-    fun `migrate full chain 4 through 20 preserves schema shape`() {
+    fun `migrate full chain 4 through 22 preserves schema shape`() {
         helper.createDatabase(TEST_DB, 4).close()
-        helper.runMigrationsAndValidate(TEST_DB, 20, true, *allMigrations)
+        helper.runMigrationsAndValidate(TEST_DB, 22, true, *allMigrations)
     }
 
     // v15 adds tags/notes/location to known_devices and the two wifi_survey_* tables — the
@@ -328,6 +328,26 @@ class MigrationTest {
                 listOf(listOf("10.0.0.0/24", null, null, null)),
                 rows(db, "SELECT subnet, networkKey, networkLabel, complete FROM $table"),
             )
+        }
+    }
+
+    @Test
+    fun `migrate 21 to 22 adds empty alert history without modifying devices or saved scans`() {
+        val before = helper.createDatabase(TEST_DB, 21).use { db ->
+            seedV19Identity(db)
+            db.execSQL(
+                "INSERT INTO lan_scan_inventories (name, createdAt, sourceEventId, capturedAt, subnet, deviceCount, " +
+                    "devicesJson, networkKey, networkLabel, complete) " +
+                    "VALUES ('Home', 2, 1, 1, '10.0.0.0/24', 1, '[]', 'l3:home', 'Home', 1)",
+            )
+            (V19_TABLES + listOf("merge_log", "lan_scan_inventories")).associateWith {
+                rows(db, "SELECT * FROM $it ORDER BY 1, 2")
+            }
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 22, true, DataModule.MIGRATION_21_22).use { db ->
+            before.forEach { (table, expected) -> assertEquals(table, expected, rows(db, "SELECT * FROM $table ORDER BY 1, 2")) }
+            assertEquals(emptyList<List<String?>>(), rows(db, "SELECT * FROM device_alerts"))
+            assertEquals(emptyList<List<String?>>(), rows(db, "PRAGMA foreign_key_list(device_alerts)"))
         }
     }
 

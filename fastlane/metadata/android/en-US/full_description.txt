@@ -5,17 +5,17 @@ NetLens is a comprehensive network diagnostics toolkit for Android. Inspect, dia
 - WHOIS — query domain and IP ownership records
 
 <b>Connectivity</b>
-- Ping — test latency and reachability with single or continuous mode
-- DNS Lookup — query A, AAAA, MX, TXT, CNAME, and other record types
+- Ping — test latency and reachability with fixed-count or continuous runs and saved targets
+- DNS Lookup — query A, AAAA, MX, TXT and other records, and save queries to rerun
 - Traceroute — trace the full network path to any host
 - Speed Test — measure download, upload, and latency
 
 <b>Discovery</b>
-- LAN Scan — discover devices on your local network with MAC vendor identification
+- LAN Scan — discover local devices with MAC vendor identification and save scan snapshots
 - Devices — a persistent inventory of devices you have seen, with your own names, tags, and notes
 - mDNS Browser — find Bonjour and .local services on the network
 - Port Scanner — scan for open TCP ports on any target
-- Wi-Fi Analyzer — nearby networks, signal strength, and channel usage
+- Wi-Fi Analyzer — nearby networks, channel usage, and coverage surveys with named spots
 
 <b>Security & Web</b>
 - Wi-Fi Audit — check the network you join for weak ciphers and WPS
@@ -36,7 +36,7 @@ Configurable widget for at-a-glance network status right on your home screen.
 Jetpack Compose, Material 3, and modern Android architecture. Requires Android 10+.
 
 <b>Pro</b>
-Optional Pro unlocks extras such as background watching of your home network, which notifies you when a new device joins, and sharing results. The open-source FOSS build, which you compile from source, has every feature unlocked.
+Optional Pro unlocks extras such as background watching of your home network and sharing results. The FOSS build has every feature unlocked and no Play Billing.
 
 <b>Privacy</b>
 No accounts, analytics, or ads. Some tools send your public IP, or an address you look up, to third-party services listed in the privacy policy.

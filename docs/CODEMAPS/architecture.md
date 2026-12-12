@@ -1,5 +1,3 @@
-<!-- Generated: 2026-08-17 | Files scanned: 36 modules | Token estimate: ~870 -->
-
 # Architecture
 
 Package: `com.ventouxlabs.netlens`
@@ -8,7 +6,7 @@ Package: `com.ventouxlabs.netlens`
 
 ```
 app (single Activity)
-├── feature:* × 24      (all apply netlens.android.feature = library + compose +
+├── feature:*           (all apply netlens.android.feature = library + compose +
 │                        hilt + lifecycle + nav + core:billing + core:ui;
 │                        per-tool index lives in features.md, not duplicated here)
 ├── widget              (Glance home screen widget; pure derivations extracted to
@@ -17,7 +15,7 @@ app (single Activity)
 │                        sanitises network-supplied names at ingestion; ProbeInterceptionDetector —
 │                        spots a VPN that answers probes itself, ask it before trusting unbound probes;
 │                        both its answers describe unbound traffic)
-├── core:data           (Room DB v16, 22 entities, 19 DAOs)
+├── core:data           (Room database, migrations, local preferences; see data.md)
 ├── core:scan           (LAN scan engines + DeviceDiscoveryPipeline (Lite = background sweep,
 │                        Standard = foreground scan; owns device merge/fingerprint ordering;
 │                        callers own LAN binding and network identity)
@@ -43,7 +41,7 @@ only, enforced as of PR #129 — `feature:lanscan` previously pulled in the whol
 `feature:portscan` for nine shared port types, which put portscan's UI, DI graph and
 strings on lanscan's runtime classpath. Anything two features both need goes in `core:*`.
 
-`:baselineprofile` is on master (`settings.gradle.kts:55`).
+`:baselineprofile` is included in [`settings.gradle.kts`](../../settings.gradle.kts).
 
 ## Entry Points
 
@@ -79,7 +77,7 @@ Flavor sources: `app/src/foss/` and `app/src/gplay/` (BillingModule + GplayProSt
 | `netlens.hilt` | Hilt + KSP |
 | `netlens.android.feature` | library + compose + hilt + lifecycle + nav + billing + core:ui |
 | `netlens.android.screenshot` | Paparazzi composition smoke tests (no golden images) |
-| `netlens.android.robolectric` | Opt-in Robolectric (JUnit4) — applied only to `core:data` and `widget` |
+| `netlens.android.robolectric` | Opt-in Robolectric (JUnit4) for Room, widget lifecycle, and framework-bound Compose interaction tests |
 
 ## Navigation
 
@@ -87,4 +85,6 @@ String-based routes via `ToolDestination` enum. Cross-tool navigation via `onNav
 
 ## SDK Targets
 
-compileSdk 35, minSdk 29, Java 17.
+The Android [application](../../build-logic/convention/src/main/kotlin/AndroidApplicationConventionPlugin.kt)
+and [library](../../build-logic/convention/src/main/kotlin/AndroidLibraryConventionPlugin.kt)
+convention plugins define SDK and JVM targets.

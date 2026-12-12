@@ -4,9 +4,13 @@ A comprehensive Android network diagnostics toolkit. Inspect, diagnose, and moni
 
 [<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80">](https://play.google.com/store/apps/details?id=com.ventouxlabs.netlens)
 
-Install NetLens from Google Play. NetLens is not on F-Droid yet; it may be resubmitted. GitHub Releases contain release notes and the
-FOSS APK (`app-foss-release.apk`). Do not sideload it over the Play version: Play App Signing
-cannot update a GitHub-signed APK, so use one source or the other.
+Install NetLens from Google Play or [F-Droid](https://f-droid.org/packages/com.ventouxlabs.netlens/).
+[GitHub Releases](https://github.com/bearyjd/netlens-android/releases) also publishes the FOSS APK
+(`app-foss-release.apk`). Use one distribution source: Play App Signing uses a different key.
+Versions can reach stores at different times; check the listing you install from.
+
+See the [changelog](CHANGELOG.md) for shipped releases and the
+[roadmap](docs/backlog/competitive-feature-roadmap.md) for work in development.
 
 ## Features
 
@@ -23,11 +27,11 @@ cannot update a GitHub-signed APK, so use one source or the other.
 - **Speed Test** — Measure download/upload speed and latency with sparkline history
 
 ### Discovery
-- **LAN Scan** — Discover devices on your local network with MAC vendor lookup
+- **LAN Scan** — Discover devices on your local network with MAC vendor lookup and save snapshots
 - **Devices** — Persistent device inventory with custom names and Pro background watch that alerts when a new device joins a watched network
 - **mDNS Browser** — Find Bonjour / .local services on the network
 - **Port Scanner** — Scan for open TCP ports with risk severity badges
-- **WiFi Analyzer** — View nearby networks, signal strength, and channel usage graph
+- **Wi-Fi Analyzer** — View nearby networks and channel usage, or record named signal measurements under Coverage
 
 ### Security & Web
 - **Wi-Fi Audit** — Security audit on join with WPS / weak-cipher detection
@@ -61,17 +65,29 @@ DNS queries** to restore its domain and record types, then tap **Lookup** to run
 Lookups use the current DNS resolver setting. Saved queries survive automatic
 History cleanup and **Clear All**.
 
-### Saved TLS targets
+### Saved TLS targets (unreleased)
 
 After a successful inspection, choose **Save TLS target** in the toolbar. Open one from
 **Saved TLS targets** to fill in the host and port, then tap **Inspect**. Saved targets survive
 automatic History cleanup and **Clear All**.
 
-### Saved Traceroute targets
+### Saved Traceroute targets (unreleased)
 
 After a trace finishes, choose **Save Traceroute target** in the toolbar. Open one from
 **Saved Traceroute targets** to fill in the host, then tap **Trace**. Saved targets survive
 automatic History cleanup and **Clear All**.
+
+### New in development
+
+These features are in the working tree and are not part of v1.7.0:
+
+- **LAN Scan:** swipe or tap the suggested subnet to fill it and start a scan. Use **Saved → Compare**
+  to compare two snapshots when NetLens has matching network evidence.
+- **Devices:** open **Alert history** to review recent detections, including when Android notifications are off.
+- **Connection Diagnosis:** check what Android reports about your connection, optionally test DNS
+  and TLS to the disclosed endpoint, and preview a report without Wi-Fi names or IP addresses.
+- **WiFi Analyzer:** use **Coverage → Compare surveys** to compare signal at uniquely named spots.
+  Saved captures can show different serving access points without claiming continuous roam tracking.
 
 ## Building
 
@@ -91,10 +107,10 @@ automatic History cleanup and **Clear All**.
 ./gradlew assembleGplayDebug
 
 # Run all unit tests
-./gradlew testFossDebugUnitTest
+./gradlew testFossDebugUnitTest testGplayDebugUnitTest testDebugUnitTest
 
 # Run tests for a specific module
-./gradlew :feature:ping:testFossDebugUnitTest
+./gradlew :feature:ping:testDebugUnitTest
 ```
 
 ### Release Signing
@@ -120,7 +136,7 @@ Multi-module Gradle project with convention plugins:
 
 ```
 app                  — Single Activity, navigation host, theme
-feature/*            — 24 self-contained feature modules
+feature/*            — Self-contained feature modules
 core/network         — Connectivity monitoring, SSRF guard, result export
 core/data            — Room database, DAOs, Hilt data module
 core/scan            — LAN scan engines + device-inventory repository (shared by lanscan & devices)
@@ -131,13 +147,15 @@ widget               — Glance home screen widget
 build-logic/         — Convention plugins (Android, Compose, Hilt)
 ```
 
-Each feature module follows: `Screen.kt` (Compose UI) + `ViewModel.kt` (StateFlow) + `di/Module.kt` (Hilt) + `engine/` (domain logic).
+See the [feature module index](docs/CODEMAPS/features.md) and [architecture map](docs/CODEMAPS/architecture.md).
 
 **Stack**: Jetpack Compose, Material 3, Hilt, Room, Ktor (CIO), Navigation Compose, Glance, dnsjava, kotlinx-serialization.
 
 ## Privacy
 
-NetLens has no accounts, analytics, ads, or tracking, and the developer collects no data. Some tools send your public IP, or addresses you look up, to third-party services such as ipinfo.io, Cloudflare, ipwho.is, AbuseIPDB, and Google Public DNS. See [PRIVACY.md](PRIVACY.md) for the full privacy policy.
+NetLens has no accounts, analytics, ads, or tracking, and the developer collects no data. Some tools
+contact third-party services directly. See the [privacy policy](docs/PRIVACY_POLICY.md) for the
+destinations, when they're contacted, and what is stored on your device.
 
 ## How this was built
 

@@ -82,9 +82,11 @@ class DevicesViewModel @Inject constructor(
      */
     private var editorSession = 0
     private var saveJob: Job? = null
+    private var alertLookupJob: Job? = null
 
     private val _uiState = MutableStateFlow(DevicesUiState())
     val uiState: StateFlow<DevicesUiState> = _uiState.asStateFlow()
+    val alerts = knownDeviceDao.observeAlerts()
 
     init {
         viewModelScope.launch {
@@ -270,6 +272,15 @@ class DevicesViewModel @Inject constructor(
     }
 
     fun setSearchQuery(query: String) { _searchQuery.value = query }
+
+    fun selectAlertDevice(alertId: Long) {
+        alertLookupJob?.cancel()
+        val session = editorSession
+        alertLookupJob = viewModelScope.launch {
+            val deviceId = knownDeviceDao.deviceIdForAlert(alertId) ?: return@launch
+            if (session == editorSession) selectDevice(deviceId)
+        }
+    }
 
     /** A user (re)selection: any draft or notice belonged to the previous editor session. */
     fun selectDevice(id: Long?) {

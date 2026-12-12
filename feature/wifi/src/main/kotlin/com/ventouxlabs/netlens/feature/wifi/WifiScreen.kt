@@ -210,6 +210,7 @@ fun WifiScreen(
                         onSelectSession = surveyViewModel::selectSession,
                         onDeleteSession = surveyViewModel::deleteSession,
                         onToggleSort = surveyViewModel::toggleSortWorstFirst,
+                        onCompareSurveys = surveyViewModel::compareSavedSurveys,
                     )
                 }
             }
