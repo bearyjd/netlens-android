@@ -51,9 +51,31 @@ The integrity check passed, all 45 previous scan, inventory, and device rows mat
 alert history was empty. This was not an in-place package upgrade: the installed debug app
 uses a different signing key. Don't uninstall it to get around the mismatch.
 
-Still to verify on the phone: [LAN comparison, alerts and swipe](../superpowers/specs/2026-12-06-inventory-changes-design.md#combined-phone-check-debug-app-only),
-[diagnosis and report sharing](../backlog/competitive-feature-roadmap.md#guided-diagnosis-verification),
-and two saved Wi-Fi walks with repeated names and an AP change. The iPerf3 runtime harness,
+### Pixel 10 Pro Fold pass, December 11
+
+The current branch was built under the test package `com.ventouxlabs.netlens.phonecheck` and
+updated in place over the earlier v22 copy of the debug data. The release app and the
+`netlens.debug` app were not touched; `netlens.debug` uses a different signing key, so it
+cannot be updated in place and was not replaced.
+
+Verified on the cover display, notifications denied, with a logcat check that found no crash:
+
+- Connection Diagnosis opens without running anything. The endpoint is shown first, DNS and TLS
+  are reported separately, the preview has no IP addresses or Wi-Fi names, and Copy works.
+- A short swipe and a vertical drag on the LAN suggestion do nothing; a full swipe fills the
+  range and starts one scan.
+- Alert history records new devices with notifications denied. A row opens its device, deleting
+  the device removes its alert, and a rescan adds no duplicate rows.
+- With the VPN on, saved scans have no network record and the comparison says why. With the VPN
+  off, two scans of the same Wi-Fi show the weak-network confirmation, then results. Rotating
+  keeps the picker selection, and after rotating with results showing, the confirmation is
+  asked again.
+- Saved TLS (`cloudflare.com`, port 8443) and Traceroute targets fill their fields and wait for
+  an explicit run. The TLS target survived Clear all history. Test targets were removed.
+
+Still to verify: folding or unfolding with a comparison picker open, and two saved Wi-Fi walks
+with repeated names and an AP change. A Traceroute to `1.1.1.1` over the VPN showed several late
+hops answering from the destination; that was not investigated. The iPerf3 runtime harness,
 device routing and cancellation are separate follow-up work.
 
 For both comparison pickers, rotate or fold the phone after choosing the first item and again
