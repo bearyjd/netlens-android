@@ -11,8 +11,8 @@ outcome: Show observed replies, inferred timeouts, and known unsampled intervals
 research:
 - research:0091#f1
 - research:0091#f2
-milestones:
-- milestone:netlens/m3
+decisions:
+- decision:0091
 acceptance:
 - id: a1
   text: A replay labels an inferred timeout, an intentionally unsampled interval and
