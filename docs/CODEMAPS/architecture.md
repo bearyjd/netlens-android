@@ -15,6 +15,12 @@ app (single Activity)
 │                        sanitises network-supplied names at ingestion; ProbeInterceptionDetector —
 │                        spots a VPN that answers probes itself, ask it before trusting unbound probes;
 │                        both its answers describe unbound traffic)
+├── core:iperf          (LAN throughput engine, not yet wired to a screen: libiperf 3.22.1 is fetched
+│                        at build time, SHA-256 verified and patched with a per-socket hook, then built
+│                        with a JNI bridge for arm64-v8a and x86_64. LanTargetPolicy admits only a
+│                        numeric RFC 1918 host on the Wi-Fi link's own subnet and refuses under a
+│                        VPN; ThroughputEngine runs one test at a time and cancel waits for the
+│                        native session to unwind. The bridge sweeps sockets libiperf leaks on cancel)
 ├── core:data           (Room database, migrations, local preferences; see data.md)
 ├── core:scan           (LAN scan engines + DeviceDiscoveryPipeline (Lite = background sweep,
 │                        Standard = foreground scan; owns device merge/fingerprint ordering;

@@ -19,6 +19,7 @@ rootProject.name = "NetLens"
 
 include(":app")
 include(":core:network")
+include(":core:iperf")
 include(":core:data")
 include(":core:oui")
 include(":core:scan")
