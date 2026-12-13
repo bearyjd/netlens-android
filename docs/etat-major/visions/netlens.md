@@ -2,10 +2,12 @@
 project: netlens
 vision: A private, open-source Android toolkit that shows what is happening on your network and reports only what it can evidence.
 goals:
-  - Cover the everyday diagnostic tools (ping, DNS, traceroute, TLS, LAN scan, Wi-Fi analysis) in one phone app with no ads and no tracking.
-  - Report evidence and inconclusive results separately, and never claim a fault or a departure the app did not observe.
-  - Run checks only when the user starts them, and keep saved targets and inventory on the device.
-  - Close competitive gaps against Fing, Network Analyzer Pro, WiFiman and WiFiAnalyzer only where a real user need is evidenced.
+  - Make everyday network diagnostics available in one Android app with no ads or tracking.
+  - Show what each check observed, flag inconclusive results, and describe devices missing from a scan as unseen.
+  - Keep saved targets and device inventory on the device, run saved diagnostics on request, and require opt-in for background watch.
 ---
 
-Draft for the maintainer to edit. The wording is derived from the README and the competitive feature roadmap (`docs/backlog/competitive-feature-roadmap.md`), not from a recorded decision. Replace any goal that is not yours. Goals feed the État-major project brief, so keep each one short and testable.
+Draft for maintainer review. The proposed goals summarize behavior described in the
+[README](../../../README.md) and [competitive feature roadmap](../../backlog/competitive-feature-roadmap.md).
+The roadmap uses Fing, Network Analyzer Pro, WiFiman and WiFiAnalyzer as research
+benchmarks. Use evidence of user need to decide which gaps merit a proposal.
