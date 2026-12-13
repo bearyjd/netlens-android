@@ -2,8 +2,8 @@
 
 ## Database
 
-`NetLensDatabase` — Room with exported schemas. v1.7.0 ships schema v20; v21 adds
-saved-scan evidence, and the local unreleased build uses v22 for alert history.
+`NetLensDatabase` — Room with exported schemas. v1.7.0 ships schema v20. Schema v21 (saved-scan
+evidence) and v22 (device alert history) are merged on `master` and unreleased.
 
 Forward migrations: `MIGRATION_4_5` … `MIGRATION_21_22` in `DataModule`.
 Recent: v13 = device inventory (`WatchedNetworkEntity`, `KnownDeviceEntity.customName/
