@@ -84,9 +84,18 @@ captured `spot-one`, `spot-two` and a second `spot-one`; walk B captured `spot-o
 selection survived rotation, and the results reloaded after rotating with them showing. No
 NetLens crash appeared in logcat.
 
-Still to verify: folding or unfolding with a comparison picker open, and a saved walk where the
-phone moves between mesh nodes. That shows an access-point change and a non-zero signal
-difference, neither of which a stationary phone can produce. A Traceroute to `1.1.1.1` over the
+### Pixel 10 Pro Fold fold check, December 13
+
+With the LAN Saved-scan comparison picker open and the first scan chosen, folding closed and
+unfolding each kept the selection, and rotating on the inner display did too. No NetLens crash
+appeared in logcat. One earlier unfold, after the picker had been open for over an hour, lost the
+selection and did not reproduce on two repeats. The process had not been killed, so it was not
+process death; the cause is undetermined. If it recurs, check whether it follows a long
+background period before treating it as a bug. The Wi-Fi survey picker was not folded, and the
+weak-network confirmation was not checked across a fold, which needs the VPN off.
+
+Still to verify: a saved walk where the phone moves between mesh nodes. That shows an access-point
+change and a non-zero signal difference, neither of which a stationary phone can produce. A Traceroute to `1.1.1.1` over the
 VPN showed several late hops answering from the destination; that was not investigated. The
 iPerf3 runtime harness, device routing and cancellation are separate follow-up work.
 
