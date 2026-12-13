@@ -1,6 +1,6 @@
 # LAN throughput feasibility
 
-Status: source build demonstrated; Android runtime and release packaging not yet verified.
+Status: source build and Android runtime routing/cancellation demonstrated on one phone; release packaging, backgrounding and the local-network permission matrix not yet verified.
 
 ## Recommendation
 
@@ -30,8 +30,42 @@ but [does not officially support Android](https://software.es.net/iperf/obtainin
   `llvm-strip --strip-debug`, each library matched its first build byte for byte. This is not a
   cross-host or full-APK reproducibility check.
 
-No third-party source or binaries were added to NetLens. No app was installed or network
-throughput test run.
+No third-party source or binaries were added to NetLens. The runtime spike below used a
+throwaway harness app outside this repository.
+
+## Runtime spike results
+
+Run on a Pixel 8 Pro (arm64) against a host `iperf3 -s` on the same 192.168.1.0/24 Wi-Fi, using
+the arm64 `libiperf.so` above plus a ~30-line patch to `create_socket()` in `net.c` that calls a
+hook on every new client socket before bind or connect. The hook applied
+`android_setsocknetwork` to that socket only, never the process. A small JNI bridge ran one
+client test and exposed cancel, which called `shutdown(fd, SHUT_RDWR)` on the registered sockets.
+
+| Case | Result |
+| --- | --- |
+| Upload and reverse download, VPN off | Completed, about 120-270 Mbps. Hook ran twice (control and data socket). The server saw the phone's Wi-Fi address. |
+| VPN on (Tailscale advertising the LAN subnet), policy refuses | Refused before any socket. |
+| VPN on, bind to Wi-Fi anyway | `android_setsocknetwork` failed with EPERM; the hook aborted the socket and nothing was sent. The OS refuses to bind past a non-bypassable VPN, so this fails closed. |
+| VPN on, no per-socket binding | Connected, but through the tunnel: the server saw the subnet router (192.168.1.5), not the phone. This is the silent mis-route the refuse-on-VPN rule prevents. |
+| Cancel during upload or download | Returned 2-35 ms after the cancel call. |
+| Cancel with the server process stopped (accepts, never answers) | Returned 5 ms after cancel. |
+| Cancel while connecting to an unanswered address | Run ended at the 800 ms cancel point (cancel at 800 ms, run took 805 ms), with a 20 s connect timeout set. |
+| Wi-Fi turned off mid-transfer | libiperf failed on its own 1.3 s later; no cancel needed. |
+| Refused port, unreachable host | Clean errors in 25 ms and 2.3 s. |
+| Public, off-subnet and hostname targets | Refused by the app-side policy before any socket. |
+
+**Finding: libiperf leaks one socket per cancelled or failed run.** It closes stream and control
+sockets only in `iperf_client_end`, which the error and cancel paths skip, and
+`iperf_free_test` does not close them. Open sockets grew 11 to 16 over five cancels. The fix is
+to record each socket's inode in the hook and, after the run, close any registered fd that is
+still the same socket. With that sweep the count stayed flat (9) across five cancels and a
+full run, and a normal run swept 0. A real bridge must do this and must not rely on
+`iperf_free_test`.
+
+Not covered: app backgrounding and process death, a 16 KB-page device or APK packaging, the
+x86_64 emulator, the Android local-network permission matrix (no manifest permission was
+added), IPv6, and more than one phone or Wi-Fi network. A server that accepts then stalls was
+simulated with SIGSTOP, not a real busy server.
 
 ## First client scope
 
