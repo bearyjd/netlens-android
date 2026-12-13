@@ -121,6 +121,9 @@ showing results for a weak network match after recreation; it does not persist t
 
 ### Saved Traceroute and TLS targets
 
+These checks passed on December 11 (see the Pixel 10 Pro Fold pass above). Repeat them for any
+later change to saved targets.
+
 Use the debug app and test targets. Save a named target from a finished trace and from a
 successful TLS inspection on a non-default port. Reopen each from its tool's toolbar and
 verify that the saved host and, for TLS, the port fill in. Confirm the tool waits for **Trace**
