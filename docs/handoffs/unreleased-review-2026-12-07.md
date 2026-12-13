@@ -94,8 +94,24 @@ process death; the cause is undetermined. If it recurs, check whether it follows
 background period before treating it as a bug. The Wi-Fi survey picker was not folded, and the
 weak-network confirmation was not checked across a fold, which needs the VPN off.
 
-Still to verify: a saved walk where the phone moves between mesh nodes. That shows an access-point
-change and a non-zero signal difference, neither of which a stationary phone can produce. A Traceroute to `1.1.1.1` over the
+### Connection Diagnosis with no default network, December 13
+
+On the Fold, with airplane mode, Wi-Fi and Tailscale all off, both the passive check and the
+endpoint check reported "Android reported no default network for NetLens. Connect to a network
+and check again." Neither claimed a DNS or TLS failure, and the preview matched the screen with
+no IP addresses or Wi-Fi names. With only airplane mode on, Tailscale kept a validated VPN network
+up with no underlying network, so the app reported "Android reports internet access" for it. That
+matches what Android reported, but the inconclusive result only appears once the VPN is off too.
+
+A sign-in network could not be simulated. Pointing the Fold's captive-portal check at a local
+redirecting server had no effect on this Android build, which kept the Wi-Fi network validated
+and never probed the server. The settings were restored to their defaults. This check needs a
+real captive-portal network, run before and after authenticating.
+
+Still to verify: a sign-in network as above; a saved walk where the phone moves between mesh nodes,
+which shows an access-point change and a non-zero signal difference that a stationary phone cannot
+produce; and an "Address changed" device. Android hides MAC addresses from apps, so scanned devices
+show "MAC unknown" and that case is covered only by the JVM tests. A Traceroute to `1.1.1.1` over the
 VPN showed several late hops answering from the destination; that was not investigated. The
 iPerf3 runtime harness, device routing and cancellation are separate follow-up work.
 
