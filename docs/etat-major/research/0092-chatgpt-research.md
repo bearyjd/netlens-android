@@ -1,7 +1,7 @@
 ---
 id: 0092
 title: ChatGPT research
-status: unreviewed
+status: reviewed
 provenance: ai-generated
 sources:
 - url: https://help.fing.com/hc/en-us/articles/26812095708828-Recent-Network-Events
