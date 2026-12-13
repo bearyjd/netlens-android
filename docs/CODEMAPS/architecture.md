@@ -15,7 +15,7 @@ app (single Activity)
 │                        sanitises network-supplied names at ingestion; ProbeInterceptionDetector —
 │                        spots a VPN that answers probes itself, ask it before trusting unbound probes;
 │                        both its answers describe unbound traffic)
-├── core:iperf          (LAN throughput engine, not yet wired to a screen: libiperf 3.22.1 is fetched
+├── core:iperf          (LAN throughput engine used by feature:lanthroughput: libiperf 3.22.1 is fetched
 │                        at build time, SHA-256 verified and patched with a per-socket hook, then built
 │                        with a JNI bridge for arm64-v8a and x86_64. LanTargetPolicy admits only a
 │                        numeric RFC 1918 host on the Wi-Fi link's own subnet and refuses under a

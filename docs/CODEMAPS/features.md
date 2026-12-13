@@ -34,6 +34,7 @@ Pro-gating: share-export buttons gated via `LocalProStatus.current`.
 | feature:netlog | NetLogScreen | Tools | no | NetworkEventDao |
 | feature:history | HistoryScreen | Tools | yes | (reads all) |
 | feature:widgetsettings | WidgetSettingsScreen | Tools | no | — |
+| feature:lanthroughput | LanThroughputScreen | Connectivity | no | — (no History yet) |
 
 **Unreleased:** Connection Diagnosis uses the default-network evidence reader and optional endpoint
 probe from `core:network`, with no History storage. LAN Scan compares saved inventories and adds a

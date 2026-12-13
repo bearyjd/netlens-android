@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.VpnLock
 import androidx.compose.material.icons.filled.Monitor
+import androidx.compose.material.icons.filled.NetworkCheck
 import androidx.compose.material.icons.filled.NetworkPing
 import androidx.compose.material.icons.filled.Power
 import androidx.compose.material.icons.filled.Router
@@ -107,6 +108,13 @@ enum class ToolDestination(
         icon = Icons.Default.Speed,
         label = "Speed Test",
         description = "Measure network speed",
+        category = ToolCategory.Connectivity,
+    ),
+    LanThroughput(
+        route = "lanthroughput",
+        icon = Icons.Default.NetworkCheck,
+        label = "LAN Throughput",
+        description = "Test speed to a local iPerf3 server",
         category = ToolCategory.Connectivity,
     ),
     LanScan(

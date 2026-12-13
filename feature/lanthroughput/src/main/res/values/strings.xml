@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigate_back">Back</string>
+    <string name="lanthroughput_title">LAN Throughput</string>
+    <string name="lanthroughput_intro">Measures how fast data moves between this phone and an iPerf3 server you run on your own network. Start the server on a computer on the same Wi-Fi with the command below, then enter its address.</string>
+    <string name="lanthroughput_server_command" translatable="false">iperf3 -s</string>
+    <string name="lanthroughput_label_host">Server address</string>
+    <string name="lanthroughput_hint_host" translatable="false">192.168.1.50</string>
+    <string name="lanthroughput_label_port">Port</string>
+    <string name="lanthroughput_label_direction">Direction</string>
+    <string name="lanthroughput_direction_upload">Upload</string>
+    <string name="lanthroughput_direction_download">Download</string>
+    <string name="lanthroughput_label_duration">Duration</string>
+    <string name="lanthroughput_duration_seconds">%d s</string>
+    <string name="lanthroughput_button_start">Start test</string>
+    <string name="lanthroughput_button_cancel">Cancel</string>
+    <string name="lanthroughput_status_running">Testing…</string>
+    <string name="lanthroughput_status_stopping">Stopping…</string>
+    <string name="lanthroughput_status_cancelled">Test cancelled. Nothing was saved.</string>
+    <string name="lanthroughput_result_title_upload">Upload to %1$s</string>
+    <string name="lanthroughput_result_title_download">Download from %1$s</string>
+    <string name="lanthroughput_result_speed">%.1f Mbps</string>
+    <string name="lanthroughput_result_detail">%1$s transferred in %2$.1f s</string>
+    <string name="lanthroughput_failed">The test did not finish (iperf error %d). Check that iperf3 is running on the server, the port is right, and a firewall is not blocking it.</string>
+    <string name="lanthroughput_unsupported">This test is not available on this phone\'s processor type. It runs on 64-bit phones.</string>
+    <string name="lanthroughput_busy">Another test is already running.</string>
+    <string name="lanthroughput_refused_invalid_address">Enter the server\'s IPv4 address as four numbers, like 192.168.1.50. Names are not supported.</string>
+    <string name="lanthroughput_refused_not_private">Only addresses on your own network are allowed: 10.x.x.x, 172.16–31.x.x, or 192.168.x.x.</string>
+    <string name="lanthroughput_refused_port">Enter a port from 1 to 65535.</string>
+    <string name="lanthroughput_refused_duration">Choose a duration from 1 to 30 seconds.</string>
+    <string name="lanthroughput_refused_no_wifi">Connect to the Wi-Fi network the server is on. This test only runs over Wi-Fi.</string>
+    <string name="lanthroughput_refused_vpn">A VPN is active. Turn it off to test your local network, because the VPN would carry or block this traffic.</string>
+    <string name="lanthroughput_refused_not_on_subnet">That address is not on your current Wi-Fi network.</string>
+    <string name="lanthroughput_refused_not_host">That address is the network or broadcast address, or this phone. Use the server\'s own address.</string>
+    <string name="lanthroughput_unit_bytes_mb">%.1f MB</string>
+    <string name="lanthroughput_unit_bytes_kb">%.0f KB</string>
+</resources>

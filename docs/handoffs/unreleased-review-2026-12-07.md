@@ -126,7 +126,7 @@ MAC addresses from apps, so scanned devices show "MAC unknown". It is covered by
 tests and by `SavedScanComparisonResultsTest`, which renders seeded saved scans and asserts the group
 and its address pair, and that a randomized MAC is not reported as a change. A Traceroute to `1.1.1.1` over the
 VPN showed several late hops answering from the destination; that was not investigated. The
-iPerf3 runtime harness, device routing and cancellation are separate follow-up work.
+iPerf3 runtime harness and the `LAN Throughput` screen were run on phones; see the feasibility spec.
 
 For both comparison pickers, rotate or fold the phone after choosing the first item and again
 after choosing the second. The selections should survive. LAN Scan must still ask again before

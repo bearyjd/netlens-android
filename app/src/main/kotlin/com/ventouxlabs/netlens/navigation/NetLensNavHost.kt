@@ -16,6 +16,7 @@ import com.ventouxlabs.netlens.feature.httptester.HttpTesterScreen
 import com.ventouxlabs.netlens.feature.ipinfo.IpInfoScreen
 import com.ventouxlabs.netlens.feature.posture.PostureScreen
 import com.ventouxlabs.netlens.feature.posture.model.PostureFactor
+import com.ventouxlabs.netlens.feature.lanthroughput.LanThroughputScreen
 import com.ventouxlabs.netlens.feature.speedtest.SpeedTestScreen
 import com.ventouxlabs.netlens.feature.lanscan.LanScanScreen
 import com.ventouxlabs.netlens.feature.mdns.MdnsScreen
@@ -210,6 +211,7 @@ fun NetLensNavHost(
         }
         composable(ToolDestination.Mdns.route) { MdnsScreen(onBack = navController::popBackStack) }
         composable(ToolDestination.SpeedTest.route) { SpeedTestScreen(onBack = navController::popBackStack) }
+        composable(ToolDestination.LanThroughput.route) { LanThroughputScreen(onBack = navController::popBackStack) }
         composable(ToolDestination.WifiAnalyzer.route) { WifiScreen(onBack = navController::popBackStack) }
         composable(ToolDestination.WifiAudit.route) { WifiAuditScreen(onBack = navController::popBackStack) }
         composable(ToolDestination.CellTower.route) { CellTowerScreen(onBack = navController::popBackStack) }

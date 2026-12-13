@@ -1,0 +1,104 @@
+package com.ventouxlabs.netlens.feature.lanthroughput
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.ventouxlabs.netlens.core.iperf.ThroughputDirection
+import com.ventouxlabs.netlens.core.iperf.ThroughputOutcome
+import com.ventouxlabs.netlens.core.iperf.ThroughputRequest
+import com.ventouxlabs.netlens.core.iperf.ThroughputResult
+import com.ventouxlabs.netlens.core.iperf.ThroughputRunner
+import com.ventouxlabs.netlens.feature.lanthroughput.model.LanThroughputUiState
+import com.ventouxlabs.netlens.feature.lanthroughput.model.RunState
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+@HiltViewModel
+class LanThroughputViewModel @Inject constructor(
+    private val runner: ThroughputRunner,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(
+        LanThroughputUiState(supported = runner.isSupported, run = if (runner.isSupported) RunState.Idle else RunState.Unsupported),
+    )
+    val state: StateFlow<LanThroughputUiState> = _state.asStateFlow()
+
+    private var job: Job? = null
+
+    fun setHost(text: String) = editInputs { copy(host = text.take(MAX_HOST_CHARS), run = settled(run)) }
+
+    fun setPort(text: String) = editInputs { copy(port = text.filter { it.isDigit() }.take(5), run = settled(run)) }
+
+    fun setSeconds(seconds: Int) = editInputs {
+        if (seconds in LanThroughputUiState.DURATIONS) copy(seconds = seconds, run = settled(run)) else this
+    }
+
+    fun setDirection(direction: ThroughputDirection) = editInputs { copy(direction = direction, run = settled(run)) }
+
+    /** Starts one test. The target is validated by the engine's policy, never here. */
+    fun start() {
+        val current = _state.value
+        if (!current.supported || !current.inputsEnabled) return
+        val request = ThroughputRequest(
+            host = current.host.trim(),
+            port = current.port.toIntOrNull() ?: 0,
+            seconds = current.seconds,
+            direction = current.direction,
+        )
+        _state.update { it.copy(run = RunState.Running) }
+        job = viewModelScope.launch {
+            // A cancelled coroutine never reaches the update; cancel() owns the visible state then.
+            val next = toRunState(runner.measure(request), request)
+            _state.update { it.copy(run = next) }
+        }
+    }
+
+    /** Stops the traffic. The state shows Stopping until the native session has been released. */
+    fun cancel() {
+        val running = job ?: return
+        if (_state.value.run !is RunState.Running) return
+        _state.update { it.copy(run = RunState.Stopping) }
+        job = null
+        viewModelScope.launch {
+            running.cancel()
+            running.join()
+            _state.update { it.copy(run = RunState.Cancelled) }
+        }
+    }
+
+    /** A foreground-only test must not keep sending while the app is not visible. */
+    fun stopForBackground() = cancel()
+
+    private fun editInputs(change: LanThroughputUiState.() -> LanThroughputUiState) {
+        _state.update { if (it.inputsEnabled) it.change() else it }
+    }
+
+    /** An edited form clears a finished result so a stale number is not shown next to new inputs. */
+    private fun settled(run: RunState): RunState = if (run is RunState.Idle || run is RunState.Unsupported) run else RunState.Idle
+
+    private fun toRunState(result: ThroughputResult, request: ThroughputRequest): RunState = when (result) {
+        is ThroughputResult.Refused -> RunState.Refused(result.reason)
+        ThroughputResult.Busy -> RunState.Busy
+        ThroughputResult.Unsupported -> RunState.Unsupported
+        is ThroughputResult.Finished -> when (val outcome = result.outcome) {
+            is ThroughputOutcome.Completed -> RunState.Done(
+                direction = request.direction,
+                host = request.host,
+                megabitsPerSecond = outcome.bitsPerSecond / 1_000_000.0,
+                bytes = outcome.bytes,
+                seconds = outcome.seconds,
+            )
+            ThroughputOutcome.Cancelled -> RunState.Cancelled
+            is ThroughputOutcome.Failed -> RunState.Failed(outcome.errno)
+        }
+    }
+
+    private companion object {
+        const val MAX_HOST_CHARS = 64
+    }
+}

@@ -74,6 +74,12 @@ class DeepLinkRouterTest {
     }
 
     @Test
+    fun `a LAN Throughput link opens the form and cannot carry a host`() {
+        assertEquals("lanthroughput", resolveRoute("netlens", "feature", "lanthroughput"))
+        assertEquals("lanthroughput", resolveRoute("netlens", "feature", "lanthroughput", query = "192.168.1.50"))
+    }
+
+    @Test
     fun `resolveRoute maps destinations that were previously unreachable`() {
         assertEquals(ToolDestination.Mdns.route, resolveRoute("netlens", "feature", "mdns"))
         assertEquals(ToolDestination.WifiAnalyzer.route, resolveRoute("netlens", "feature", "wifi"))
