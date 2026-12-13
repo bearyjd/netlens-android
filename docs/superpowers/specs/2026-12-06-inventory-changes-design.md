@@ -124,7 +124,14 @@ Each slice gets a migration test where it changes the schema, and an adversarial
 On December 7, a separate test package migrated a copy of the Pixel's v21 debug database to v22.
 The integrity check passed; all 3 scan events, 2 saved snapshots and 40 known devices matched, and
 alert history started empty. This verifies migration on the copied database, not a package update.
-The existing debug and release app data were untouched. The UI checks below remain pending.
+The existing debug and release app data were untouched.
+
+On December 11, a Pixel 10 Pro Fold ran steps 2 to 4 below on the test package, with
+notifications denied. Step 1 was not run: the debug app uses a different signing key and cannot be
+updated in place without wiping its data. Step 2 showed the weak-key confirmation only with the VPN
+off; with it on, saved scans have no network record and the comparison says so. The “Address
+changed” case needs a device with a visible universal MAC that changes address, and was not
+exercised. See the [device pass](../../handoffs/unreleased-review-2026-12-07.md#pixel-10-pro-fold-pass-december-11).
 
 1. Upgrade the v21 debug app in place to v22. Verify the existing saved scans and device inventory
    remain visible, and that alert history starts empty.

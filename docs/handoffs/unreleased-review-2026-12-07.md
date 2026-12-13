@@ -2,10 +2,12 @@
 
 The latest tagged release is **v1.7.0 (27)**. Its tag includes saved Ping and DNS targets.
 Saved Traceroute and TLS targets and saved-scan evidence (schema v21) merged after that tag.
-LAN comparison, alert history, swipe-to-scan, Connection Diagnosis and Wi-Fi survey comparison
-are still local. See the [changelog](../../CHANGELOG.md#unreleased) for user-facing notes and the
+LAN comparison, alert history (schema v22), swipe-to-scan, Connection Diagnosis and Wi-Fi survey
+comparison merged in #251 on December 12. The review table below is the order the work was
+reviewed in. See the [changelog](../../CHANGELOG.md#unreleased) for user-facing notes and the
 [roadmap](../backlog/competitive-feature-roadmap.md#release-readiness) for planned work.
-The unreleased changes have no assigned release number or date.
+The unreleased changes have no assigned release number or date, and the phone checks listed
+under Device verification are the remaining gate before tagging.
 
 ## Suggested review order
 
