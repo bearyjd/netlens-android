@@ -105,10 +105,21 @@ matches what Android reported, but the inconclusive result only appears once the
 
 A sign-in network could not be simulated. Pointing the Fold's captive-portal check at a local
 redirecting server had no effect on this Android build, which kept the Wi-Fi network validated
-and never probed the server. The settings were restored to their defaults. This check needs a
-real captive-portal network, run before and after authenticating.
+and never probed the server. The settings were restored to their defaults.
 
-Still to verify: a sign-in network as above; a saved walk where the phone moves between mesh nodes,
+### Connection Diagnosis on a sign-in network, December 13
+
+The Fold joined a guest network with a click-through portal (OpenWrt Nodogsplash). Android
+preferred cellular over the unvalidated Wi-Fi, so the app's default network was cellular and the
+check correctly reported no portal; mobile data had to be off for the portal network to be the
+default. Before signing in, the passive check reported Wi-Fi, "Android has not confirmed internet
+access" and "Android detected a sign-in portal". The endpoint check reported DNS resolved but a
+secure connection that could not be verified. After tapping Continue on the portal, it reported
+"Android reports internet access" and "No sign-in portal reported", and the endpoint check reported
+DNS resolved and a verified secure connection. The preview matched the screen, with no IP addresses
+or Wi-Fi names. Mobile data, the home Wi-Fi network and the VPN were restored afterwards.
+
+Still to verify: a saved walk where the phone moves between mesh nodes,
 which shows an access-point change and a non-zero signal difference that a stationary phone cannot
 produce; and an "Address changed" device. Android hides MAC addresses from apps, so scanned devices
 show "MAC unknown" and that case is covered only by the JVM tests. A Traceroute to `1.1.1.1` over the
