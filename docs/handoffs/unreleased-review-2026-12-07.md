@@ -121,8 +121,10 @@ or Wi-Fi names. Mobile data, the home Wi-Fi network and the VPN were restored af
 
 Still to verify: a saved walk where the phone moves between mesh nodes,
 which shows an access-point change and a non-zero signal difference that a stationary phone cannot
-produce; and an "Address changed" device. Android hides MAC addresses from apps, so scanned devices
-show "MAC unknown" and that case is covered only by the JVM tests. A Traceroute to `1.1.1.1` over the
+produce. The "Address changed" group cannot appear from a real scan on this phone: Android hides
+MAC addresses from apps, so scanned devices show "MAC unknown". It is covered by the comparison unit
+tests and by `SavedScanComparisonResultsTest`, which renders seeded saved scans and asserts the group
+and its address pair, and that a randomized MAC is not reported as a change. A Traceroute to `1.1.1.1` over the
 VPN showed several late hops answering from the destination; that was not investigated. The
 iPerf3 runtime harness, device routing and cancellation are separate follow-up work.
 
