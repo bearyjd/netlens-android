@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.data.model.measuredLatencyMs
 import com.ventouxlabs.netlens.core.data.repository.CombinedHistoryResults
+import com.ventouxlabs.netlens.core.data.model.LanThroughputHistoryEntry
 import com.ventouxlabs.netlens.core.data.repository.HistoryRepository
 import com.ventouxlabs.netlens.feature.history.model.HistoryDetailState
 import com.ventouxlabs.netlens.feature.history.model.HistoryItem
@@ -268,6 +269,19 @@ class HistoryViewModel @Inject constructor(
                 timestamp = entry.timestamp,
                 toolFilter = ToolFilter.SpeedTest,
                 toolRoute = "speedtest",
+            )
+        }
+
+        results.lanThroughputs.mapTo(items) { entry ->
+            val arrow = if (entry.direction == LanThroughputHistoryEntry.DIRECTION_DOWNLOAD) "↓" else "↑"
+            HistoryItem(
+                id = entry.id,
+                toolName = "LAN Throughput",
+                primaryLabel = entry.host,
+                secondarySummary = "$arrow ${"%.1f".format(entry.megabitsPerSecond)} Mbps · ${"%.0f".format(entry.measuredSeconds)} s",
+                timestamp = entry.timestamp,
+                toolFilter = ToolFilter.LanThroughput,
+                toolRoute = "lanthroughput",
             )
         }
 

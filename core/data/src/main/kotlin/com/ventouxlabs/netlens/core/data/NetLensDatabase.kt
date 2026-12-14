@@ -41,6 +41,7 @@ import com.ventouxlabs.netlens.core.data.dao.TlsHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.HttpTesterHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.MdnsHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.KnownDeviceDao
+import com.ventouxlabs.netlens.core.data.dao.LanThroughputHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.SpeedTestHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.WifiSurveyDao
 import com.ventouxlabs.netlens.core.data.dao.WolHistoryDao
@@ -54,6 +55,7 @@ import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.HttpTesterHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.MdnsHistoryEntry
+import com.ventouxlabs.netlens.core.data.model.LanThroughputHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.SpeedTestHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.WolHistoryEntry
 
@@ -77,6 +79,7 @@ import com.ventouxlabs.netlens.core.data.model.WolHistoryEntry
         MdnsHistoryEntry::class,
         WolHistoryEntry::class,
         SpeedTestHistoryEntry::class,
+        LanThroughputHistoryEntry::class,
         KnownDeviceEntity::class,
         WatchedNetworkEntity::class,
         WifiSurveySessionEntity::class,
@@ -89,7 +92,7 @@ import com.ventouxlabs.netlens.core.data.model.WolHistoryEntry
         MergeLogEntity::class,
         DeviceAlertEntity::class,
     ],
-    version = 22,
+    version = 23,
     exportSchema = true,
 )
 abstract class NetLensDatabase : RoomDatabase() {
@@ -109,6 +112,7 @@ abstract class NetLensDatabase : RoomDatabase() {
     abstract fun mdnsHistoryDao(): MdnsHistoryDao
     abstract fun wolHistoryDao(): WolHistoryDao
     abstract fun speedTestHistoryDao(): SpeedTestHistoryDao
+    abstract fun lanThroughputHistoryDao(): LanThroughputHistoryDao
     abstract fun knownDeviceDao(): KnownDeviceDao
     abstract fun watchedNetworkDao(): WatchedNetworkDao
     abstract fun wifiSurveyDao(): WifiSurveyDao

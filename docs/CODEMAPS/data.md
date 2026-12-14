@@ -3,16 +3,17 @@
 ## Database
 
 `NetLensDatabase` — Room with exported schemas. v1.7.0 ships schema v20. Schema v21 (saved-scan
-evidence) and v22 (device alert history) are merged on `master` and unreleased.
+evidence), v22 (device alert history) and v23 (LAN throughput history) are merged or in review and unreleased.
 
-Forward migrations: `MIGRATION_4_5` … `MIGRATION_21_22` in `DataModule`.
+Forward migrations: `MIGRATION_4_5` … `MIGRATION_22_23` in `DataModule`.
 Recent: v13 = device inventory (`WatchedNetworkEntity`, `KnownDeviceEntity.customName/
 networkId`); v14 = `SpeedTestHistoryEntry.latencyMethod` (distinguishes old full-HTTPS
 latency rows from new TCP-connect-RTT rows); v15 = Wi-Fi coverage survey
 (`WifiSurveySessionEntity`, `WifiSurveyPointEntity`); v16 = `LanScanInventoryEntry`
 (saved LAN scan collections); v17 = fingerprint confidence/evidence; v18 = `model` + user
 override columns; v19 = device identity (see below); v20 = merge log; v21 = network key, label and
-completeness on LAN scan history and saved inventories; v22 = device alert history.
+completeness on LAN scan history and saved inventories; v22 = device alert history; v23 = LAN throughput
+history (`history_lan_throughput`: host, port, direction, requested and measured seconds, bytes, Mbps).
 
 **Every schema change needs a `Migration`** — the builder falls back destructively only on
 *downgrade*. Keep exported schema JSON in [`core/data/schemas/`](../../core/data/schemas/).
@@ -57,6 +58,7 @@ core/data/src/main/kotlin/com/ventouxlabs/netlens/core/data/
 | MdnsHistoryEntry | MdnsHistoryDao | mDNS, History |
 | WolHistoryEntry | WolHistoryDao | WoL, History |
 | SpeedTestHistoryEntry | SpeedTestHistoryDao | SpeedTest, History (+ latencyMethod tag; latencyMs -1 = not measured, read via `measuredLatencyMs`) |
+| LanThroughputHistoryEntry | LanThroughputHistoryDao | LAN Throughput, History. Completed runs only: a cancelled, failed or refused run is never stored |
 | KnownDeviceEntity | KnownDeviceDao | LanScan + Devices (inventory, custom names, new-device alerts) |
 | DeviceAlertEntity | KnownDeviceDao | Device alert history (v22): newest 200, retargeted on merge and removed on device deletion |
 | WatchedNetworkEntity | WatchedNetworkDao | Devices (Pro background watch; identity = gateway MAC) |

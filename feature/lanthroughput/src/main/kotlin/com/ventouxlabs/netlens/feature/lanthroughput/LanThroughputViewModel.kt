@@ -2,6 +2,8 @@ package com.ventouxlabs.netlens.feature.lanthroughput
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ventouxlabs.netlens.core.data.dao.LanThroughputHistoryDao
+import com.ventouxlabs.netlens.core.data.model.LanThroughputHistoryEntry
 import com.ventouxlabs.netlens.core.iperf.ThroughputDirection
 import com.ventouxlabs.netlens.core.iperf.ThroughputOutcome
 import com.ventouxlabs.netlens.core.iperf.ThroughputRequest
@@ -10,6 +12,7 @@ import com.ventouxlabs.netlens.core.iperf.ThroughputRunner
 import com.ventouxlabs.netlens.feature.lanthroughput.model.LanThroughputUiState
 import com.ventouxlabs.netlens.feature.lanthroughput.model.RunState
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,6 +24,7 @@ import javax.inject.Inject
 @HiltViewModel
 class LanThroughputViewModel @Inject constructor(
     private val runner: ThroughputRunner,
+    private val historyDao: LanThroughputHistoryDao,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -54,7 +58,36 @@ class LanThroughputViewModel @Inject constructor(
         job = viewModelScope.launch {
             // A cancelled coroutine never reaches the update; cancel() owns the visible state then.
             val next = toRunState(runner.measure(request), request)
+            if (next is RunState.Done) saveRun(next, request)
             _state.update { it.copy(run = next) }
+        }
+    }
+
+    /**
+     * Only a completed run is stored; cancelled, failed and refused runs never become zero-speed
+     * rows. A failed write must not hide the number the user just measured.
+     */
+    private suspend fun saveRun(done: RunState.Done, request: ThroughputRequest) {
+        try {
+            historyDao.insert(
+                LanThroughputHistoryEntry(
+                    host = done.host,
+                    port = request.port,
+                    direction = if (done.direction == ThroughputDirection.DOWNLOAD) {
+                        LanThroughputHistoryEntry.DIRECTION_DOWNLOAD
+                    } else {
+                        LanThroughputHistoryEntry.DIRECTION_UPLOAD
+                    },
+                    requestedSeconds = request.seconds,
+                    measuredSeconds = done.seconds,
+                    bytes = done.bytes,
+                    megabitsPerSecond = done.megabitsPerSecond,
+                ),
+            )
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            // History is best effort here.
         }
     }
 

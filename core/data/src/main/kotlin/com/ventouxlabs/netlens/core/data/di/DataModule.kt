@@ -33,6 +33,7 @@ import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.TlsHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.HttpTesterHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.MdnsHistoryDao
+import com.ventouxlabs.netlens.core.data.dao.LanThroughputHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.SpeedTestHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.WatchedNetworkDao
 import com.ventouxlabs.netlens.core.data.dao.WifiSurveyDao
@@ -278,6 +279,19 @@ object DataModule {
         }
     }
 
+    internal val MIGRATION_22_23 = object : Migration(22, 23) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `history_lan_throughput` (" +
+                    "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, " +
+                    "`host` TEXT NOT NULL, `port` INTEGER NOT NULL, `direction` TEXT NOT NULL, " +
+                    "`requestedSeconds` INTEGER NOT NULL, `measuredSeconds` REAL NOT NULL, " +
+                    "`bytes` INTEGER NOT NULL, `megabitsPerSecond` REAL NOT NULL)",
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_history_lan_throughput_timestamp` ON `history_lan_throughput` (`timestamp`)")
+        }
+    }
+
     private val IDENTITY_TABLE_SQL = listOf(
         "CREATE TABLE IF NOT EXISTS device_identifiers (" +
             "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
@@ -342,7 +356,7 @@ object DataModule {
                 MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
                 MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
                 MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20,
-                MIGRATION_20_21, MIGRATION_21_22,
+                MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
             )
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()
@@ -410,6 +424,10 @@ object DataModule {
     @Provides
     fun provideSpeedTestHistoryDao(database: NetLensDatabase): SpeedTestHistoryDao =
         database.speedTestHistoryDao()
+
+    @Provides
+    fun provideLanThroughputHistoryDao(database: NetLensDatabase): LanThroughputHistoryDao =
+        database.lanThroughputHistoryDao()
 
     @Provides
     fun provideKnownDeviceDao(database: NetLensDatabase): KnownDeviceDao =

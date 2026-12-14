@@ -31,7 +31,7 @@ class MigrationTest {
         DataModule.MIGRATION_13_14, DataModule.MIGRATION_14_15, DataModule.MIGRATION_15_16,
         DataModule.MIGRATION_16_17, DataModule.MIGRATION_17_18, DataModule.MIGRATION_18_19,
         DataModule.MIGRATION_19_20,
-        DataModule.MIGRATION_20_21, DataModule.MIGRATION_21_22,
+        DataModule.MIGRATION_20_21, DataModule.MIGRATION_21_22, DataModule.MIGRATION_22_23,
     )
 
     @get:Rule
@@ -348,6 +348,30 @@ class MigrationTest {
             before.forEach { (table, expected) -> assertEquals(table, expected, rows(db, "SELECT * FROM $table ORDER BY 1, 2")) }
             assertEquals(emptyList<List<String?>>(), rows(db, "SELECT * FROM device_alerts"))
             assertEquals(emptyList<List<String?>>(), rows(db, "PRAGMA foreign_key_list(device_alerts)"))
+        }
+    }
+
+    @Test
+    fun `22 to 23 adds the throughput table and index and keeps existing history`() {
+        helper.createDatabase(TEST_DB, 22).apply {
+            execSQL(
+                "INSERT INTO history_speedtest (timestamp, downloadMbps, uploadMbps, latencyMs, serverName, latencyMethod) " +
+                    "VALUES (5, 100.0, 20.0, 12, 'srv', 'TCP_CONNECT')",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 23, true, DataModule.MIGRATION_22_23).use { db ->
+            assertEquals(listOf(listOf("5", "100", "20")), rows(db, "SELECT timestamp, downloadMbps, uploadMbps FROM history_speedtest"))
+            assertEquals(emptyList<List<String?>>(), rows(db, "SELECT * FROM history_lan_throughput"))
+            db.execSQL(
+                "INSERT INTO history_lan_throughput (timestamp, host, port, direction, requestedSeconds, measuredSeconds, " +
+                    "bytes, megabitsPerSecond) VALUES (9, '192.168.1.50', 5201, 'UPLOAD', 5, 5.04, 117964800, 187.3)",
+            )
+            assertEquals(listOf(listOf("192.168.1.50", "UPLOAD")), rows(db, "SELECT host, direction FROM history_lan_throughput"))
+            assertEquals(
+                listOf(listOf("index_history_lan_throughput_timestamp")),
+                rows(db, "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'history_lan_throughput' AND name NOT LIKE 'sqlite_%'"),
+            )
         }
     }
 

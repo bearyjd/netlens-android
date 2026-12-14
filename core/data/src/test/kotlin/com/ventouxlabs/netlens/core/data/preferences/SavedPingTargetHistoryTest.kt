@@ -46,6 +46,7 @@ class SavedPingTargetHistoryTest {
                 database.dnsHistoryDao(), database.whoisHistoryDao(), database.ipInfoHistoryDao(),
                 database.tracerouteHistoryDao(), database.tlsHistoryDao(), database.httpTesterHistoryDao(),
                 database.mdnsHistoryDao(), database.wolHistoryDao(), database.speedTestHistoryDao(),
+                database.lanThroughputHistoryDao(),
             )
             val result = PingHistoryEntry(
                 host = saved.options.host, sentCount = 8, receivedCount = 8,

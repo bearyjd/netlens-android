@@ -13,4 +13,5 @@ sealed interface HistoryDetailData {
     data class Mdns(val entry: MdnsHistoryEntry) : HistoryDetailData
     data class Wol(val entry: WolHistoryEntry) : HistoryDetailData
     data class SpeedTest(val entry: SpeedTestHistoryEntry) : HistoryDetailData
+    data class LanThroughput(val entry: LanThroughputHistoryEntry) : HistoryDetailData
 }
