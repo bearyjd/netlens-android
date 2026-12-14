@@ -19,10 +19,12 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
+import com.ventouxlabs.netlens.core.network.UNUSED_IPV4_HOSTS
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import kotlinx.coroutines.CompletableDeferred
 import com.ventouxlabs.netlens.feature.traceroute.engine.FakeTracer
 import com.ventouxlabs.netlens.feature.traceroute.engine.HopGeolocator
+import com.ventouxlabs.netlens.feature.traceroute.engine.PingFailedException
 import com.ventouxlabs.netlens.feature.traceroute.model.HopLocation
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
@@ -372,6 +374,107 @@ class TracerouteViewModelTest {
 
         assertFalse(viewModel.state.value.isTracing)
         assertTrue(fakeTracer.tracedHosts.isEmpty())
+    }
+
+    @Test
+    fun `nothing is traced through a VPN that only makes up ping replies`() = runTest {
+        detector.throughVpn = true
+        fakeTracer.answering = UNUSED_IPV4_HOSTS.toSet()
+        fakeTracer.hops = listOf(arrival)
+
+        viewModel.startTrace("example.com")
+
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertTrue(fakeTracer.tracedHosts.isEmpty())
+        assertTrue(historyDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `a VPN that leaves one reserved address unanswered is traced through`() = runTest {
+        detector.throughVpn = true
+        fakeTracer.answering = setOf(UNUSED_IPV4_HOSTS.first())
+        fakeTracer.hops = listOf(arrival)
+
+        viewModel.startTrace("example.com")
+
+        assertFalse(viewModel.state.value.vpnAnswering)
+        assertEquals(1, historyDao.inserted.size)
+    }
+
+    @Test
+    fun `no address is pinged for a target outside a VPN`() = runTest {
+        fakeTracer.answering = UNUSED_IPV4_HOSTS.toSet()
+        fakeTracer.hops = listOf(arrival)
+
+        viewModel.startTrace("example.com")
+
+        assertTrue(fakeTracer.pingedAddresses.isEmpty())
+        assertEquals(1, historyDao.inserted.size)
+    }
+
+    @Test
+    fun `made-up replies that start during a trace discard its hops`() = runTest {
+        detector.throughVpn = true
+        fakeTracer.hops = listOf(arrival)
+        fakeTracer.beforeCompletion = { fakeTracer.answering = UNUSED_IPV4_HOSTS.toSet() }
+
+        viewModel.startTrace("example.com")
+
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertTrue(viewModel.state.value.hops.isEmpty())
+        assertTrue(historyDao.inserted.isEmpty())
+        assertEquals(0, geolocator.lookups)
+    }
+
+    @Test
+    fun `leaving during the final VPN check keeps the finished run`() = runTest {
+        fakeTracer.hops = listOf(arrival)
+        val finalCheck = CompletableDeferred<Unit>()
+        fakeTracer.beforeCompletion = { detector.gate = finalCheck }
+        viewModel.startTrace("example.com")
+
+        ViewModelStore().apply { put("traceroute", viewModel) }.clear()
+        finalCheck.complete(Unit)
+
+        assertEquals(listOf("example.com"), historyDao.inserted.map { it.host })
+        assertEquals(0, geolocator.lookups)
+    }
+
+    @Test
+    fun `a new trace during the final VPN check keeps the finished run and its own state`() = runTest {
+        fakeTracer.hops = listOf(arrival)
+        val finalCheck = CompletableDeferred<Unit>()
+        fakeTracer.beforeCompletion = { detector.gate = finalCheck }
+        viewModel.startTrace("first.example")
+
+        // The second run stays at its first check while the first one finishes.
+        detector.gate = CompletableDeferred()
+        viewModel.startTrace("second.example")
+        detector.gate = null
+        finalCheck.complete(Unit)
+
+        assertEquals(listOf("first.example"), historyDao.inserted.map { it.host })
+        assertNull(viewModel.state.value.completedHost)
+        assertTrue(viewModel.state.value.hops.isEmpty())
+        assertTrue(viewModel.state.value.isTracing)
+        assertEquals(0, geolocator.lookups)
+    }
+
+    @Test
+    fun `a host ping cannot probe shows that instead of hops`() = runTest {
+        fakeTracer.error = PingFailedException("ping: unknown host nonexistent.host")
+
+        viewModel.startTrace("nonexistent.host")
+
+        assertTrue(viewModel.state.value.pingFailed)
+        assertNull(viewModel.state.value.error)
+        assertFalse(viewModel.state.value.isTracing)
+        assertTrue(historyDao.inserted.isEmpty())
+
+        fakeTracer.error = null
+        fakeTracer.hops = listOf(arrival)
+        viewModel.startTrace("example.com")
+        assertFalse(viewModel.state.value.pingFailed)
     }
 
     @Test

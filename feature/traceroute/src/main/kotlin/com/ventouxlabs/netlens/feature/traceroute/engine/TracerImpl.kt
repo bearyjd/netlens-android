@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
 
@@ -26,6 +28,17 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
             """^From (.+?)\s+icmp_seq=\d+\s+(?:Time to live exceeded|Time exceeded: Hop limit)""",
             RegexOption.MULTILINE,
         )
+        // A router, or the phone itself, saying the probe can go no further. The last form is IPv6's.
+        val UNREACHABLE_REGEX = Regex(
+            """^From (.+?)\s+icmp_seq=\d+\s+""" +
+                """(?:Destination (?:Net|Host) (?:Unreachable|Prohibited|Unknown)|Packet filtered|Destination unreachable:)""",
+            RegexOption.MULTILINE,
+        )
+        // ping's first line once it has an address to probe.
+        val HEADER_REGEX = Regex("""^PING """, RegexOption.MULTILINE)
+
+        /** The made-up reply reported in issue #236 took about 3 s. */
+        const val REPLY_WAIT_SECONDS = 5
         val PARENTHESISED_SOURCE = Regex("""\(([^()]*)\):?$""")
     }
 
@@ -44,13 +57,31 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
 
             val output = runPing(listOf("ping", "-n", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", sanitized))
 
-            val reply = parseReply(ttl, output)
-            emit(reply ?: parseExceeded(ttl, output))
+            // Without the header nothing was sent, and every later hop would read as a timeout.
+            if (!HEADER_REGEX.containsMatchIn(output)) throw PingFailedException(output)
 
-            // Only the destination answers with an echo reply.
-            if (reply != null) break
+            // Only the destination answers with an echo reply, and nothing lies past an unreachable one.
+            val last = parseReply(ttl, output) ?: parseUnreachable(ttl, output)
+            emit(last ?: parseExceeded(ttl, output))
+            if (last != null) break
         }
     }.flowOn(Dispatchers.IO)
+
+    override suspend fun replies(address: String): Boolean = withContext(Dispatchers.IO) {
+        val wait = REPLY_WAIT_SECONDS.toString()
+        val command = listOf("ping", "-n", "-c", "1", "-W", wait, "--", validateHost(address))
+        try {
+            REPLY_REGEX.containsMatchIn(runPing(command))
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    private fun parseUnreachable(ttl: Int, output: String): TracerouteHop? {
+        val match = UNREACHABLE_REGEX.find(output) ?: return null
+        val ip = sourceAddress(match.groupValues[1])
+        return TracerouteHop(hopNumber = ttl, ip = ip, isTimeout = ip == null, isUnreachable = ip != null)
+    }
 
     private fun parseReply(ttl: Int, output: String): TracerouteHop? {
         val match = REPLY_REGEX.find(output) ?: return null

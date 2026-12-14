@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,9 +21,12 @@ import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.network.fakesPingReplies
 import com.ventouxlabs.netlens.feature.traceroute.engine.AnomalyDetector
 import com.ventouxlabs.netlens.feature.traceroute.engine.HopGeolocator
+import com.ventouxlabs.netlens.feature.traceroute.engine.PingFailedException
 import com.ventouxlabs.netlens.feature.traceroute.engine.Tracer
+import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -80,6 +85,7 @@ class TracerouteViewModel @Inject constructor(
                 isGeoLoading = false,
                 hops = emptyList(),
                 error = null,
+                pingFailed = false,
                 vpnAnswering = false,
                 completedHost = null,
             )
@@ -89,28 +95,44 @@ class TracerouteViewModel @Inject constructor(
         traceJob = viewModelScope.launch {
             var failed = false
             try {
-                if (discardIfIntercepted(host)) return@launch
+                if (answeredByVpn(host)) {
+                    showVpnAnswering()
+                    return@launch
+                }
                 tracer.trace(host)
                     .catch { e ->
                         failed = true
                         _state.update {
-                            it.copy(
-                                isTracing = false,
-                                error = e.message ?: "Traceroute failed",
-                            )
+                            if (e is PingFailedException) {
+                                it.copy(isTracing = false, pingFailed = true)
+                            } else {
+                                it.copy(isTracing = false, error = e.message ?: "Traceroute failed")
+                            }
                         }
                     }
                     .onCompletion { cause ->
                         if (run == currentRun) _state.update { it.copy(isTracing = false) }
-                        // Checked again because a VPN turned on during the trace answers the
-                        // next probe itself, which reads as arrival.
-                        if (cause == null && _state.value.hops.isNotEmpty() && !discardIfIntercepted(host)) {
-                            if (!failed) _state.update { it.copy(completedHost = host) }
-                            // Saved first: a new trace or leaving the screen cancels the lookup,
-                            // and History records nothing that the lookup adds.
-                            saveToHistory(host)
-                            enrichWithGeolocation()
+                        // Read now: a new trace replaces the state while the check below runs.
+                        val hops = _state.value.hops
+                        if (cause != null || hops.isEmpty()) return@onCompletion
+                        // The check can take seconds, and a finished run is saved even if the
+                        // screen is left or another trace starts meanwhile.
+                        val discarded = withContext(NonCancellable) {
+                            // Checked again because a VPN turned on during the trace answers the
+                            // next probe itself, which reads as arrival.
+                            val answered = answeredByVpn(host)
+                            if (answered) {
+                                if (run == currentRun) showVpnAnswering()
+                            } else {
+                                if (!failed && run == currentRun) _state.update { it.copy(completedHost = host) }
+                                // Saved first: a new trace or leaving the screen cancels the
+                                // lookup, and History records nothing that the lookup adds.
+                                saveToHistory(host, hops)
+                            }
+                            answered
                         }
+                        currentCoroutineContext().ensureActive()
+                        if (!discarded) enrichWithGeolocation()
                     }
                     .collect { hop ->
                         _state.update { current ->
@@ -133,10 +155,12 @@ class TracerouteViewModel @Inject constructor(
      * A VPN that answers probes itself makes the first hop look like the destination, so nothing
      * traced under one is shown, looked up or saved. True when that is the case for [host].
      */
-    private suspend fun discardIfIntercepted(host: String): Boolean {
-        if (!interceptionDetector.isIntercepted(host)) return false
+    private suspend fun answeredByVpn(host: String): Boolean =
+        interceptionDetector.isIntercepted(host) ||
+            interceptionDetector.fakesPingReplies(host, tracer::replies)
+
+    private fun showVpnAnswering() {
         _state.update { it.copy(isTracing = false, hops = emptyList(), vpnAnswering = true) }
-        return true
     }
 
     private suspend fun enrichWithGeolocation() {
@@ -167,9 +191,7 @@ class TracerouteViewModel @Inject constructor(
         }
     }
 
-    private suspend fun saveToHistory(host: String) {
-        val hops = _state.value.hops
-        if (hops.isEmpty()) return
+    private suspend fun saveToHistory(host: String, hops: List<TracerouteHop>) {
         val hopsJson = Json.encodeToString(
             hops.map { hop ->
                 mapOf(
@@ -180,8 +202,7 @@ class TracerouteViewModel @Inject constructor(
             },
         )
         val entry = TracerouteHistoryEntry(host = host, hopCount = hops.size, hopsJson = hopsJson)
-        // A finished run is written even if the screen is left while the write is in progress.
-        withContext(NonCancellable) { tracerouteHistoryDao.insert(entry) }
+        tracerouteHistoryDao.insert(entry)
     }
 
     fun buildExportText(): String {
@@ -203,7 +224,8 @@ class TracerouteViewModel @Inject constructor(
                 val anomaly = if (hop.anomalies.isNotEmpty()) {
                     " ⚠ " + hop.anomalies.joinToString(", ") { it.name }
                 } else ""
-                sb.appendLine("${hop.hopNumber}  ${hop.ip ?: "*"}  $rtt$loc$anomaly")
+                val unreachable = if (hop.isUnreachable) "destination unreachable" else ""
+                sb.appendLine("${hop.hopNumber}  ${hop.ip ?: "*"}  $rtt$unreachable$loc$anomaly")
             }
         }
         return sb.toString().trimEnd()
