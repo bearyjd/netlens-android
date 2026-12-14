@@ -42,6 +42,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   ping fails.
 - A continuous ping started from the notification permission prompt keeps its host if the screen is
   rotated while the prompt is open.
+- Traceroute reads each hop's address from the output of Android's `ping` correctly. It now stops at
+  the destination instead of probing on to hop 30, and shows numeric addresses, so hop locations can
+  be found. A finished trace is now kept in History even if you leave or start another while
+  locations are still loading. `ping` no longer looks up router names, and only a public IP address is ever sent to the
+  location lookup. Not yet tried on a phone.
 
 ## [1.8.0] - 2026-12-14
 

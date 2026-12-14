@@ -9,13 +9,25 @@ import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
 
-class TracerImpl @Inject constructor() : Tracer {
+class TracerImpl internal constructor(private val runPing: (List<String>) -> String) : Tracer {
+
+    @Inject
+    constructor() : this(::runPingProcess)
 
     private companion object {
         // One trailing dot marks a fully qualified name; a number with one is not a name.
         val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
-        val FROM_REGEX = Regex("""from\s+(\S+).*time=(\d+\.?\d*)\s*ms""")
-        val EXCEEDED_REGEX = Regex("""From\s+(\S+)\s.*[Tt]ime to live exceeded""")
+        // iputils prints the source as "1.2.3.4" or "name (1.2.3.4)", with a colon after it on
+        // Android and without one in newer releases.
+        val REPLY_REGEX = Regex(
+            """^\d+ bytes from (.+?)\s+icmp_seq=\d+.*?time=(\d+(?:\.\d+)?)\s*ms""",
+            RegexOption.MULTILINE,
+        )
+        val EXCEEDED_REGEX = Regex(
+            """^From (.+?)\s+icmp_seq=\d+\s+(?:Time to live exceeded|Time exceeded: Hop limit)""",
+            RegexOption.MULTILINE,
+        )
+        val PARENTHESISED_SOURCE = Regex("""\(([^()]*)\):?$""")
     }
 
     private fun validateHost(host: String): String {
@@ -27,58 +39,50 @@ class TracerImpl @Inject constructor() : Tracer {
 
     override fun trace(host: String, maxHops: Int): Flow<TracerouteHop> = flow {
         val sanitized = validateHost(host)
-        val targetIp = try {
-            java.net.InetAddress.getByName(sanitized).hostAddress
-        } catch (_: Exception) {
-            sanitized
-        }
 
         for (ttl in 1..maxHops) {
             if (!coroutineContext.isActive) break
 
-            val process = ProcessBuilder("ping", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", sanitized)
-                .redirectErrorStream(true)
-                .start()
+            val output = runPing(listOf("ping", "-n", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", sanitized))
 
-            val output: String
-            try {
-                output = process.inputStream.bufferedReader().readText()
-                process.waitFor()
-            } finally {
-                process.destroyForcibly()
-            }
+            val reply = parseReply(ttl, output)
+            emit(reply ?: parseExceeded(ttl, output))
 
-            val hop = parseHopOutput(ttl, output, sanitized)
-            emit(hop)
-
-            if (!hop.isTimeout && hop.ip == targetIp) break
+            // Only the destination answers with an echo reply.
+            if (reply != null) break
         }
     }.flowOn(Dispatchers.IO)
 
+    private fun parseReply(ttl: Int, output: String): TracerouteHop? {
+        val match = REPLY_REGEX.find(output) ?: return null
+        val ip = sourceAddress(match.groupValues[1]) ?: return null
+        val rtt = match.groupValues[2].toFloatOrNull() ?: 0f
+        return TracerouteHop(hopNumber = ttl, ip = ip, rttMs = listOf(rtt))
+    }
+
     // ICMP TTL-exceeded replies don't include time= so intermediate hops have no RTT data
-    private fun parseHopOutput(ttl: Int, output: String, targetHost: String): TracerouteHop {
-        FROM_REGEX.find(output)?.let { match ->
-            val ip = match.groupValues[1]
-            val rtt = match.groupValues[2].toFloatOrNull() ?: 0f
-            return TracerouteHop(
-                hopNumber = ttl,
-                ip = ip,
-                rttMs = listOf(rtt),
-            )
-        }
+    private fun parseExceeded(ttl: Int, output: String): TracerouteHop {
+        val ip = EXCEEDED_REGEX.find(output)?.let { sourceAddress(it.groupValues[1]) }
+        return TracerouteHop(hopNumber = ttl, ip = ip, isTimeout = ip == null)
+    }
 
-        EXCEEDED_REGEX.find(output)?.let { match ->
-            val ip = match.groupValues[1]
-            return TracerouteHop(
-                hopNumber = ttl,
-                ip = ip,
-                rttMs = emptyList(),
-            )
-        }
+    /** The literal address in ping's source field, never the name a router's reverse DNS gave. */
+    private fun sourceAddress(source: String): String? {
+        val text = PARENTHESISED_SOURCE.find(source)?.groupValues?.get(1) ?: source
+        // The whole text is tried first: an IPv6 address can itself end in a colon.
+        return listOf(text, text.removeSuffix(":"))
+            .map { it.substringBefore('%') }
+            .firstOrNull { parseIpLiteral(it) != null }
+    }
+}
 
-        return TracerouteHop(
-            hopNumber = ttl,
-            isTimeout = true,
-        )
+private fun runPingProcess(command: List<String>): String {
+    val process = ProcessBuilder(command)
+        .redirectErrorStream(true)
+        .start()
+    return try {
+        process.inputStream.bufferedReader().readText().also { process.waitFor() }
+    } finally {
+        process.destroyForcibly()
     }
 }
