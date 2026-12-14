@@ -10,6 +10,7 @@ class FakePinger : Pinger {
     var results: List<PingResult> = emptyList()
     var continuousResults: List<PingResult> = emptyList()
     var error: Throwable? = null
+    val hosts = mutableListOf<String>()
 
     /**
      * Keep the flow open after emitting instead of completing, as a real ping process does
@@ -25,21 +26,27 @@ class FakePinger : Pinger {
      */
     var emitDelayMs: Long = 0L
 
-    override fun ping(host: String, count: Int): Flow<PingResult> = flow {
-        error?.let { throw it }
-        results.forEach {
-            if (emitDelayMs > 0) delay(emitDelayMs)
-            emit(it)
+    override fun ping(host: String, count: Int): Flow<PingResult> {
+        hosts.add(host)
+        return flow {
+            error?.let { throw it }
+            results.forEach {
+                if (emitDelayMs > 0) delay(emitDelayMs)
+                emit(it)
+            }
+            if (holdOpen) awaitCancellation()
         }
-        if (holdOpen) awaitCancellation()
     }
 
-    override fun pingContinuous(host: String): Flow<PingResult> = flow {
-        error?.let { throw it }
-        continuousResults.forEach {
-            if (emitDelayMs > 0) delay(emitDelayMs)
-            emit(it)
+    override fun pingContinuous(host: String): Flow<PingResult> {
+        hosts.add(host)
+        return flow {
+            error?.let { throw it }
+            continuousResults.forEach {
+                if (emitDelayMs > 0) delay(emitDelayMs)
+                emit(it)
+            }
+            if (holdOpen) awaitCancellation()
         }
-        if (holdOpen) awaitCancellation()
     }
 }

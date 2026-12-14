@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
+import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
@@ -155,6 +156,7 @@ fun TlsScreen(
             label = { Text(stringResource(R.string.tls_label_hostname)) },
             placeholder = { Text(stringResource(R.string.tls_hint_hostname)) },
             singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             modifier = Modifier
                 .fillMaxWidth()
                 .swipeToFillSuggestion(
@@ -183,7 +185,8 @@ fun TlsScreen(
 
         Button(
             onClick = {
-                viewModel.inspect(host.trim(), inspectionPort(portText))
+                host = HostName.removeTypingSpaces(host)
+                viewModel.inspect(host, inspectionPort(portText))
             },
             enabled = host.isNotBlank() && uiState !is TlsUiState.Loading,
             modifier = Modifier.fillMaxWidth(),

@@ -316,6 +316,16 @@ class PortScanViewModelTest {
 
         assertEquals(listOf("192.168.1.1"), recordedHistory.map { it.host })
     }
+
+    @Test
+    fun `spaces typed after dots are removed before scanning`() = runTest {
+        fakePortScanner.results = listOf(PortResult(port = 80, serviceName = "HTTP", isOpen = true, latencyMs = 10))
+
+        viewModel.scan("192. 168. 1. 1", listOf(80))
+
+        assertEquals("192.168.1.1", viewModel.state.value.host)
+        assertEquals(listOf("192.168.1.1"), recordedHistory.map { it.host })
+    }
 }
 
 /** Awaits the first emitted port-scan state satisfying [predicate]. */

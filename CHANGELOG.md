@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
+  a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
+  screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency
+  Monitor now remove spaces typed next to dots and colons.
+- The address fields of Ping, Traceroute, Port Scanner and TLS Inspector ask for the URL keyboard.
+
 ## [1.8.0] - 2026-12-14
 
 ### Added
