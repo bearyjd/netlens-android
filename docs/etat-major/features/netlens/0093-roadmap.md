@@ -19,5 +19,6 @@ acceptance:
     creates no shared file.
 - id: a3
   text: Opening or exporting the preview starts no network check.
-research: []
+research:
+- research:0092#f4
 ---

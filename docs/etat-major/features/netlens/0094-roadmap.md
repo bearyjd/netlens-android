@@ -20,5 +20,7 @@ acceptance:
 - id: a3
   text: The prototype uses saved measurements without triggering a new scan or requiring
     a gateway integration.
-research: []
+research:
+- research:0092#f5
+- research:0092#f6
 ---
