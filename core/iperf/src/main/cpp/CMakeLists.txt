@@ -1,4 +1,4 @@
-# Builds ESnet iperf 3.22.1 (fetched and checksum-verified by Gradle into IPERF_SRC_DIR) together
+# Builds ESnet iperf 3.22.1 (put into IPERF_SRC_DIR by Gradle, see build.gradle.kts) together
 # with the NetLens JNI bridge as one shared library. Two small insertions are applied to net.c and
 # net.h at configure time: a socket hook that lets NetLens route each client socket to one Network.
 # Each insertion must match its anchor exactly once or configuration fails, so an upstream change
@@ -30,6 +30,9 @@ function(replace_once content_var anchor replacement)
 endfunction()
 
 set(PATCHED_DIR "${CMAKE_BINARY_DIR}/patched")
+# These are read at configure time only, so a changed source tree must force a new configure.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${IPERF_SRC_DIR}/src/net.c" "${IPERF_SRC_DIR}/src/net.h" "${IPERF_SRC_DIR}/src/version.h.in")
 file(READ "${IPERF_SRC_DIR}/src/net.c" NET_C)
 file(READ "${IPERF_SRC_DIR}/src/net.h" NET_H)
 
@@ -62,6 +65,14 @@ add_library(netlensiperf SHARED ${IPERF_SOURCES} "${PATCHED_DIR}/net.c" bridge.c
 target_include_directories(netlensiperf PRIVATE "${PATCHED_DIR}" "${IPERF_SRC_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(netlensiperf PRIVATE HAVE_CONFIG_H _GNU_SOURCE)
 target_compile_options(netlensiperf PRIVATE -O2 -fPIC)
+# Reproducible builds: the library must not depend on where the checkout is, or F-Droid cannot match the
+# released APK. Map the source and build paths out of the debug info, and drop the build ID, which the
+# linker would otherwise hash from that debug info before it is stripped.
+target_compile_options(netlensiperf PRIVATE
+    "-ffile-prefix-map=${IPERF_SRC_DIR}=iperf"
+    "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=netlens"
+    "-ffile-prefix-map=${CMAKE_BINARY_DIR}=build")
+target_link_options(netlensiperf PRIVATE -Wl,--build-id=none)
 # 16 KB page-size compatibility for NDK r27 and lower.
 target_link_options(netlensiperf PRIVATE -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384)
 target_link_libraries(netlensiperf PRIVATE android log m)
