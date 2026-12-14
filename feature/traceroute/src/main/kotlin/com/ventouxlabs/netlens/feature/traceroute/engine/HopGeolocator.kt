@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.traceroute.engine
 
+import com.ventouxlabs.netlens.core.network.SsrfGuard
 import com.ventouxlabs.netlens.feature.traceroute.model.HopLocation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +16,6 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.HttpURLConnection
-import java.net.InetAddress
 import java.net.URL
 import javax.inject.Inject
 
@@ -30,7 +30,7 @@ class HopGeolocatorImpl @Inject constructor() : HopGeolocator {
 
     override suspend fun lookupAll(ips: List<String?>): Map<String, HopLocation> {
         val uniqueIps = ips.filterNotNull()
-            .filter { it.isNotBlank() && isValidPublicIp(it) }
+            .filter { it.isNotBlank() && isLookupAllowed(it) }
             .distinct()
 
         if (uniqueIps.isEmpty()) return emptyMap()
@@ -49,7 +49,7 @@ class HopGeolocatorImpl @Inject constructor() : HopGeolocator {
     private suspend fun lookupSingle(ip: String): HopLocation? = withContext(Dispatchers.IO) {
         try {
             // SSRF note: BASE_URL is a fixed, hardcoded host (ipwho.is); only the
-            // already-validated public IP appears in the path, never in the host or
+            // already-validated public IP literal appears in the path, never in the host or
             // scheme, so there is no user-controlled redirect/host-injection surface here.
             val url = URL("$BASE_URL/$ip")
             val conn = url.openConnection() as HttpURLConnection
@@ -96,22 +96,16 @@ class HopGeolocatorImpl @Inject constructor() : HopGeolocator {
         }
     }
 
-    private fun isValidPublicIp(ip: String): Boolean {
-        val addr = try {
-            InetAddress.getByName(ip)
-        } catch (_: Exception) {
-            return false
-        }
-        return !addr.isSiteLocalAddress &&
-            !addr.isLoopbackAddress &&
-            !addr.isLinkLocalAddress &&
-            !addr.isAnyLocalAddress
-    }
+    internal companion object {
+        private const val BASE_URL = "https://ipwho.is"
+        private const val TIMEOUT_MS = 5_000
+        private const val MAX_CONCURRENT = 5
+        private const val MAX_RESPONSE_BYTES = 64 * 1024
 
-    private companion object {
-        const val BASE_URL = "https://ipwho.is"
-        const val TIMEOUT_MS = 5_000
-        const val MAX_CONCURRENT = 5
-        const val MAX_RESPONSE_BYTES = 64 * 1024
+        fun isLookupAllowed(ip: String): Boolean {
+            val addr = parseIpLiteral(ip) ?: return false
+            // A literal needs no resolution, so SsrfGuard only classifies it (it also covers ULA).
+            return !addr.isAnyLocalAddress && SsrfGuard.resolveIfPublic(ip) != null
+        }
     }
 }
