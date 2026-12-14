@@ -52,4 +52,12 @@ class PingerImplTest {
         }
     }
 
+    @Test
+    fun `a refused host fails the flow rather than the call that builds it`() = runTest {
+        val fixed = pinger.ping("google com", 1)
+        val continuous = pinger.pingContinuous("google com")
+
+        assertThrows<IllegalArgumentException> { fixed.first() }
+        assertThrows<IllegalArgumentException> { continuous.first() }
+    }
 }

@@ -10,33 +10,30 @@ import com.ventouxlabs.netlens.feature.ping.model.PingResult
 import java.io.IOException
 import javax.inject.Inject
 
+private const val MAX_HOST_LENGTH = 253
+private val HOST_PATTERN = Regex("^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\$")
+
+internal const val INVALID_PING_HOST = "Invalid host: must be a valid hostname or IPv4 address (IPv6 not supported)"
+
+/** Whether [PingerImpl] will run for [host]. A caller asks before starting anything alongside the run. */
+internal fun isValidPingHost(host: String): Boolean =
+    host.isNotBlank() && host.length <= MAX_HOST_LENGTH && !host.startsWith("-") && HOST_PATTERN.matches(host)
+
 class PingerImpl @Inject constructor() : Pinger {
 
-    private companion object {
-        val HOST_PATTERN = Regex("^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\$")
-    }
-
-    private fun validateHost(host: String): String {
-        require(host.isNotBlank() && host.length <= 253 && !host.startsWith("-") && HOST_PATTERN.matches(host)) {
-            "Invalid host: must be a valid hostname or IPv4 address (IPv6 not supported)"
-        }
-        return host
-    }
-
-    override fun ping(host: String, count: Int): Flow<PingResult> {
-        val sanitized = validateHost(host)
-        return runPingProcess(listOf("ping", "-c", count.toString(), "--", sanitized))
-    }
+    override fun ping(host: String, count: Int): Flow<PingResult> =
+        runPingProcess(host, listOf("ping", "-c", count.toString(), "--", host))
 
     // The 1s send interval (explicit -i 1 here, the default for the fixed run above) is
     // mirrored by PingViewModel.WATCHDOG_INTERVAL_MS — change one and the watchdog paints
     // phantom timeouts. No test can link a process argument to a ViewModel constant.
-    override fun pingContinuous(host: String): Flow<PingResult> {
-        val sanitized = validateHost(host)
-        return runPingProcess(listOf("ping", "-i", "1", "--", sanitized))
-    }
+    override fun pingContinuous(host: String): Flow<PingResult> =
+        runPingProcess(host, listOf("ping", "-i", "1", "--", host))
 
-    private fun runPingProcess(args: List<String>): Flow<PingResult> = callbackFlow {
+    private fun runPingProcess(host: String, args: List<String>): Flow<PingResult> = callbackFlow {
+        // Inside the flow, so that a refused host reaches the collector's `catch`. Thrown from the
+        // call that builds the flow, it passed every caller's handling and crashed the app.
+        require(isValidPingHost(host)) { INVALID_PING_HOST }
         val process = withContext(Dispatchers.IO) {
             ProcessBuilder(args)
                 .redirectErrorStream(true)

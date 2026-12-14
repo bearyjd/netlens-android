@@ -7,6 +7,9 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,9 +23,14 @@ import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
 import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
+import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.network.UNUSED_IPV4_HOSTS
+import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingTimeoutFiller
+import com.ventouxlabs.netlens.feature.ping.engine.isValidPingHost
+import com.ventouxlabs.netlens.feature.ping.engine.replies
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
 import com.ventouxlabs.netlens.feature.ping.model.PingSummary
@@ -119,7 +127,10 @@ class PingViewModel @Inject constructor(
         savedStateHandle[OPENED_TARGET_FORM] = arrayListOf(current.host, current.mode.name, lastInitialHost.orEmpty())
     }
 
-    fun startPing(host: String, count: Int) {
+    fun startPing(typedHost: String, count: Int) {
+        val host = HostName.removeTypingSpaces(typedHost)
+        // The field shows what is pinged, which is also what History and a saved target record.
+        if (host != typedHost) onHostChange(host)
         pingJob?.cancel()
         elapsedJob?.cancel()
         watchdogJob?.cancel()
@@ -148,6 +159,13 @@ class PingViewModel @Inject constructor(
                 totalReceived = 0,
                 elapsedMs = 0,
             )
+        }
+
+        // Before the foreground service starts: stopping it again at once, before it has posted its
+        // notification, makes Android end the app.
+        if (!isValidPingHost(host)) {
+            _state.update { it.copy(isPinging = false, error = UiText.Resource(R.string.ping_error_invalid_host)) }
+            return
         }
 
         startTime = System.currentTimeMillis()
@@ -187,7 +205,7 @@ class PingViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isPinging = false,
-                            error = e.message ?: "Ping failed",
+                            error = UiText.of(e.message, R.string.ping_error_failed),
                         )
                     }
                 }
@@ -331,7 +349,7 @@ class PingViewModel @Inject constructor(
     }
 
     private suspend fun checkInterception(run: RunChecks) {
-        val intercepted = interceptionDetector.isIntercepted(run.host)
+        val intercepted = interceptionDetector.isIntercepted(run.host) || fakesPingReplies(run.host)
         if (intercepted) run.flagged = true
         // The verdict still counts for its own run, but the screen has moved on.
         if (run.sessionId != pingSessionId) return
@@ -339,6 +357,17 @@ class PingViewModel @Inject constructor(
         // At once, not with the next packet. Never after the service stopped: that would post a
         // notification nothing removes.
         if (intercepted && serviceActive) refreshNotification(run.host)
+    }
+
+    /**
+     * The detector judges a VPN by the TCP connections it completes, but what this screen shows is
+     * ICMP, which a VPN can answer without doing that. So where [host] goes into a VPN, also ping
+     * addresses nothing can hold. All of them must reply, and be carried by the VPN themselves.
+     */
+    private suspend fun fakesPingReplies(host: String): Boolean {
+        if (!interceptionDetector.routesThroughVpn(host)) return false
+        if (!UNUSED_IPV4_HOSTS.all { interceptionDetector.routesThroughVpn(it) }) return false
+        return coroutineScope { UNUSED_IPV4_HOSTS.map { async { pinger.replies(it) } }.awaitAll().all { it } }
     }
 
     /**

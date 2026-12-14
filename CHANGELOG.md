@@ -15,6 +15,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   outcome are announced to TalkBack, and copied or shared text includes the capture time.
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
+### Fixed
+- Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
+  a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
+  screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency
+  Monitor now remove spaces typed next to dots and colons.
+- The address fields of Ping, Traceroute, Port Scanner and TLS Inspector ask for the URL keyboard.
+- Ping has a second check for a VPN that makes up replies (#236). When the target goes through a VPN,
+  it also pings two reserved addresses that no device can hold. If both reply, Ping warns that replies
+  may be fake and does not save the run. Not yet tried against RethinkDNS on a device.
+
 ## [1.8.0] - 2026-12-14
 
 ### Added

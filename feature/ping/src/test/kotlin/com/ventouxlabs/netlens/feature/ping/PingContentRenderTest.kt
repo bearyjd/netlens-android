@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.core.app.ActivityOptionsCompat
 import app.cash.paparazzi.Paparazzi
+import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
 import com.ventouxlabs.netlens.feature.ping.model.PingSummary
@@ -135,6 +136,6 @@ class PingContentRenderTest {
 
     @Test
     fun `an error renders`() {
-        render(PingUiState(host = "nope.invalid", error = "Unknown host"))
+        render(PingUiState(host = "nope.invalid", error = UiText.Dynamic("Unknown host")))
     }
 }
