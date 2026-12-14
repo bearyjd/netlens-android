@@ -138,3 +138,10 @@ Expect the run to end with an error, no row in History, and a later run to work.
    [Android local-network permission](https://developer.android.com/privacy-and-security/local-network-permission)
    matrix, especially before a future target-SDK upgrade. Do not add a new manifest permission
    as part of the source-build spike.
+
+## Full-APK reproducibility, December 14
+
+Unsigned FOSS release APKs built on one host from two paths are byte-identical, including one that
+takes the iperf source from `-Piperf.srcDir`. This needed CMake path mapping, no native build ID and
+the pinned NDK on `:app`. Cross-host and F-Droid buildserver reproducibility are still unverified;
+see the [F-Droid merge request draft](../../fdroid-mr-1.8.0.md#reproducibility).

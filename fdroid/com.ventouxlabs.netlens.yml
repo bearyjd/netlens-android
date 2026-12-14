@@ -1,16 +1,17 @@
-# Historical submission reference. The live recipe is linked from:
-# https://f-droid.org/packages/com.ventouxlabs.netlens/
+# Mirror of the live fdroiddata recipe plus the proposed 1.8.0 build entry. The live file is
+# metadata/com.ventouxlabs.netlens.yml in https://gitlab.com/fdroid/fdroiddata; see
+# docs/fdroid-mr-1.8.0.md for the merge request that has not been submitted yet.
 AntiFeatures:
   NonFreeNet:
-    en-US: "Connects to third-party network services for optional, user-initiated
-      lookups: ipinfo.io (IP Info screen and, if enabled, the home screen widget's
-      public-IP display), ipwho.is (Traceroute hop geolocation), api.abuseipdb.com
-      (IP reputation lookup, requires the user's own API key), and speed.cloudflare.com
-      (Speed Test tool). All traffic is HTTPS; none of these run automatically without
-      the user opening the relevant screen or enabling the relevant widget setting.\n"
+    en-US: "Connects to third-party network services. ipinfo.io (IP Info screen and,
+      after a separate consent, the home screen widget's public-IP display), ipwho.is
+      (Traceroute hop geolocation), api.abuseipdb.com (IP reputation lookup, requires
+      the user's own API key) and speed.cloudflare.com (Speed Test) are contacted
+      when the user opens the tool; the widget refreshes on a schedule once added.
+      DNS Lookup defaults to Google Public DNS (8.8.8.8), the widget measures latency
+      over a TCP connection to 8.8.8.8:53, and the latency monitor defaults to 1.1.1.1.\n"
 Categories:
-  - Connectivity
-  - System
+  - Network Analyzer
 License: AGPL-3.0-only
 AuthorName: Ventoux Advisory Co
 AuthorEmail: privacy@ventouxadvisoryco.com
@@ -25,18 +26,49 @@ Binaries:
   https://github.com/bearyjd/netlens-android/releases/download/v%v/app-foss-release.apk
 
 Builds:
-  - versionName: 1.3.6
-    versionCode: 20
-    commit: d67d1ef5b461a7136132c8119491dae97722c6b4
+  - versionName: 1.4.0
+    versionCode: 23
+    commit: 36fddc72573823f7a7e3462877a6df8f2f930cd6
     subdir: app
     gradle:
       - foss
+
+  - versionName: 1.5.1
+    versionCode: 25
+    commit: 08bb7ee3cbcf41c47f112eedd13f46b1662e878a
+    subdir: app
+    gradle:
+      - foss
+
+  - versionName: 1.6.0
+    versionCode: 26
+    commit: 1f6c6a93e4fdacb006fbc6f12847f856112cab2a
+    subdir: app
+    gradle:
+      - foss
+
+  - versionName: 1.7.0
+    versionCode: 27
+    commit: 5f160a9ef8c16b27b84767efbf101532d9c0000a
+    subdir: app
+    gradle:
+      - foss
+
+  - versionName: 1.8.0
+    versionCode: 28
+    commit: REPLACE_WITH_THE_V1.8.0_TAG_COMMIT
+    subdir: app
+    gradle:
+      - foss
+    srclibs:
+      - iperf@acc0ed500fb2c421999948a72bb6a9e05af528d8
+    prebuild: echo "iperf.srcDir=$$iperf$$" >> ../gradle.properties
+    ndk: r27b
 
 AllowedAPKSigningKeys: 8fdfc928f8f04c6fbca94d4712a599570b5262b71897f4f576f090aa086ae2b4
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$
-UpdateCheckData: 
-  gradle.properties|netlens\.versionCode=(\d+)|gradle.properties|netlens\.versionName=(.*)
-CurrentVersion: 1.3.6
-CurrentVersionCode: 20
+UpdateCheckData: gradle.properties|netlens\.versionCode=(\d+)|.|netlens\.versionName=(.*)
+CurrentVersion: 1.8.0
+CurrentVersionCode: 28
