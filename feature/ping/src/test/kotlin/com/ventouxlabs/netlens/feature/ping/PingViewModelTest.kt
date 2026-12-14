@@ -1,6 +1,12 @@
 package com.ventouxlabs.netlens.feature.ping
 
 import kotlinx.coroutines.CompletableDeferred
+import com.ventouxlabs.netlens.core.network.UNUSED_IPV4_HOSTS
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.TestScope
+import java.io.IOException
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
@@ -1147,6 +1153,101 @@ class PingViewModelTest {
     }
 
     // ------------------------------------------------------------------------------------------
+    // A VPN that fakes ICMP without completing TCP handshakes (issue #236).
+    // ------------------------------------------------------------------------------------------
+
+    private fun unusedAddressesReply(afterMs: Long = 3_021) {
+        UNUSED_IPV4_HOSTS.forEach { address ->
+            fakePinger.flowsByHost[address] = flow {
+                delay(afterMs)
+                emit(PingResult(sequenceNumber = 1, latencyMs = afterMs.toFloat(), ttl = 64, ip = address))
+            }
+        }
+    }
+
+    private fun TestScope.pingThroughVpn() {
+        interception.throughVpn = true
+        fakePinger.results = oneReply
+        viewModel.startPing("192.168.1.250", 1)
+        testScheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `replies from addresses nothing holds flag a run the TCP check passed`() = runTest {
+        unusedAddressesReply()
+
+        pingThroughVpn()
+
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertEquals(R.string.ping_warning_vpn_answering, vpnWarning(viewModel.state.value))
+        assertTrue(viewModel.buildExportText(EXPORT_WARNING).contains(EXPORT_WARNING))
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `a VPN that leaves unused addresses silent carries no warning`() = runTest {
+        UNUSED_IPV4_HOSTS.forEach { fakePinger.flowsByHost[it] = flow { awaitCancellation() } }
+
+        pingThroughVpn()
+
+        assertNull(vpnWarning(viewModel.state.value))
+        assertEquals(1, fakePingHistoryDao.inserted.size)
+    }
+
+    @Test
+    fun `one unused address replying is not enough to flag a run`() = runTest {
+        unusedAddressesReply()
+        fakePinger.flowsByHost[UNUSED_IPV4_HOSTS.last()] = flowOf(PingResult(sequenceNumber = 1, isTimeout = true))
+
+        pingThroughVpn()
+
+        assertNull(vpnWarning(viewModel.state.value))
+        assertEquals(1, fakePingHistoryDao.inserted.size)
+    }
+
+    @Test
+    fun `a reply later than the wait for an unused address is not counted`() = runTest {
+        unusedAddressesReply(afterMs = 6_000)
+
+        pingThroughVpn()
+
+        assertNull(vpnWarning(viewModel.state.value))
+        assertEquals(1, fakePingHistoryDao.inserted.size)
+    }
+
+    @Test
+    fun `a ping of an unused address that fails is not a reply`() = runTest {
+        UNUSED_IPV4_HOSTS.forEach { fakePinger.flowsByHost[it] = flow { throw IOException("no ping") } }
+
+        pingThroughVpn()
+
+        assertNull(vpnWarning(viewModel.state.value))
+        assertNull(viewModel.state.value.error)
+        assertEquals(1, fakePingHistoryDao.inserted.size)
+    }
+
+    @Test
+    fun `no unused address is pinged when the target stays out of the VPN`() = runTest {
+        unusedAddressesReply()
+        interception.outsideVpn = setOf("192.168.1.250")
+
+        pingThroughVpn()
+
+        assertEquals(listOf("192.168.1.250"), fakePinger.hosts)
+        assertNull(vpnWarning(viewModel.state.value))
+    }
+
+    @Test
+    fun `no unused address is pinged when the VPN does not carry them`() = runTest {
+        unusedAddressesReply()
+        interception.outsideVpn = UNUSED_IPV4_HOSTS.toSet()
+
+        pingThroughVpn()
+
+        assertEquals(listOf("192.168.1.250"), fakePinger.hosts)
+        assertNull(vpnWarning(viewModel.state.value))
+    }
+
     // Fixed runs: too short for periodic checks, so checked at the start and as they end.
     // ------------------------------------------------------------------------------------------
 

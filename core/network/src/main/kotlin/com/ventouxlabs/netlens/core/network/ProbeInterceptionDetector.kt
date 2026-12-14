@@ -66,6 +66,12 @@ interface ProbeInterceptionDetector {
 }
 
 /**
+ * IPv4 addresses reserved for documentation (TEST-NET-2 and TEST-NET-3, RFC 5737). No real host holds
+ * them, so whatever answers a probe to them made the answer up.
+ */
+val UNUSED_IPV4_HOSTS: List<String> = listOf("198.51.100.254", "203.0.113.254")
+
+/**
  * [ProbeInterceptionDetector.isIntercepted] for a whole IPv4 range: true when it holds for most of
  * the range's [spreadHostAddresses], so that one host which a VPN excludes or routes specially
  * neither blocks nor passes the range. The phone's own addresses get no say: in a /30 one of the
@@ -164,11 +170,8 @@ class ProbeInterceptionDetectorImpl internal constructor(
     }
 
     internal companion object {
-        /** TEST-NET-2 and TEST-NET-3 (RFC 5737), on the port `isReachable` falls back to. */
-        val UNUSED_IPV4_ADDRESSES = listOf(
-            InetSocketAddress("198.51.100.254", 7),
-            InetSocketAddress("203.0.113.254", 7),
-        )
+        /** [UNUSED_IPV4_HOSTS] on the port `isReachable` falls back to. */
+        val UNUSED_IPV4_ADDRESSES = UNUSED_IPV4_HOSTS.map { InetSocketAddress(it, 7) }
 
         /** Two ends of the IPv6 documentation range, 2001:db8::/32 (RFC 3849). */
         val UNUSED_IPV6_ADDRESSES = listOf(

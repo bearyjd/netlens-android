@@ -10,6 +10,8 @@ class FakePinger : Pinger {
     var results: List<PingResult> = emptyList()
     var continuousResults: List<PingResult> = emptyList()
     var error: Throwable? = null
+    /** A fixed ping of one of these hosts gets this flow instead of [results]. */
+    val flowsByHost = mutableMapOf<String, Flow<PingResult>>()
     val hosts = mutableListOf<String>()
 
     /**
@@ -28,6 +30,7 @@ class FakePinger : Pinger {
 
     override fun ping(host: String, count: Int): Flow<PingResult> {
         hosts.add(host)
+        flowsByHost[host]?.let { return it }
         return flow {
             error?.let { throw it }
             results.forEach {

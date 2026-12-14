@@ -10,6 +10,9 @@ class FakeProbeInterceptionDetector : ProbeInterceptionDetector {
     /** A VPN carries the target without answering for it. An intercepting one always carries it. */
     var throughVpn: Boolean = false
 
+    /** Addresses a VPN leaves alone, whatever [throughVpn] says about the rest. */
+    var outsideVpn: Set<String> = emptySet()
+
     /** The phone's own addresses, which are never reported as intercepted or carried. */
     var ownAddresses: Set<String> = emptySet()
 
@@ -36,7 +39,7 @@ class FakeProbeInterceptionDetector : ProbeInterceptionDetector {
         routeCheckedHosts.add(host)
         onCheck()
         gate?.await()
-        return (throughVpn || intercepted) && host !in ownAddresses
+        return (throughVpn || intercepted) && host !in ownAddresses && host !in outsideVpn
     }
 
     override suspend fun staysOnThePhone(address: String): Boolean = address in ownAddresses
