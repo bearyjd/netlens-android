@@ -15,6 +15,10 @@ on:
     paths:
       - 'core/iperf/**'
       - '.github/workflows/pagesize-16k.yml'
+      # These also decide how the library is built and packaged.
+      - 'build-logic/**'
+      - 'gradle/**'
+      - 'gradle.properties'
   workflow_dispatch:
 
 concurrency:
