@@ -96,7 +96,9 @@ fun ChannelGraph(
 /** The SSID drawn over a curve: flattened, then cut to fit. `?` stands for a hidden network. */
 internal fun channelLabel(ssid: String): String {
     val name = DisplayText.flatten(ssid) ?: "?"
-    return if (name.length > 10) name.take(9) + "…" else name
+    if (name.codePointCount(0, name.length) <= 10) return name
+    // Cut between code points: take() counts UTF-16 units and can leave half a surrogate pair.
+    return name.substring(0, name.offsetByCodePoints(0, 9)) + "…"
 }
 
 private fun buildCurvePath(

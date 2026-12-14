@@ -15,6 +15,14 @@ class ChannelLabelTest {
     }
 
     @Test
+    fun `cuts between code points, not through a surrogate pair`() {
+        val emoji = "\uD83D\uDE00"
+        assertEquals("12345678$emoji\u2026", channelLabel("12345678${emoji}xx"))
+        assertEquals(emoji.repeat(9) + "\u2026", channelLabel(emoji.repeat(11)))
+        assertEquals(emoji.repeat(10), channelLabel(emoji.repeat(10)))
+    }
+
+    @Test
     fun `hidden and invisible names are a question mark`() {
         assertEquals("?", channelLabel(""))
         assertEquals("?", channelLabel("\u200B"))
