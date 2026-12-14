@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.feature.traceroute
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
 import kotlinx.coroutines.Dispatchers
@@ -277,6 +278,43 @@ class TracerouteViewModelTest {
     private val arrival = TracerouteHop(hopNumber = 1, ip = "93.184.216.34", rttMs = listOf(0.4f))
 
     @Test
+    fun `a new trace during the location lookup keeps the finished run`() = runTest {
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "203.0.113.7", rttMs = listOf(1f)))
+        geolocator.gate = CompletableDeferred()
+        viewModel.startTrace("first.example")
+        assertTrue(viewModel.state.value.isGeoLoading)
+
+        geolocator.gate = null
+        viewModel.startTrace("second.example")
+
+        assertEquals(listOf("first.example", "second.example"), historyDao.inserted.map { it.host })
+    }
+
+    @Test
+    fun `leaving during the location lookup keeps the finished run`() = runTest {
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "203.0.113.7", rttMs = listOf(1f)))
+        geolocator.gate = CompletableDeferred()
+        viewModel.startTrace("example.com")
+
+        ViewModelStore().apply { put("traceroute", viewModel) }.clear()
+
+        assertEquals(listOf("example.com"), historyDao.inserted.map { it.host })
+    }
+
+    @Test
+    fun `leaving while the run is being written still writes it`() = runTest {
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "203.0.113.7", rttMs = listOf(1f)))
+        val write = CompletableDeferred<Unit>()
+        historyDao.gate = write
+        viewModel.startTrace("example.com")
+
+        ViewModelStore().apply { put("traceroute", viewModel) }.clear()
+        write.complete(Unit)
+
+        assertEquals(listOf("example.com"), historyDao.inserted.map { it.host })
+    }
+
+    @Test
     fun `nothing is traced through a VPN that answers probes`() = runTest {
         detector.intercepted = true
         fakeTracer.hops = listOf(arrival)
@@ -361,19 +399,23 @@ private suspend fun TurbineTestContext<TracerouteUiState>.awaitStateWhere(
 
 private class FakeHopGeolocator : HopGeolocator {
     var lookups = 0
+    var gate: CompletableDeferred<Unit>? = null
 
     override suspend fun lookupAll(ips: List<String?>): Map<String, HopLocation> {
         lookups++
+        gate?.await()
         return emptyMap()
     }
 }
 
 private class FakeTracerouteHistoryDao : TracerouteHistoryDao {
     val inserted = mutableListOf<TracerouteHistoryEntry>()
+    var gate: CompletableDeferred<Unit>? = null
     override fun getRecent(limit: Int): Flow<List<TracerouteHistoryEntry>> = flowOf(emptyList())
     override fun search(query: String, limit: Int): Flow<List<TracerouteHistoryEntry>> = flowOf(emptyList())
     override suspend fun getById(id: Long): TracerouteHistoryEntry? = null
     override suspend fun insert(entry: TracerouteHistoryEntry) {
+        gate?.await()
         inserted.add(entry)
     }
     override suspend fun deleteById(id: Long) {}
