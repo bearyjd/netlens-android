@@ -2,9 +2,11 @@ package com.ventouxlabs.netlens.ui.home.latency
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ventouxlabs.netlens.R
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -80,7 +82,13 @@ class LatencyMonitorViewModel @Inject constructor(
             pinger.pingContinuous(host)
                 .catch { e ->
                     if (e is CancellationException) throw e
-                    _state.update { it.copy(error = e.message ?: "Ping failed", isRunning = false) }
+                    // The engine refuses a host with IllegalArgumentException; its message is not for display.
+                    val error = if (e is IllegalArgumentException) {
+                        UiText.Resource(R.string.latency_error_invalid_host)
+                    } else {
+                        UiText.of(e.message, R.string.latency_error_failed)
+                    }
+                    _state.update { it.copy(error = error, isRunning = false) }
                 }
                 .onCompletion {
                     rechecks.cancel()

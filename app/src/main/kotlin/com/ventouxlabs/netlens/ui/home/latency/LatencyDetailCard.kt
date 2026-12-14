@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.ventouxlabs.netlens.R
 import com.ventouxlabs.netlens.core.ui.LocalStatusColors
 import com.ventouxlabs.netlens.core.ui.Spacing
+import com.ventouxlabs.netlens.core.ui.resolve
 import com.ventouxlabs.netlens.core.ui.withTabularFigures
 import com.ventouxlabs.netlens.ui.theme.MonoFontFamily
 
@@ -69,6 +70,15 @@ fun LatencyDetailCard(
                     text = stringResource(R.string.latency_vpn_answering),
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalStatusColors.current.warn,
+                )
+                Spacer(modifier = Modifier.height(Spacing.sm))
+            }
+
+            state.error?.let { error ->
+                Text(
+                    text = error.resolve(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
                 Spacer(modifier = Modifier.height(Spacing.sm))
             }
