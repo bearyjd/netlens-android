@@ -79,6 +79,18 @@ class TracerouteViewModelTest {
     }
 
     @Test
+    fun `spaces typed after dots are removed before tracing`() = runTest {
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1", rttMs = listOf(1f)))
+        viewModel.onHostChange("example. com ")
+
+        viewModel.startTrace(viewModel.state.value.host)
+
+        assertEquals("example.com", viewModel.state.value.host)
+        assertEquals("example.com", viewModel.state.value.completedHost)
+        assertEquals(listOf("example.com"), historyDao.inserted.map { it.host })
+    }
+
+    @Test
     fun `opening a target fills the host without tracing`() = runTest {
         fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1", rttMs = listOf(1f)))
         viewModel.startTrace("example.com")

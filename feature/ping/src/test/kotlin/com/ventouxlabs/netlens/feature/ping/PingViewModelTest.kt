@@ -28,7 +28,9 @@ import kotlinx.coroutines.flow.flowOf
 import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
 import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
+import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.FakePinger
+import com.ventouxlabs.netlens.feature.ping.engine.PingerImpl
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
 import com.ventouxlabs.netlens.feature.ping.model.PingUiState
@@ -239,7 +241,7 @@ class PingViewModelTest {
 
             val finalState = awaitStateWhere { !it.isPinging && it.error != null }
             assertFalse(finalState.isPinging)
-            assertEquals("Network unreachable", finalState.error)
+            assertEquals(UiText.Dynamic("Network unreachable"), finalState.error)
             assertTrue(finalState.results.isEmpty())
         }
     }
@@ -1191,6 +1193,47 @@ class PingViewModelTest {
         viewModel.startPing("192.168.1.250", 1)
 
         assertEquals(1, interception.checkedHosts.size)
+    }
+
+    // Issue #250: some keyboards insert a space after punctuation. These two run the real
+    // engine, whose host check is what crashed the app; neither host reaches a ping process.
+    @Test
+    fun `a host the engine refuses shows an error instead of crashing`() = runTest {
+        val real = PingViewModel(PingerImpl(), fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception)
+
+        real.startPing("google com", 4)
+        testScheduler.runCurrent()
+
+        assertEquals(UiText.Resource(R.string.ping_error_invalid_host), real.state.value.error)
+        assertFalse(real.state.value.isPinging)
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `a refused host in continuous mode never starts the foreground service`() = runTest {
+        val real = PingViewModel(PingerImpl(), fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception)
+        real.onModeChanged(PingMode.CONTINUOUS)
+
+        real.startPing("google com", 4)
+        testScheduler.runCurrent()
+
+        assertEquals(UiText.Resource(R.string.ping_error_invalid_host), real.state.value.error)
+        assertFalse(real.state.value.isPinging)
+        assertFalse(fakeServiceController.startCalled)
+        assertTrue(interception.checkedHosts.isEmpty())
+    }
+
+    @Test
+    fun `spaces typed after dots are removed before pinging`() = runTest {
+        fakePinger.results = oneReply
+        viewModel.onHostChange("192. 168. 1. 1 ")
+
+        viewModel.startPing(viewModel.state.value.host, 1)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf("192.168.1.1"), fakePinger.hosts)
+        assertEquals("192.168.1.1", viewModel.state.value.host)
+        assertEquals("192.168.1.1", fakePingHistoryDao.inserted.single().host)
     }
 }
 

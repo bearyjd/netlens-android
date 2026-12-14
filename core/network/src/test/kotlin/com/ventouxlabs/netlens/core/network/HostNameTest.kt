@@ -7,6 +7,31 @@ import org.junit.jupiter.api.Test
 class HostNameTest {
 
     @Test
+    fun `spaces a keyboard adds around dots and colons are removed`() {
+        assertEquals("google.com", HostName.removeTypingSpaces(" google. com "))
+        assertEquals("192.168.1.1", HostName.removeTypingSpaces("192. 168. 1. 1"))
+        assertEquals("nas.local.", HostName.removeTypingSpaces("nas . local. "))
+        assertEquals("fe80::1", HostName.removeTypingSpaces("fe80: : 1"))
+        // A no-break space, which some keyboards use.
+        assertEquals("google.com", HostName.removeTypingSpaces("google.\u00A0com"))
+    }
+
+    @Test
+    fun `no-break spaces at either end are trimmed`() {
+        // Java's Character.isWhitespace is false for these; Kotlin's trim() removes them all the same.
+        listOf("\u00A0", "\u2007", "\u202F").forEach { space ->
+            assertEquals("google.com", HostName.removeTypingSpaces("${space}google.com$space"))
+            assertEquals("google.com", HostName.removeTypingSpaces(" $space google.com $space "))
+        }
+    }
+
+    @Test
+    fun `words are not joined into a different host`() {
+        assertEquals("google com", HostName.removeTypingSpaces("google com"))
+        assertEquals("192.168.1.1 0", HostName.removeTypingSpaces("192.168.1.1 0"))
+    }
+
+    @Test
     fun `ordinary hostnames and ipv4 literals survive`() {
         listOf("nas", "nas.local", "printer-1.lan", "192.168.1.10", "example.com.").forEach {
             assertEquals(it, HostName.sanitize(it), "$it should be accepted unchanged")

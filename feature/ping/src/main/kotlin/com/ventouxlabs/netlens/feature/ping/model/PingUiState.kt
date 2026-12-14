@@ -1,13 +1,14 @@
 package com.ventouxlabs.netlens.feature.ping.model
 
 import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
+import com.ventouxlabs.netlens.core.ui.UiText
 
 data class PingUiState(
     val host: String = "",
     val results: List<PingResult> = emptyList(),
     val summary: PingSummary? = null,
     val isPinging: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val mode: PingMode = PingMode.FIXED,
     val totalSent: Int = 0,
     val totalReceived: Int = 0,

@@ -20,9 +20,12 @@ import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
 import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
+import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingTimeoutFiller
+import com.ventouxlabs.netlens.feature.ping.engine.isValidPingHost
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
 import com.ventouxlabs.netlens.feature.ping.model.PingSummary
@@ -119,7 +122,10 @@ class PingViewModel @Inject constructor(
         savedStateHandle[OPENED_TARGET_FORM] = arrayListOf(current.host, current.mode.name, lastInitialHost.orEmpty())
     }
 
-    fun startPing(host: String, count: Int) {
+    fun startPing(typedHost: String, count: Int) {
+        val host = HostName.removeTypingSpaces(typedHost)
+        // The field shows what is pinged, which is also what History and a saved target record.
+        if (host != typedHost) onHostChange(host)
         pingJob?.cancel()
         elapsedJob?.cancel()
         watchdogJob?.cancel()
@@ -148,6 +154,13 @@ class PingViewModel @Inject constructor(
                 totalReceived = 0,
                 elapsedMs = 0,
             )
+        }
+
+        // Before the foreground service starts: stopping it again at once, before it has posted its
+        // notification, makes Android end the app.
+        if (!isValidPingHost(host)) {
+            _state.update { it.copy(isPinging = false, error = UiText.Resource(R.string.ping_error_invalid_host)) }
+            return
         }
 
         startTime = System.currentTimeMillis()
@@ -187,7 +200,7 @@ class PingViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isPinging = false,
-                            error = e.message ?: "Ping failed",
+                            error = UiText.of(e.message, R.string.ping_error_failed),
                         )
                     }
                 }
