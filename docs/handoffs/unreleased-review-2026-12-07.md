@@ -66,7 +66,8 @@ None of these has been decided as blocking 1.8.0 or deferred; the maintainer dec
 - **Phone checks for later merges:** Wi-Fi scan freshness (#282,
   [task 0105](../etat-major/tasks/netlens/0105-verify-refresh-feedback-on-a-phone.md)), the CSV share
   and layout (#281), the address-field crash fix and URL keyboard (#283), and the VPN ping check
-  against RethinkDNS (#285).
+  against RethinkDNS (#285). Also the DNS details view with Copy and Share (#290), and one LAN
+  Throughput run on a build that contains #280.
 - **PR #286** (Ping gap and recovery labels, feature 0091) is open and deliberately unmerged: the
   [decision record](../etat-major/decisions/0091-ping-gap-recovery-evidence.md) says postponed.
 
