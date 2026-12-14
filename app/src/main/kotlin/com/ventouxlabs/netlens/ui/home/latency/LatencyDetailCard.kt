@@ -25,7 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -188,8 +188,8 @@ private fun ConfigDialog(
     onDismiss: () -> Unit,
     onSave: (host: String, thresholdMs: Int) -> Unit,
 ) {
-    var host by remember { mutableStateOf(initialHost) }
-    var thresholdSlider by remember {
+    var host by rememberSaveable { mutableStateOf(initialHost) }
+    var thresholdSlider by rememberSaveable {
         mutableFloatStateOf(initialThresholdMs.toFloat().coerceIn(50f, 1000f))
     }
 

@@ -39,7 +39,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Ping, Traceroute and Port Scanner accept a fully qualified name that ends in a dot, such as
   `nas.local.`. Latency Monitor accepts it too.
 - The home screen's Latency Monitor now shows an error when it refuses the host or cannot start the
-  ping.
+  ping, and when the ping stops without a reply, as it does for a name that does not resolve. These
+  errors no longer include the system's own message.
+- The Latency Monitor's settings keep the typed host and alert threshold when the screen is rotated.
 - A continuous ping started from the notification permission prompt keeps its host if the screen is
   rotated while the prompt is open.
 - Traceroute reads each hop's address from the output of Android's `ping` correctly. It now stops at
