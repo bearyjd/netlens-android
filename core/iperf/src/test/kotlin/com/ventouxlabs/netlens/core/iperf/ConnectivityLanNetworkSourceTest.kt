@@ -75,13 +75,15 @@ class ConnectivityLanNetworkSourceTest {
     @Test
     fun `a default VPN is reported, and its Wi-Fi transport is not taken for the Wi-Fi link`() {
         // A VPN over Wi-Fi carries both transports; its tunnel address must not count as the LAN.
-        network(
+        val vpn = network(
             ConnectivityManager.TYPE_VPN,
             listOf(NetworkCapabilities.TRANSPORT_VPN, NetworkCapabilities.TRANSPORT_WIFI),
             "100.64.0.2" to 32,
         )
         val wifi = network(ConnectivityManager.TYPE_WIFI, listOf(NetworkCapabilities.TRANSPORT_WIFI), "10.0.0.7" to 16)
         makeDefault(ConnectivityManager.TYPE_VPN)
+        // Unless the VPN comes first, picking the first Wi-Fi transport would pass this test too.
+        assertEquals(vpn, connectivity.allNetworks.first())
 
         val snapshot = source.snapshot()
 
