@@ -17,7 +17,8 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
     constructor() : this(::runPingProcess)
 
     private companion object {
-        val HOST_PATTERN = Regex("^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\$")
+        // One trailing dot marks a fully qualified name; a number with one is not a name.
+        val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
         // iputils prints the source as "1.2.3.4" or "name (1.2.3.4)", with a colon after it on
         // Android and without one in newer releases.
         val REPLY_REGEX = Regex(
