@@ -1,6 +1,6 @@
 # NetLens Privacy Policy
 
-_Last updated: 2026-12-07_
+_Last updated: 2026-12-14_
 
 NetLens ("the app") is a network diagnostics toolkit for Android. This policy
 explains what data the app accesses, what it does with it, and what it never
@@ -15,9 +15,9 @@ does.
 - Scan results, history, and settings are stored on your device, not synced to
   a NetLens server. Information can leave the device through a diagnostic
   request or when you choose to export or share it.
-- Some tools make direct network requests to third-party services at your
-  request (see below) — these go straight from your device to that service,
-  never through NetLens's developer.
+- Some tools, and a scheduled background refresh, make direct network requests
+  to third-party services (see below) — these go straight from your device to
+  that service, never through NetLens's developer.
 
 ## Data stored on your device
 
@@ -25,6 +25,12 @@ NetLens stores the following locally, using Android's app storage:
 
 - Scan history and results (ping, traceroute, DNS, LAN scan, port scan, and
   other tool history)
+- LAN Throughput history (from version 1.8.0): for each completed test, the time,
+  the local IPv4 address and port of the iPerf3 server you entered, the
+  direction, the requested and measured duration, the bytes transferred, and the
+  speed. Cancelled, failed and refused tests are not saved.
+- A network change log (connectivity events such as Wi-Fi or cellular going up
+  or down)
 - Discovered LAN device inventory (IP/MAC address, hostname, vendor — from
   your own local network)
 - Saved LAN snapshots, including optional scan coordinates, and saved Wi-Fi
@@ -33,13 +39,17 @@ NetLens stores the following locally, using Android's app storage:
 - Endpoint Monitor targets and their uptime/latency history
 - Wake-on-LAN target list
 - App settings (theme, widget configuration)
-- In the unreleased build, up to 200 device alerts, including the device name,
+- From version 1.8.0, up to 200 device alerts, including the device name,
   address and vendor at the time of the alert. Deleting the corresponding device
   removes its alerts.
 
-Exports may include details from the selected result. The unreleased Connection
-Diagnosis report includes only the previewed check results and omits Wi-Fi names
-and IP addresses.
+History entries (including saved LAN scans and LAN Throughput results) and
+network change log events older than 90 days are deleted when the app's process
+starts. You can also clear all history from the History screen.
+
+Exports may include details from the selected result. The Connection Diagnosis
+report (from version 1.8.0) includes only the previewed check results and omits
+Wi-Fi names and IP addresses.
 
 Uninstalling the app deletes this data. NetLens has no server component and
 no account system, so there is nothing for the developer to retain after
@@ -52,30 +62,37 @@ uninstall.
 | Internet / network state | Every network diagnostic tool needs to make network requests and read connectivity state to function. |
 | Access Wi-Fi state / change Wi-Fi state / change Wi-Fi multicast state | Wi-Fi Analyzer, mDNS Browser, and LAN Scan need to read Wi-Fi state and enable multicast to discover devices and services on your local network. |
 | Access fine location | Android gates Wi-Fi and cellular details behind this permission. LAN Scan also lets you explicitly attach a location to a scan. NetLens does not track your location in the background. |
-| Post notifications | Used for optional alerts — e.g. a continuous ping finishing, or a new device appearing during LAN Scan — only if you enable them. |
+| Post notifications | Used for the status of a running continuous ping, and for alerts when a new device appears on your network — only if you allow notifications. |
 | Foreground service | Keeps a continuous ping running reliably while you have the app open. |
 
 ## Third-party network requests
 
 A few tools connect to third-party services to do their job. Most run only when
-you open the relevant screen. The home-screen widget refreshes on a schedule once
-you add it: it opens a TCP connection to Google Public DNS (8.8.8.8, port 53) to
-measure latency, and fetches your public IP from ipinfo.io only after you grant
-its consent. DNS Lookup uses 8.8.8.8 as its default resolver, and the latency
-monitor pings 1.1.1.1 (Cloudflare) by default; both can be changed.
+you open the relevant screen. The exception is the widget refresh: once you have
+opened the app, it is scheduled about every 30 minutes while a network is
+connected, whether or not you have added a home-screen widget. It measures
+latency to Google Public DNS (8.8.8.8) with a ping and a TCP connection to port
+53. If you have allowed the IPinfo lookup (on the IP Info screen or in widget
+settings), it also fetches your public IP from ipinfo.io. DNS Lookup uses
+8.8.8.8 as its default resolver, and the latency monitor pings 1.1.1.1
+(Cloudflare) by default; both can be changed.
 
-- **ipinfo.io** — IP Info screen, and (if you enable it) the home-screen
-  widget's public-IP display
+- **ipinfo.io** — IP Info screen, and (once you have allowed it) the widget
+  refresh that supplies the home-screen widget's public-IP display
 - **ipwho.is** — Traceroute hop geolocation
 - **api.abuseipdb.com** — IP reputation lookup (only if you supply your own
   API key)
 - **speed.cloudflare.com** — Speed Test tool
 - **whois.iana.org**, then the registry WHOIS server it refers to — WHOIS tool
-- **www.google.com:443** — the unreleased Connection Diagnosis tool's optional
-  endpoint check. Only **Run endpoint check** sends a hostname lookup via the
-  app's default network and attempts a TLS handshake with Google. It does not
-  request a web page or upload the report. The separate **Check connection**
-  action reads Android's network state without sending a probe.
+- **www.google.com:443** — the Connection Diagnosis tool's optional endpoint
+  check (from version 1.8.0). Only **Run endpoint check** sends a hostname
+  lookup via the app's default network and attempts a TLS handshake with Google.
+  It does not request a web page or upload the report. The separate **Check
+  connection** action reads Android's network state without sending a probe.
+
+LAN Throughput (from version 1.8.0) contacts no third party. A test sends
+generated data between your phone and the iPerf3 server you enter, which must be
+a private address on the Wi-Fi network you are connected to.
 
 Requests go directly from your device to the destination. A service may see the
 source IP address and data required for the diagnostic you chose. NetLens's
@@ -90,8 +107,8 @@ via Google Play Billing to unlock share/export features. Purchase processing,
 payment details, and receipt validation are handled entirely by Google Play —
 NetLens never sees your payment information. The app only stores whether you
 have an active purchase, encrypted, on your device, so it can unlock Pro
-features locally. (The open-source FOSS build, which you build from source, has Pro features on by
-default and has no Play Billing.)
+features locally. (The open-source FOSS build has Pro features on by default and
+has no Play Billing.)
 
 ## What NetLens does not do
 
