@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.flowOf
 import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
 import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
+import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.FakePinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingerImpl
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
@@ -240,7 +241,7 @@ class PingViewModelTest {
 
             val finalState = awaitStateWhere { !it.isPinging && it.error != null }
             assertFalse(finalState.isPinging)
-            assertEquals("Network unreachable", finalState.error)
+            assertEquals(UiText.Dynamic("Network unreachable"), finalState.error)
             assertTrue(finalState.results.isEmpty())
         }
     }
@@ -1203,7 +1204,7 @@ class PingViewModelTest {
         real.startPing("google com", 4)
         testScheduler.runCurrent()
 
-        assertNotNull(real.state.value.error)
+        assertEquals(UiText.Resource(R.string.ping_error_invalid_host), real.state.value.error)
         assertFalse(real.state.value.isPinging)
         assertTrue(fakePingHistoryDao.inserted.isEmpty())
     }
@@ -1216,7 +1217,7 @@ class PingViewModelTest {
         real.startPing("google com", 4)
         testScheduler.runCurrent()
 
-        assertNotNull(real.state.value.error)
+        assertEquals(UiText.Resource(R.string.ping_error_invalid_host), real.state.value.error)
         assertFalse(real.state.value.isPinging)
         assertFalse(fakeServiceController.startCalled)
         assertTrue(interception.checkedHosts.isEmpty())

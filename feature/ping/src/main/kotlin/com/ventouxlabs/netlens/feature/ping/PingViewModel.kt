@@ -22,9 +22,9 @@ import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
 import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingTimeoutFiller
-import com.ventouxlabs.netlens.feature.ping.engine.INVALID_PING_HOST
 import com.ventouxlabs.netlens.feature.ping.engine.isValidPingHost
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
@@ -159,7 +159,7 @@ class PingViewModel @Inject constructor(
         // Before the foreground service starts: stopping it again at once, before it has posted its
         // notification, makes Android end the app.
         if (!isValidPingHost(host)) {
-            _state.update { it.copy(isPinging = false, error = INVALID_PING_HOST) }
+            _state.update { it.copy(isPinging = false, error = UiText.Resource(R.string.ping_error_invalid_host)) }
             return
         }
 
@@ -200,7 +200,7 @@ class PingViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isPinging = false,
-                            error = e.message ?: "Ping failed",
+                            error = UiText.of(e.message, R.string.ping_error_failed),
                         )
                     }
                 }

@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.ResultActions
+import com.ventouxlabs.netlens.core.ui.resolve
 import com.ventouxlabs.netlens.core.ui.StatItem
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
 import com.ventouxlabs.netlens.core.ui.withTabularFigures
@@ -315,7 +316,7 @@ internal fun PingContent(
         state.error?.let { error ->
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = error,
+                text = error.resolve(),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
             )
