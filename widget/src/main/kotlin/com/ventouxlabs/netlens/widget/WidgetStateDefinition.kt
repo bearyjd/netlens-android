@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.widget
 
+import com.ventouxlabs.netlens.core.network.DisplayText
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -88,7 +89,9 @@ fun Preferences.toWidgetState(): WidgetState = WidgetState(
     topIssue = this[WidgetStateDefinition.TOP_ISSUE].orEmpty(),
     topIssueId = this[WidgetStateDefinition.TOP_ISSUE_ID].orEmpty(),
     isConnected = this[WidgetStateDefinition.IS_CONNECTED] ?: false,
-    ssid = this[WidgetStateDefinition.SSID],
+    // Chosen by whoever runs the access point. Cleaned on read, which also covers a stored name.
+    // A name with nothing printable still means Wi-Fi: null here is drawn as mobile data.
+    ssid = this[WidgetStateDefinition.SSID]?.let { DisplayText.flatten(it) ?: "Wi-Fi" },
     encryptionType = this[WidgetStateDefinition.ENCRYPTION_TYPE].orEmpty(),
     isEncryptionSecure = this[WidgetStateDefinition.IS_ENCRYPTION_SECURE] ?: true,
     publicIp = this[WidgetStateDefinition.PUBLIC_IP].orEmpty(),
