@@ -33,6 +33,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   shared or copied survey are kept to one line. A long name cut short on the channel graph no
   longer splits a character in two, and neither does a long survey or spot name cut short when it is
   saved; an emoji built from several characters can still be shortened.
+- **Open-source notices** now include the NetBSD Foundation notice from the iperf source, which
+  iperf's own license file does not carry.
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
   screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency
