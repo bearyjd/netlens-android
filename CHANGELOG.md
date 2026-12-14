@@ -36,6 +36,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Ping has a second check for a VPN that makes up replies (#236). When the target goes through a VPN,
   it also pings two reserved addresses that no device can hold. If both reply, Ping warns that replies
   may be fake and does not save the run. Not yet tried against RethinkDNS on a device.
+- Traceroute reads each hop's address from the output of Android's `ping` correctly. It now stops at
+  the destination instead of probing on to hop 30, and shows numeric addresses, so hop locations can
+  be found. A finished trace is now kept in History even if you leave or start another while
+  locations are still loading. `ping` no longer looks up router names, and only a public IP address is ever sent to the
+  location lookup. Not yet tried on a phone.
 
 ## [1.8.0] - 2026-12-14
 
