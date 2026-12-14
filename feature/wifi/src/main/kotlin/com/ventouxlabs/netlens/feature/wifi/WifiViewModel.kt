@@ -12,10 +12,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.feature.wifi.engine.ChannelCalculator
 import com.ventouxlabs.netlens.feature.wifi.engine.WifiScanner
+import com.ventouxlabs.netlens.feature.wifi.model.RefreshStatus
 import com.ventouxlabs.netlens.feature.wifi.model.WifiBand
 import com.ventouxlabs.netlens.feature.wifi.model.WifiNetwork
+import com.ventouxlabs.netlens.feature.wifi.model.WifiScanSnapshot
 import com.ventouxlabs.netlens.feature.wifi.model.WifiTab
 import com.ventouxlabs.netlens.feature.wifi.model.WifiUiState
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -33,10 +38,7 @@ class WifiViewModel @Inject constructor(
         if (!_state.value.permissionGranted) return
 
         _state.update {
-            it.copy(
-                isScanning = true,
-                error = null,
-            )
+            it.copy(refreshStatus = RefreshStatus.RUNNING, refreshId = it.refreshId + 1)
         }
 
         viewModelScope.launch {
@@ -47,25 +49,35 @@ class WifiViewModel @Inject constructor(
                 }
         }
 
+        // The previous collection is still listening for platform scans; keep only one receiver.
+        scanJob?.cancel()
         scanJob = viewModelScope.launch {
             wifiScanner.scan()
-                .catch { e ->
-                    _state.update {
-                        it.copy(
-                            isScanning = false,
-                            error = e.message ?: "Scan failed",
-                        )
-                    }
-                }
-                .collect { networks ->
-                    _state.update {
-                        it.copy(
-                            networks = networks.sortedByDescending { n -> n.level },
-                            isScanning = false,
-                            lastScanTimestamp = System.currentTimeMillis(),
-                        )
-                    }
-                }
+                .catch { onScanError() }
+                .collect(::onSnapshot)
+        }
+    }
+
+    private fun onSnapshot(snapshot: WifiScanSnapshot) {
+        _state.update { current ->
+            val adopted = current.copy(
+                networks = snapshot.networks.sortedByDescending { it.level },
+                capturedAtMs = snapshot.capturedAtMs,
+            )
+            when {
+                snapshot.refreshed -> adopted.copy(refreshStatus = RefreshStatus.SUCCEEDED)
+                // A failed scan nobody here asked for says nothing about the refresh on screen.
+                !current.isScanning -> current
+                // Cached results already on screen keep their original capture time.
+                current.networks.isNotEmpty() -> current.copy(refreshStatus = RefreshStatus.FAILED)
+                else -> adopted.copy(refreshStatus = RefreshStatus.FAILED)
+            }
+        }
+    }
+
+    private fun onScanError() {
+        _state.update {
+            if (it.isScanning) it.copy(refreshStatus = RefreshStatus.FAILED) else it
         }
     }
 
@@ -104,6 +116,15 @@ class WifiViewModel @Inject constructor(
         }
 
         sb.appendLine("Networks found: ${current.networks.size}")
+        if (current.networks.isNotEmpty()) {
+            val captured = current.capturedAtMs?.let {
+                SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(it))
+            } ?: "time unknown"
+            sb.appendLine("Captured: $captured")
+            if (current.showsEarlierResults) {
+                sb.appendLine("Earlier results: no successful refresh since they were captured")
+            }
+        }
 
         val grouped = current.networks.groupBy { ChannelCalculator.bandForFrequency(it.frequency) }
 
