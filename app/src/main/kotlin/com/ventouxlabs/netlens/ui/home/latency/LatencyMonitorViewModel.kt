@@ -3,6 +3,7 @@ package com.ventouxlabs.netlens.ui.home.latency
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
+import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -39,7 +41,8 @@ class LatencyMonitorViewModel @Inject constructor(
         viewModelScope.launch {
             combine(
                 preferences.latencyMonitorEnabled,
-                preferences.latencyMonitorHost,
+                // Also on the way out: earlier versions saved the typed spaces (issue #250).
+                preferences.latencyMonitorHost.map(HostName::removeTypingSpaces),
                 preferences.latencyAlertThresholdMs,
                 _isPaused,
             ) { enabled, host, threshold, paused ->
@@ -163,7 +166,7 @@ class LatencyMonitorViewModel @Inject constructor(
 
     fun saveConfig(host: String, thresholdMs: Int) {
         viewModelScope.launch {
-            preferences.setLatencyMonitorHost(host)
+            preferences.setLatencyMonitorHost(HostName.removeTypingSpaces(host))
             preferences.setLatencyAlertThresholdMs(thresholdMs)
             _state.update { it.copy(isConfiguring = false) }
         }

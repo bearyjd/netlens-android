@@ -1,6 +1,12 @@
 package com.ventouxlabs.netlens.feature.ping
 
 import kotlinx.coroutines.CompletableDeferred
+import com.ventouxlabs.netlens.core.network.UNUSED_IPV4_HOSTS
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.test.TestScope
+import java.io.IOException
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
@@ -28,7 +34,9 @@ import kotlinx.coroutines.flow.flowOf
 import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
 import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
+import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.FakePinger
+import com.ventouxlabs.netlens.feature.ping.engine.PingerImpl
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
 import com.ventouxlabs.netlens.feature.ping.model.PingUiState
@@ -239,7 +247,7 @@ class PingViewModelTest {
 
             val finalState = awaitStateWhere { !it.isPinging && it.error != null }
             assertFalse(finalState.isPinging)
-            assertEquals("Network unreachable", finalState.error)
+            assertEquals(UiText.Dynamic("Network unreachable"), finalState.error)
             assertTrue(finalState.results.isEmpty())
         }
     }
@@ -1145,6 +1153,101 @@ class PingViewModelTest {
     }
 
     // ------------------------------------------------------------------------------------------
+    // A VPN that fakes ICMP without completing TCP handshakes (issue #236).
+    // ------------------------------------------------------------------------------------------
+
+    private fun unusedAddressesReply(afterMs: Long = 3_021) {
+        UNUSED_IPV4_HOSTS.forEach { address ->
+            fakePinger.flowsByHost[address] = flow {
+                delay(afterMs)
+                emit(PingResult(sequenceNumber = 1, latencyMs = afterMs.toFloat(), ttl = 64, ip = address))
+            }
+        }
+    }
+
+    private fun TestScope.pingThroughVpn() {
+        interception.throughVpn = true
+        fakePinger.results = oneReply
+        viewModel.startPing("192.168.1.250", 1)
+        testScheduler.advanceUntilIdle()
+    }
+
+    @Test
+    fun `replies from addresses nothing holds flag a run the TCP check passed`() = runTest {
+        unusedAddressesReply()
+
+        pingThroughVpn()
+
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertEquals(R.string.ping_warning_vpn_answering, vpnWarning(viewModel.state.value))
+        assertTrue(viewModel.buildExportText(EXPORT_WARNING).contains(EXPORT_WARNING))
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `a VPN that leaves unused addresses silent carries no warning`() = runTest {
+        UNUSED_IPV4_HOSTS.forEach { fakePinger.flowsByHost[it] = flow { awaitCancellation() } }
+
+        pingThroughVpn()
+
+        assertNull(vpnWarning(viewModel.state.value))
+        assertEquals(1, fakePingHistoryDao.inserted.size)
+    }
+
+    @Test
+    fun `one unused address replying is not enough to flag a run`() = runTest {
+        unusedAddressesReply()
+        fakePinger.flowsByHost[UNUSED_IPV4_HOSTS.last()] = flowOf(PingResult(sequenceNumber = 1, isTimeout = true))
+
+        pingThroughVpn()
+
+        assertNull(vpnWarning(viewModel.state.value))
+        assertEquals(1, fakePingHistoryDao.inserted.size)
+    }
+
+    @Test
+    fun `a reply later than the wait for an unused address is not counted`() = runTest {
+        unusedAddressesReply(afterMs = 6_000)
+
+        pingThroughVpn()
+
+        assertNull(vpnWarning(viewModel.state.value))
+        assertEquals(1, fakePingHistoryDao.inserted.size)
+    }
+
+    @Test
+    fun `a ping of an unused address that fails is not a reply`() = runTest {
+        UNUSED_IPV4_HOSTS.forEach { fakePinger.flowsByHost[it] = flow { throw IOException("no ping") } }
+
+        pingThroughVpn()
+
+        assertNull(vpnWarning(viewModel.state.value))
+        assertNull(viewModel.state.value.error)
+        assertEquals(1, fakePingHistoryDao.inserted.size)
+    }
+
+    @Test
+    fun `no unused address is pinged when the target stays out of the VPN`() = runTest {
+        unusedAddressesReply()
+        interception.outsideVpn = setOf("192.168.1.250")
+
+        pingThroughVpn()
+
+        assertEquals(listOf("192.168.1.250"), fakePinger.hosts)
+        assertNull(vpnWarning(viewModel.state.value))
+    }
+
+    @Test
+    fun `no unused address is pinged when the VPN does not carry them`() = runTest {
+        unusedAddressesReply()
+        interception.outsideVpn = UNUSED_IPV4_HOSTS.toSet()
+
+        pingThroughVpn()
+
+        assertEquals(listOf("192.168.1.250"), fakePinger.hosts)
+        assertNull(vpnWarning(viewModel.state.value))
+    }
+
     // Fixed runs: too short for periodic checks, so checked at the start and as they end.
     // ------------------------------------------------------------------------------------------
 
@@ -1191,6 +1294,47 @@ class PingViewModelTest {
         viewModel.startPing("192.168.1.250", 1)
 
         assertEquals(1, interception.checkedHosts.size)
+    }
+
+    // Issue #250: some keyboards insert a space after punctuation. These two run the real
+    // engine, whose host check is what crashed the app; neither host reaches a ping process.
+    @Test
+    fun `a host the engine refuses shows an error instead of crashing`() = runTest {
+        val real = PingViewModel(PingerImpl(), fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception)
+
+        real.startPing("google com", 4)
+        testScheduler.runCurrent()
+
+        assertEquals(UiText.Resource(R.string.ping_error_invalid_host), real.state.value.error)
+        assertFalse(real.state.value.isPinging)
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `a refused host in continuous mode never starts the foreground service`() = runTest {
+        val real = PingViewModel(PingerImpl(), fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception)
+        real.onModeChanged(PingMode.CONTINUOUS)
+
+        real.startPing("google com", 4)
+        testScheduler.runCurrent()
+
+        assertEquals(UiText.Resource(R.string.ping_error_invalid_host), real.state.value.error)
+        assertFalse(real.state.value.isPinging)
+        assertFalse(fakeServiceController.startCalled)
+        assertTrue(interception.checkedHosts.isEmpty())
+    }
+
+    @Test
+    fun `spaces typed after dots are removed before pinging`() = runTest {
+        fakePinger.results = oneReply
+        viewModel.onHostChange("192. 168. 1. 1 ")
+
+        viewModel.startPing(viewModel.state.value.host, 1)
+        testScheduler.runCurrent()
+
+        assertEquals(listOf("192.168.1.1"), fakePinger.hosts)
+        assertEquals("192.168.1.1", viewModel.state.value.host)
+        assertEquals("192.168.1.1", fakePingHistoryDao.inserted.single().host)
     }
 }
 
