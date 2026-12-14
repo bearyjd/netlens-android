@@ -6,7 +6,9 @@ import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -475,6 +477,24 @@ class TracerouteViewModelTest {
         fakeTracer.hops = listOf(arrival)
         viewModel.startTrace("example.com")
         assertFalse(viewModel.state.value.pingFailed)
+    }
+
+    @Test
+    fun `a ping that fails after Stop neither shows an error nor saves the run`() = runTest {
+        // Queued, so that the trace's job exists by the time Stop is tapped.
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val stopped = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, SavedStateHandle())
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1"))
+        fakeTracer.beforeCompletion = {
+            stopped.stopTrace()
+            throw PingFailedException("ping: unknown host slow.example")
+        }
+
+        stopped.startTrace("slow.example")
+        advanceUntilIdle()
+
+        assertFalse(stopped.state.value.pingFailed)
+        assertTrue(historyDao.inserted.isEmpty())
     }
 
     @Test

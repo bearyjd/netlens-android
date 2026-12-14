@@ -78,6 +78,8 @@ class TracerImplParsingTest {
             "From 203.0.113.7: icmp_seq=1 Destination Net Unreachable        | 203.0.113.7",
             "From 203.0.113.7 icmp_seq=1 Destination Host Unreachable        | 203.0.113.7",
             "From 203.0.113.7: icmp_seq=1 Packet filtered                    | 203.0.113.7",
+            "From 203.0.113.7 icmp_seq=1 Destination Port Unreachable        | 203.0.113.7",
+            "From 203.0.113.7 icmp_seq=1 Destination Protocol Unreachable    | 203.0.113.7",
             "From 203.0.113.7: icmp_seq=1 Destination Host Prohibited        | 203.0.113.7",
             "From 2001:db8::7 icmp_seq=1 Destination unreachable: No route   | 2001:db8::7",
         ],

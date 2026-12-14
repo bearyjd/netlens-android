@@ -8,6 +8,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,6 +102,8 @@ class TracerouteViewModel @Inject constructor(
                 }
                 tracer.trace(host)
                     .catch { e ->
+                        // A blocking ping can fail after the trace was stopped or replaced.
+                        if (!currentCoroutineContext().isActive) return@catch
                         failed = true
                         _state.update {
                             if (e is PingFailedException) {
@@ -112,6 +115,7 @@ class TracerouteViewModel @Inject constructor(
                     }
                     .onCompletion { cause ->
                         if (run == currentRun) _state.update { it.copy(isTracing = false) }
+                        if (!currentCoroutineContext().isActive) return@onCompletion
                         // Read now: a new trace replaces the state while the check below runs.
                         val hops = _state.value.hops
                         if (cause != null || hops.isEmpty()) return@onCompletion

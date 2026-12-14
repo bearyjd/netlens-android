@@ -31,7 +31,7 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
         // A router, or the phone itself, saying the probe can go no further. The last form is IPv6's.
         val UNREACHABLE_REGEX = Regex(
             """^From (.+?)\s+icmp_seq=\d+\s+""" +
-                """(?:Destination (?:Net|Host) (?:Unreachable|Prohibited|Unknown)|Packet filtered|Destination unreachable:)""",
+                """(?:Destination (?:Net|Host|Port|Protocol) (?:Unreachable|Prohibited|Unknown)|Packet filtered|Destination unreachable:)""",
             RegexOption.MULTILINE,
         )
         // ping's first line once it has an address to probe.
