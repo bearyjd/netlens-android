@@ -20,7 +20,11 @@ import org.xbill.DNS.Record
 import org.xbill.DNS.SOARecord
 import org.xbill.DNS.Section
 import org.xbill.DNS.TXTRecord
+import java.io.IOException
 import java.net.InetAddress
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import java.util.concurrent.TimeoutException
 
 class DnsResponseMapperTest {
 
@@ -61,6 +65,26 @@ class DnsResponseMapperTest {
     }
 
     @Test
+    fun `NXDOMAIN behind a CNAME blames the alias target, not the queried name`() {
+        val result = map(message(Rcode.NXDOMAIN, answers = listOf(CNAMERecord(name, DClass.IN, 60, edge))))
+
+        assertEquals(DnsText(R.string.dns_summary_alias_nxdomain, listOf(7L)), result.summary())
+    }
+
+    @Test
+    fun `only a timeout reads as no response`() {
+        fun summaryOf(cause: Exception) =
+            DnsResponseMapper.transportError(DnsRecordType.A, "192.0.2.53", 7, cause).summary()
+        val timeout = DnsText(R.string.dns_summary_no_response, listOf("192.0.2.53", 7L))
+
+        assertEquals(timeout, summaryOf(SocketTimeoutException("Query timed out")))
+        assertEquals(timeout, summaryOf(IOException("Timed out while trying to resolve", TimeoutException())))
+        val failed = DnsText(R.string.dns_summary_query_failed, listOf(7L))
+        assertEquals(failed, summaryOf(UnknownHostException("resolver.invalid")))
+        assertEquals(failed, summaryOf(IOException("Error parsing message")))
+    }
+
+    @Test
     fun `no data is told apart from NXDOMAIN`() {
         val result = map(message(authority = listOf(soa)))
 
@@ -75,7 +99,7 @@ class DnsResponseMapperTest {
 
         assertEquals(listOf("CNAME", "A"), result.answers.map { it.typeLabel })
         assertEquals("edge.example.net.", result.answers.first().value)
-        assertEquals(listOf("192.0.2.1"), result.requestedRecords.map { it.value })
+        assertEquals(listOf("192.0.2.1"), result.requestedValues)
         assertEquals(DnsText(R.string.dns_summary_ok, listOf(7L)), result.summary())
     }
 
@@ -123,5 +147,6 @@ class DnsResponseMapperTest {
         assertEquals(5, result.omittedAnswers)
         assertEquals(cap, result.authority.size)
         assertEquals(5, result.omittedAuthority)
+        assertEquals(cap + 5, result.requestedValues.size)
     }
 }

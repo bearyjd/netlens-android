@@ -22,8 +22,10 @@
     <string name="dns_summary_ok">NOERROR · %1$d ms</string>
     <string name="dns_summary_no_data">No %1$s record (NOERROR) · %2$d ms</string>
     <string name="dns_summary_nxdomain">Name does not exist (NXDOMAIN) · %1$d ms</string>
+    <string name="dns_summary_alias_nxdomain">The alias target does not exist (NXDOMAIN) · %1$d ms</string>
     <string name="dns_summary_rcode">Resolver returned %1$s · %2$d ms</string>
     <string name="dns_summary_no_response">No response from %1$s after %2$d ms</string>
+    <string name="dns_summary_query_failed">Query failed · %1$d ms</string>
     <string name="dns_summary_truncated">The answer was truncated.</string>
     <string name="dns_detail_server">Server: %1$s</string>
     <string name="dns_detail_flags">Flags: %1$s</string>

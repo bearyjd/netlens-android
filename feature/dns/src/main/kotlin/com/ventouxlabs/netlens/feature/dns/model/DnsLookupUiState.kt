@@ -15,4 +15,5 @@ data class DnsLookupUiState(
     val isLoading: Boolean = false,
     val error: DnsError? = null,
     val resultQuery: DnsQueryOptions? = null,
+    val expandedTypes: Set<DnsRecordType> = emptySet(),
 )

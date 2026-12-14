@@ -8,6 +8,7 @@ import com.ventouxlabs.netlens.feature.dns.model.DnsRecordType
 import com.ventouxlabs.netlens.feature.dns.model.DnsTypeResult
 import org.xbill.DNS.Flags
 import org.xbill.DNS.Message
+import org.xbill.DNS.Rcode
 import org.xbill.DNS.Type
 import java.net.SocketTimeoutException
 
@@ -54,14 +55,25 @@ class DnsResolverImplTest {
     }
 
     @Test
-    fun `valid nonexistent domain returns success with no records`() = runTest {
-        val result = resolver.lookup(
-            "this.domain.does.not.exist.invalid",
-            setOf(DnsRecordType.A),
+    fun `a nonexistent domain is an NXDOMAIN response`() = runTest {
+        var asked: String? = null
+        val answering = DnsResolverImpl(
+            send = { _, query ->
+                asked = query.question.name.toString()
+                Message(query.header.id).apply {
+                    header.setFlag(Flags.QR.toInt())
+                    header.rcode = Rcode.NXDOMAIN
+                }
+            },
+            resolverOverride = { "" },
         )
-        assertTrue(result.isSuccess)
-        val records = result.getOrThrow().filterIsInstance<DnsTypeResult.Response>().flatMap { it.requestedRecords }
-        assertTrue(records.isEmpty())
+
+        val result = answering.lookup("this.domain.does.not.exist.invalid", setOf(DnsRecordType.A))
+
+        val response = result.getOrThrow().single() as DnsTypeResult.Response
+        assertEquals("NXDOMAIN", response.rcode)
+        assertTrue(response.requestedValues.isEmpty())
+        assertEquals("this.domain.does.not.exist.invalid.", asked)
     }
 
     @Test

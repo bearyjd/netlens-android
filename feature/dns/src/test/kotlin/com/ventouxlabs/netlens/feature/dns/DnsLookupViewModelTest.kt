@@ -246,16 +246,50 @@ class DnsLookupViewModelTest {
             listOf(
                 response(DnsRecordType.A, record("CNAME", "edge.example.net."), record("A", "192.0.2.1")),
                 response(DnsRecordType.MX, rcode = "SERVFAIL"),
-                DnsTypeResult.TransportError(DnsRecordType.AAAA, "8.8.8.8", 10_000, "Timed out"),
+                DnsTypeResult.TransportError(DnsRecordType.AAAA, "8.8.8.8", 10_000, "Timed out", timedOut = true),
+            ),
+        )
+        viewModel.onDomainChanged("example.com")
+        viewModel.onTypeToggled(DnsRecordType.MX)
+        viewModel.lookup()
+        testScheduler.runCurrent()
+
+        assertEquals("A", inserted.single().recordType)
+        assertEquals("""["A: 192.0.2.1"]""", inserted.single().resultsJson)
+        assertEquals(3, viewModel.state.value.results.size)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `history keeps records past the display cap`() = runTest {
+        fakeDnsResolver.result = Result.success(
+            listOf(
+                response(DnsRecordType.A, record("A", "192.0.2.1"))
+                    .copy(omittedAnswers = 1, requestedValues = listOf("192.0.2.1", "192.0.2.2")),
             ),
         )
         viewModel.onDomainChanged("example.com")
         viewModel.lookup()
         testScheduler.runCurrent()
 
-        assertEquals("""["A: 192.0.2.1"]""", inserted.single().resultsJson)
-        assertEquals(3, viewModel.state.value.results.size)
-        assertNull(viewModel.state.value.error)
+        assertEquals("""["A: 192.0.2.1","A: 192.0.2.2"]""", inserted.single().resultsJson)
+    }
+
+    @Test
+    fun `expanded details are not carried into another lookup`() = runTest {
+        viewModel.onDomainChanged("example.com")
+        viewModel.lookup()
+        testScheduler.runCurrent()
+        viewModel.onDetailsToggled(DnsRecordType.A)
+        assertEquals(setOf(DnsRecordType.A), viewModel.state.value.expandedTypes)
+
+        viewModel.lookup()
+        testScheduler.runCurrent()
+        assertTrue(viewModel.state.value.expandedTypes.isEmpty())
+
+        viewModel.onDetailsToggled(DnsRecordType.A)
+        assertTrue(viewModel.openQuery(DnsQueryOptions("saved.example", setOf("A"))))
+        assertTrue(viewModel.state.value.expandedTypes.isEmpty())
     }
 
     @Test
@@ -263,7 +297,7 @@ class DnsLookupViewModelTest {
         fakeDnsResolver.result = Result.success(
             listOf(
                 response(DnsRecordType.A, rcode = "SERVFAIL"),
-                DnsTypeResult.TransportError(DnsRecordType.AAAA, "8.8.8.8", 10_000, "Timed out"),
+                DnsTypeResult.TransportError(DnsRecordType.AAAA, "8.8.8.8", 10_000, "Timed out", timedOut = true),
             ),
         )
         viewModel.onDomainChanged("example.com")

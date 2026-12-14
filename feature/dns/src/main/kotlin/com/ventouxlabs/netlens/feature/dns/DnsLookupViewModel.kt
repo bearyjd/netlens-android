@@ -72,6 +72,17 @@ class DnsLookupViewModel @Inject constructor(
         if (savedState.contains(OPENED_QUERY)) rememberOpenedQuery()
     }
 
+    fun onDetailsToggled(type: DnsRecordType) {
+        _state.update { current ->
+            val updated = if (type in current.expandedTypes) {
+                current.expandedTypes - type
+            } else {
+                current.expandedTypes + type
+            }
+            current.copy(expandedTypes = updated)
+        }
+    }
+
     private fun rememberOpenedQuery() {
         val current = _state.value
         savedState[OPENED_QUERY] = arrayListOf(initialDomain.orEmpty(), current.domain).apply {
@@ -133,7 +144,15 @@ class DnsLookupViewModel @Inject constructor(
         }
 
         lookupJob?.cancel()
-        _state.update { it.copy(isLoading = true, error = null, results = emptyList(), resultQuery = null) }
+        _state.update {
+            it.copy(
+                isLoading = true,
+                error = null,
+                results = emptyList(),
+                resultQuery = null,
+                expandedTypes = emptySet(),
+            )
+        }
         val query = DnsQueryOptions(domain, current.selectedTypes.map { it.name }.toSet())
         lookupJob = viewModelScope.launch {
             dnsResolver.lookup(domain, current.selectedTypes)
@@ -152,10 +171,10 @@ class DnsLookupViewModel @Inject constructor(
                         dnsHistoryDao.insert(
                             DnsHistoryEntry(
                                 query = domain,
-                                recordType = current.selectedTypes.joinToString(",") { it.name },
+                                recordType = answered.joinToString(",") { it.type.name },
                                 resultsJson = Json.encodeToString(
                                     answered.flatMap { response ->
-                                        response.requestedRecords.map { "${response.type.name}: ${it.value}" }
+                                        response.requestedValues.map { "${response.type.name}: $it" }
                                     },
                                 ),
                             ),

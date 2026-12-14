@@ -19,6 +19,8 @@ import org.xbill.DNS.SRVRecord
 import org.xbill.DNS.Section
 import org.xbill.DNS.TXTRecord
 import org.xbill.DNS.Type
+import java.net.SocketTimeoutException
+import java.util.concurrent.TimeoutException
 
 /**
  * Turns a dnsjava reply into the model. Pure: no I/O. The reply is hostile input, so every string
@@ -27,6 +29,7 @@ import org.xbill.DNS.Type
 internal object DnsResponseMapper {
 
     const val MAX_RECORDS_PER_SECTION = 100
+    private const val MAX_CAUSE_DEPTH = 8
 
     // AD and CD are left out on purpose: NetLens does no DNSSEC validation and must not imply it.
     private val REPORTED_FLAGS = listOf(
@@ -49,6 +52,7 @@ internal object DnsResponseMapper {
             authority = authority.take(MAX_RECORDS_PER_SECTION).map(::mapRecord),
             omittedAnswers = (answers.size - MAX_RECORDS_PER_SECTION).coerceAtLeast(0),
             omittedAuthority = (authority.size - MAX_RECORDS_PER_SECTION).coerceAtLeast(0),
+            requestedValues = answers.filter { it.type == type.dnsType }.map { clean(valueOf(it)) },
         )
     }
 
@@ -58,7 +62,14 @@ internal object DnsResponseMapper {
             server = clean(server),
             elapsedMs = elapsedMs,
             message = DisplayText.flatten(cause.message),
+            timedOut = isTimeout(cause),
         )
+
+    // dnsjava reports a timeout either directly or wrapped in an IOException.
+    private fun isTimeout(cause: Throwable): Boolean =
+        generateSequence(cause) { it.cause }
+            .take(MAX_CAUSE_DEPTH)
+            .any { it is SocketTimeoutException || it is TimeoutException }
 
     private fun mapRecord(record: Record) = DnsRecord(
         typeLabel = clean(Type.string(record.type)),

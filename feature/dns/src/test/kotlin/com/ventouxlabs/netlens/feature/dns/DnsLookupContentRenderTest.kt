@@ -26,6 +26,7 @@ class DnsLookupContentRenderTest {
             state = state,
             onDomainChanged = {},
             onTypeToggled = {},
+            onDetailsToggled = {},
             onLookup = {},
             onNavigateToTool = { _, _ -> },
         )
@@ -69,7 +70,8 @@ class DnsLookupContentRenderTest {
                     response(DnsRecordType.A).copy(rcode = "NXDOMAIN"),
                     response(DnsRecordType.MX),
                     response(DnsRecordType.TXT).copy(rcode = "SERVFAIL"),
-                    DnsTypeResult.TransportError(DnsRecordType.AAAA, "8.8.8.8", 10_000, "Timed out"),
+                    DnsTypeResult.TransportError(DnsRecordType.AAAA, "8.8.8.8", 10_000, "Timed out", timedOut = true),
+                    DnsTypeResult.TransportError(DnsRecordType.NS, "8.8.8.8", 4, "Refused", timedOut = false),
                 ),
             ),
         )

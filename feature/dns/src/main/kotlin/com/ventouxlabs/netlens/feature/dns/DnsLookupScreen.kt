@@ -144,6 +144,7 @@ fun DnsLookupScreen(
             state = state,
             onDomainChanged = viewModel::onDomainChanged,
             onTypeToggled = viewModel::onTypeToggled,
+            onDetailsToggled = viewModel::onDetailsToggled,
             onLookup = viewModel::lookup,
             onNavigateToTool = onNavigateToTool,
             modifier = Modifier.padding(padding),
@@ -159,6 +160,7 @@ internal fun DnsLookupContent(
     state: DnsLookupUiState,
     onDomainChanged: (String) -> Unit,
     onTypeToggled: (DnsRecordType) -> Unit,
+    onDetailsToggled: (DnsRecordType) -> Unit,
     onLookup: () -> Unit,
     onNavigateToTool: (String, String) -> Unit,
     modifier: Modifier = Modifier,
@@ -270,8 +272,11 @@ internal fun DnsLookupContent(
                 )
             }
             item(key = "dns-summary:$type") {
-                var expanded by rememberSaveable { mutableStateOf(false) }
-                DnsSummaryCard(result = result, expanded = expanded, onToggle = { expanded = !expanded })
+                DnsSummaryCard(
+                    result = result,
+                    expanded = result.type in state.expandedTypes,
+                    onToggle = { onDetailsToggled(result.type) },
+                )
             }
             if (result is DnsTypeResult.Response) {
                 items(result.answers.size, key = { i -> "dns-answer:$type:$i" }) { i ->
@@ -393,6 +398,7 @@ private fun DnsResultCard(record: DnsRecord, onNavigateToTool: (String, String) 
                     // Takes the free width, so a long name wraps instead of pushing out the TTL.
                     modifier = Modifier.weight(1f),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.dns_ttl_label, record.ttl),
                     style = MaterialTheme.typography.labelSmall,
