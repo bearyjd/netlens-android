@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- Wi-Fi Analyzer cleans network names on screen, in the network list, connected network, channel
+  graph and coverage survey, so a crafted name cannot break a line or reorder text. Spot names in a
+  shared or copied survey are kept to one line.
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
   screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency

@@ -360,23 +360,34 @@ class WifiSurveyViewModel @Inject constructor(
         }
     }
 
-    fun buildExportText(): String {
+    fun buildExportText(labels: SurveyExportLabels): String {
         val current = _state.value
         val sb = StringBuilder()
-        sb.appendLine("Wi-Fi coverage survey: ${DisplayText.flatten(current.viewedSessionName) ?: "(unnamed)"}")
-        sb.appendLine("Points: ${current.points.size}")
+        // Session names default to the SSID, and both they and spot labels are stored raw.
+        fun exportName(name: String) = DisplayText.flatten(name) ?: labels.unnamed
+
+        sb.appendLine(labels.heading.format(exportName(current.viewedSessionName)))
+        sb.appendLine(labels.points.format(current.points.size.toString()))
         val weak = SurveyAggregator.weakSpots(current.points)
         if (weak.isNotEmpty()) {
-            sb.appendLine("Weak spots (${weak.size}): ${weak.joinToString(", ") { it.label }}")
+            sb.appendLine(
+                labels.weakSpots.format(weak.size.toString(), weak.joinToString(", ") { exportName(it.label) }),
+            )
         }
         current.points.forEach { point ->
             sb.appendLine(
-                "${point.label}  ${point.avgRssi} dBm  " +
-                    "(min ${point.minRssi} / max ${point.maxRssi}, ${point.sampleCount} samples)  " +
-                    "Ch ${point.channel}  ${point.linkSpeedMbps} Mbps" +
+                labels.point.format(
+                    exportName(point.label),
+                    point.avgRssi.toString(),
+                    point.minRssi.toString(),
+                    point.maxRssi.toString(),
+                    point.sampleCount.toString(),
+                    point.channel.toString(),
+                    point.linkSpeedMbps.toString(),
+                ) +
                     // Short form only: the full BSSID is an AP MAC, and public wardriving
                     // databases turn one into a street address. An export leaves the device.
-                    (point.bssid?.let { "  AP ${apShortName(it)}" } ?: ""),
+                    (point.bssid?.let { labels.accessPoint.format(apShortName(it)) } ?: ""),
             )
         }
         return sb.toString().trimEnd()

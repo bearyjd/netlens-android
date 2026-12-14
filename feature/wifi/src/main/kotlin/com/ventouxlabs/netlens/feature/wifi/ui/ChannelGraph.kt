@@ -17,6 +17,7 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.feature.wifi.model.WifiNetwork
 import kotlin.math.exp
 
@@ -77,10 +78,8 @@ fun ChannelGraph(
             drawPath(path, fillColor)
             drawPath(path, color, style = Stroke(width = 2.dp.toPx()))
 
-            val labelText = network.ssid.ifEmpty { "?" }
-            val truncated = if (labelText.length > 10) labelText.take(9) + "…" else labelText
             val layoutResult = textMeasurer.measure(
-                truncated,
+                channelLabel(network.ssid),
                 TextStyle(fontSize = 9.sp, color = color),
             )
             drawText(
@@ -92,6 +91,12 @@ fun ChannelGraph(
             )
         }
     }
+}
+
+/** The SSID drawn over a curve: flattened, then cut to fit. `?` stands for a hidden network. */
+internal fun channelLabel(ssid: String): String {
+    val name = DisplayText.flatten(ssid) ?: "?"
+    return if (name.length > 10) name.take(9) + "…" else name
 }
 
 private fun buildCurvePath(
