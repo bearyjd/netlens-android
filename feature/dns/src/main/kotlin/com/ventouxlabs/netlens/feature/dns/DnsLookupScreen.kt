@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -59,8 +60,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.feature.dns.model.DnsError
 import com.ventouxlabs.netlens.feature.dns.model.DnsLookupUiState
+import com.ventouxlabs.netlens.feature.dns.model.DnsRecord
 import com.ventouxlabs.netlens.feature.dns.model.DnsRecordType
-import com.ventouxlabs.netlens.feature.dns.model.DnsResult
+import com.ventouxlabs.netlens.feature.dns.model.DnsTypeResult
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +105,7 @@ fun DnsLookupScreen(
     val context = LocalContext.current
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
+    val exportStrings: (DnsText) -> String = { context.getString(it.id, *it.args.toTypedArray()) }
 
     Scaffold(
         topBar = {
@@ -128,9 +131,9 @@ fun DnsLookupScreen(
                     ResultActions(
                         hasResults = state.results.isNotEmpty(),
                         isPro = isPro,
-                        onCopy = { ResultExporter.copyToClipboard(context, "DNS Lookup", viewModel.buildExportText()) },
+                        onCopy = { ResultExporter.copyToClipboard(context, "DNS Lookup", viewModel.buildExportText(exportStrings)) },
                         copyContentDescription = stringResource(R.string.dns_cd_copy_all),
-                        onShare = { ResultExporter.shareAsText(context, "DNS Lookup Results", viewModel.buildExportText()) },
+                        onShare = { ResultExporter.shareAsText(context, "DNS Lookup Results", viewModel.buildExportText(exportStrings)) },
                         shareContentDescription = stringResource(R.string.dns_cd_share),
                     )
                 },
@@ -256,31 +259,116 @@ internal fun DnsLookupContent(
             }
         }
 
-        val grouped = state.results.groupBy { it.type }
-        var resultIndex = 0
-        grouped.forEach { (type, records) ->
-            item {
+        state.results.forEach { result ->
+            val type = result.type.name
+            item(key = "dns-header:$type") {
                 Text(
-                    text = stringResource(R.string.dns_records_header, type.displayName),
+                    text = stringResource(R.string.dns_records_header, result.type.displayName),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
-            val startIndex = resultIndex
-            items(records.size, key = { i -> "dns:${startIndex + i}" }) { i ->
-                DnsResultCard(result = records[i], onNavigateToTool = onNavigateToTool)
+            item(key = "dns-summary:$type") {
+                var expanded by rememberSaveable { mutableStateOf(false) }
+                DnsSummaryCard(result = result, expanded = expanded, onToggle = { expanded = !expanded })
             }
-            resultIndex += records.size
+            if (result is DnsTypeResult.Response) {
+                items(result.answers.size, key = { i -> "dns-answer:$type:$i" }) { i ->
+                    DnsResultCard(record = result.answers[i], onNavigateToTool = onNavigateToTool)
+                }
+                if (result.omittedAnswers > 0) {
+                    item(key = "dns-omitted:$type") { OmittedRecords(result.omittedAnswers) }
+                }
+            }
         }
 
         item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
+@Composable
+private fun DnsText.resolve(): String = stringResource(id, *args.toTypedArray())
+
+@Composable
+private fun OmittedRecords(count: Int) {
+    Text(
+        text = stringResource(R.string.dns_records_omitted, count),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** The outcome of one query, with server, flags and the authority section behind a toggle. */
+@Composable
+internal fun DnsSummaryCard(result: DnsTypeResult, expanded: Boolean, onToggle: () -> Unit) {
+    val failed = result is DnsTypeResult.TransportError ||
+        (result is DnsTypeResult.Response && !result.isAnswered)
+    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                text = result.summary().resolve(),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
+            when (result) {
+                is DnsTypeResult.TransportError -> result.message?.let { TechnicalText(it) }
+                is DnsTypeResult.Response -> {
+                    if ("tc" in result.flags) {
+                        Text(
+                            text = stringResource(R.string.dns_summary_truncated),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    if (expanded) DnsResponseDetails(result)
+                    TextButton(onClick = onToggle) {
+                        Text(
+                            stringResource(if (expanded) R.string.dns_details_hide else R.string.dns_details_show),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DnsResponseDetails(response: DnsTypeResult.Response) {
+    TechnicalText(stringResource(R.string.dns_detail_server, response.server))
+    if (response.flags.isNotEmpty()) {
+        TechnicalText(stringResource(R.string.dns_detail_flags, response.flags.joinToString(" ")))
+    }
+    if (response.authority.isNotEmpty()) {
+        Text(
+            text = stringResource(R.string.dns_detail_authority),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+        response.authority.forEach { record ->
+            TechnicalText("${record.name}  ${record.typeLabel}  ${record.value}")
+            Text(
+                text = stringResource(R.string.dns_ttl_label, record.ttl),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (response.omittedAuthority > 0) OmittedRecords(response.omittedAuthority)
+    }
+}
+
+@Composable
+private fun TechnicalText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall.copy(
+            fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
+        ),
+    )
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DnsResultCard(result: DnsResult, onNavigateToTool: (String, String) -> Unit) {
+private fun DnsResultCard(record: DnsRecord, onNavigateToTool: (String, String) -> Unit) {
     val clipboardManager = LocalClipboardManager.current
 
     ElevatedCard(
@@ -293,19 +381,20 @@ private fun DnsResultCard(result: DnsResult, onNavigateToTool: (String, String) 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = result.type.displayName,
+                    text = record.typeLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = result.name,
+                    text = record.name,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    // Takes the free width, so a long name wraps instead of pushing out the TTL.
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = stringResource(R.string.dns_ttl_label, result.ttl),
+                    text = stringResource(R.string.dns_ttl_label, record.ttl),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -315,14 +404,14 @@ private fun DnsResultCard(result: DnsResult, onNavigateToTool: (String, String) 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = result.value,
+                    text = record.value,
                     style = MaterialTheme.typography.bodyMedium.copy(
                         fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
                     ),
                     modifier = Modifier.weight(1f),
                 )
                 IconButton(
-                    onClick = { clipboardManager.setText(AnnotatedString(result.value)) },
+                    onClick = { clipboardManager.setText(AnnotatedString(record.value)) },
                     modifier = Modifier.size(32.dp),
                 ) {
                     Icon(
@@ -332,25 +421,25 @@ private fun DnsResultCard(result: DnsResult, onNavigateToTool: (String, String) 
                     )
                 }
             }
-            if (result.type == DnsRecordType.A || result.type == DnsRecordType.AAAA) {
+            if (record.typeLabel == DnsRecordType.A.displayName || record.typeLabel == DnsRecordType.AAAA.displayName) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(top = 4.dp),
                 ) {
                     AssistChip(
-                        onClick = { onNavigateToTool("ping", result.value) },
+                        onClick = { onNavigateToTool("ping", record.value) },
                         label = { Text(stringResource(R.string.dns_action_ping)) },
                     )
                     AssistChip(
-                        onClick = { onNavigateToTool("portscan", result.value) },
+                        onClick = { onNavigateToTool("portscan", record.value) },
                         label = { Text(stringResource(R.string.dns_action_port_scan)) },
                     )
                     AssistChip(
-                        onClick = { onNavigateToTool("traceroute", result.value) },
+                        onClick = { onNavigateToTool("traceroute", record.value) },
                         label = { Text(stringResource(R.string.dns_action_traceroute)) },
                     )
                     AssistChip(
-                        onClick = { onNavigateToTool("whois", result.value) },
+                        onClick = { onNavigateToTool("whois", record.value) },
                         label = { Text(stringResource(R.string.dns_action_whois)) },
                     )
                 }

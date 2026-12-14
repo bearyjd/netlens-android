@@ -19,6 +19,18 @@
     <string name="dns_action_port_scan">Port Scan</string>
     <string name="dns_action_traceroute">Traceroute</string>
     <string name="dns_action_whois">WHOIS</string>
+    <string name="dns_summary_ok">NOERROR · %1$d ms</string>
+    <string name="dns_summary_no_data">No %1$s record (NOERROR) · %2$d ms</string>
+    <string name="dns_summary_nxdomain">Name does not exist (NXDOMAIN) · %1$d ms</string>
+    <string name="dns_summary_rcode">Resolver returned %1$s · %2$d ms</string>
+    <string name="dns_summary_no_response">No response from %1$s after %2$d ms</string>
+    <string name="dns_summary_truncated">The answer was truncated.</string>
+    <string name="dns_detail_server">Server: %1$s</string>
+    <string name="dns_detail_flags">Flags: %1$s</string>
+    <string name="dns_detail_authority">Authority</string>
+    <string name="dns_records_omitted">Records not shown: %1$d</string>
+    <string name="dns_details_show">Show details</string>
+    <string name="dns_details_hide">Hide details</string>
     <string name="dns_suggestion_domain" translatable="false">example.com</string>
     <string name="dns_action_use_example">Use example %1$s</string>
 

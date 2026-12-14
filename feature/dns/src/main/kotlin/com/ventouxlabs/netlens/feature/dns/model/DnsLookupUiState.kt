@@ -11,7 +11,7 @@ sealed interface DnsError {
 data class DnsLookupUiState(
     val domain: String = "",
     val selectedTypes: Set<DnsRecordType> = setOf(DnsRecordType.A, DnsRecordType.AAAA),
-    val results: List<DnsResult> = emptyList(),
+    val results: List<DnsTypeResult> = emptyList(),
     val isLoading: Boolean = false,
     val error: DnsError? = null,
     val resultQuery: DnsQueryOptions? = null,

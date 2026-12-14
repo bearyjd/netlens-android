@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **More detail in DNS Lookup.** Each record type now says what the server replied: records, no
+  record of that type, a name that does not exist (NXDOMAIN), an error code such as SERVFAIL, or no
+  response. Other records in the answer, such as the CNAME chain behind an address, are listed.
+  **Show details** gives the server, the header flags and the authority section, and Copy and Share
+  include them. A record type that times out no longer discards the others. History still saves only
+  records of the types you asked for. NetLens does not validate DNSSEC.
 - **CSV option for Connection Diagnosis reports.** **Preview CSV** shows one row per reported check,
   with an explicit outcome when a check was inconclusive or not attempted. Copy or share exactly the
   previewed text; sharing sends it as a `.csv` file. Like the text report, it excludes Wi-Fi names and
