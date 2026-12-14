@@ -151,6 +151,7 @@ a throughput run with 16 KB pages. The workflow runs again on pull requests that
 1. Audit every compiled file against the pinned [upstream license and notices](https://raw.githubusercontent.com/esnet/iperf/3.22.1/LICENSE)
    and retain all applicable notices in source and binary distributions. Disable OpenSSL-based
    authentication for the first slice; the test is only for a server the user controls on a trusted LAN.
+   The per-file record is [the iperf license audit](../../iperf-license-audit.md).
 2. Pin the NDK and source for CI and FOSS builds. Verify both APK alignment and actual loading on
    a 16 KB device, and verify the complete APK against a clean [F-Droid-style build](https://f-droid.org/docs/Reproducible_Builds/).
    Confirm the supported ABI list before adding a required native dependency.
