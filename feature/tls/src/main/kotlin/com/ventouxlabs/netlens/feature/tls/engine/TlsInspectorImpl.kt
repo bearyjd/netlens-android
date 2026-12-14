@@ -14,15 +14,20 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLSession
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
 class TlsInspectorImpl internal constructor(
+    // The platform's HTTPS name matching. A raw SSLSocket checks the chain but never the name.
+    private val verifier: HostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier(),
     private val resolve: (String) -> InetAddress,
 ) : TlsInspector {
 
     @Inject
-    constructor() : this(InetAddress::getByName)
+    constructor() : this(resolve = InetAddress::getByName)
 
     private companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
@@ -66,11 +71,19 @@ class TlsInspectorImpl internal constructor(
                     protocol = protocol,
                     cipherSuite = cipherSuite,
                     certificates = certificates,
+                    namesHost = namesHost(host, session),
                 )
             } finally {
                 socket?.close()
             }
         }
+
+    /**
+     * Whether the server's certificate is for [host]. A mismatch is reported, not thrown, so that
+     * the chain can still be inspected.
+     */
+    internal fun namesHost(host: String, session: SSLSession): Boolean =
+        verifier.verify(host.removeSuffix("."), session)
 
     /**
      * The TLS layer takes the server name from the address it connects to, and a name sent to the

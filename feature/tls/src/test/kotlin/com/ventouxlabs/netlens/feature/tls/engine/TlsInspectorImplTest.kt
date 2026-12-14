@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.tls.engine
 
+import javax.net.ssl.SSLSession
+import java.lang.reflect.Proxy
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -133,5 +135,24 @@ class TlsInspectorImplTest {
         assertTrue(failureFor("$longest.") is Resolved)
         assertTrue(failureFor("${longest}a") is IllegalArgumentException)
         assertTrue(failureFor("${longest}a.") is IllegalArgumentException)
+    }
+
+    @Test
+    fun `the certificate is matched against the name without its dot, and the answer is passed on`() {
+        val asked = mutableListOf<String>()
+        val session = Proxy.newProxyInstance(
+            SSLSession::class.java.classLoader,
+            arrayOf(SSLSession::class.java),
+        ) { _, _, _ -> null } as SSLSession
+
+        for (answer in listOf(true, false)) {
+            val inspector = TlsInspectorImpl(
+                verifier = { host, _ -> asked.add(host); answer },
+                resolve = { InetAddress.getLoopbackAddress() },
+            )
+            assertEquals(answer, inspector.namesHost("example.com.", session))
+        }
+
+        assertEquals(listOf("example.com", "example.com"), asked)
     }
 }

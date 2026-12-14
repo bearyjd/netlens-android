@@ -24,4 +24,5 @@
     <string name="tls_target_read_failed">Couldn’t load saved TLS targets.</string>
     <string name="tls_target_remove_failed">Couldn’t remove this target. Try again.</string>
     <string name="tls_target_options">%1$s · port %2$d</string>
+    <string name="tls_name_mismatch">This certificate is not for %1$s. A browser would refuse the connection.</string>
 </resources>

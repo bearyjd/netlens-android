@@ -28,6 +28,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- TLS Inspector checks that the certificate is for the name you entered. If it is not, the chain
+  is still shown with a warning, which Copy and Share include, and History does not record it as
+  valid. Before, only the chain was checked. Not yet tried on a phone.
 - The home-screen widget cleans the Wi-Fi network name before showing it, so a crafted name cannot
   break a line or reorder text.
 - History shows a saved traceroute's hops as numbered lines with the address, and the time

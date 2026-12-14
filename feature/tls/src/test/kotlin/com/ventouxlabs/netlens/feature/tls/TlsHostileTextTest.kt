@@ -56,7 +56,7 @@ class TlsHostileTextTest {
             daysUntilExpiry = 30,
         )
         val inspector = FakeTlsInspector()
-        inspector.result = TlsInspectResult("example.com", 443, "TLSv1.3", "cipher", listOf(cert))
+        inspector.result = TlsInspectResult("example.com", 443, "TLSv1.3", "cipher", listOf(cert), namesHost = true)
         val history = Saved()
         val viewModel = TlsViewModel(inspector, history)
 
