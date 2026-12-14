@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
+import java.io.IOException
 
 /** Output lines follow the printf formats in AOSP's and upstream iputils' ping. */
 class TracerImplParsingTest {
@@ -69,10 +71,97 @@ class TracerImplParsingTest {
         assertEquals(true, hop.isTimeout)
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = [
+            "From 203.0.113.7: icmp_seq=1 Destination Net Unreachable        | 203.0.113.7",
+            "From 203.0.113.7 icmp_seq=1 Destination Host Unreachable        | 203.0.113.7",
+            "From 203.0.113.7: icmp_seq=1 Packet filtered                    | 203.0.113.7",
+            "From 203.0.113.7 icmp_seq=1 Destination Port Unreachable        | 203.0.113.7",
+            "From 203.0.113.7 icmp_seq=1 Destination Protocol Unreachable    | 203.0.113.7",
+            "From 203.0.113.7: icmp_seq=1 Destination Host Prohibited        | 203.0.113.7",
+            "From 2001:db8::7 icmp_seq=1 Destination unreachable: No route   | 2001:db8::7",
+        ],
+    )
+    fun `an unreachable reply reports its sender and ends the trace`(line: String, ip: String) = runTest {
+        val hops = trace("From 198.51.100.1: icmp_seq=1 Time to live exceeded", line)
+
+        assertEquals(2, hops.size)
+        assertEquals(ip, hops.last().ip)
+        assertEquals(true, hops.last().isUnreachable)
+        assertEquals(false, hops.last().isTimeout)
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+        strings = [
+            "ping: unknown host nonexistent.invalid",
+            "ping: nonexistent.invalid: No address associated with hostname",
+            "connect: Network is unreachable",
+            "",
+        ],
+    )
+    fun `output without ping's header fails the trace at once`(printed: String) = runTest {
+        var calls = 0
+        val tracer = TracerImpl { calls++; printed }
+
+        val failure = runCatching { tracer.trace("nonexistent.invalid").toList() }.exceptionOrNull()
+
+        assertEquals(true, failure is PingFailedException)
+        assertEquals(1, calls)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["Message too long", "Operation not permitted", "Network is unreachable"])
+    fun `a probe ping could not send fails the trace`(reason: String) = runTest {
+        var calls = 0
+        val tracer = TracerImpl { calls++; output("ping: sendmsg: $reason") }
+
+        val failure = runCatching { tracer.trace("example.com").toList() }.exceptionOrNull()
+
+        assertEquals(true, failure is PingFailedException)
+        assertEquals(1, calls)
+    }
+
+    @Test
+    fun `a probe lost after the first hop is a timeout and the trace goes on`() = runTest {
+        val hops = trace(
+            "From 198.51.100.1: icmp_seq=1 Time to live exceeded",
+            "ping: sendmsg: Network is unreachable",
+        )
+
+        assertEquals(5, hops.size)
+        assertEquals(true, hops[1].isTimeout)
+    }
+
+    @Test
+    fun `a silent hop is a timeout and the trace goes on`() = runTest {
+        val hops = trace("")
+
+        assertEquals(5, hops.size)
+        assertEquals(true, hops.all { it.isTimeout })
+    }
+
+    @Test
+    fun `only an echo reply counts as an answered ping`() = runTest {
+        val commands = mutableListOf<List<String>>()
+        val answered = TracerImpl {
+            commands += it
+            output("64 bytes from 198.51.100.254: icmp_seq=1 ttl=64 time=3012 ms")
+        }
+        val refused = TracerImpl { output("From 203.0.113.7: icmp_seq=1 Destination Net Unreachable") }
+
+        assertEquals(true, answered.replies("198.51.100.254"))
+        assertEquals(false, refused.replies("198.51.100.254"))
+        assertEquals(false, TracerImpl { throw IOException("no ping") }.replies("198.51.100.254"))
+        assertEquals(listOf("ping", "-n", "-c", "1", "-W", "5", "--", "198.51.100.254"), commands.single())
+    }
+
     @Test
     fun `ping is told not to look up names`() = runTest {
         val commands = mutableListOf<List<String>>()
-        TracerImpl { commands += it; "" }.trace("example.com", maxHops = 1).toList()
+        TracerImpl { commands += it; output("") }.trace("example.com", maxHops = 1).toList()
 
         assertEquals(
             listOf("ping", "-n", "-c", "1", "-t", "1", "-W", "2", "--", "example.com"),
