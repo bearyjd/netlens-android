@@ -120,13 +120,19 @@ class WifiViewModel @Inject constructor(
     fun buildExportText(labels: WifiExportLabels): String {
         val current = _state.value
         val sb = StringBuilder()
-        sb.appendLine("WiFi Analyzer Results:")
+        sb.appendLine(labels.heading)
 
         current.connectedInfo?.let { info ->
-            sb.appendLine("Connected: ${exportSsid(info.ssid)} (${info.rssi}dBm, ${info.linkSpeedMbps}Mbps)")
+            sb.appendLine(
+                labels.connected.format(
+                    exportSsid(info.ssid, labels),
+                    info.rssi.toString(),
+                    info.linkSpeedMbps.toString(),
+                ),
+            )
         }
 
-        sb.appendLine("Networks found: ${current.networks.size}")
+        sb.appendLine(labels.networksFound.format(current.networks.size.toString()))
         if (current.networks.isNotEmpty()) {
             val captured = current.capturedAtMs?.let {
                 SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(it))
@@ -139,24 +145,18 @@ class WifiViewModel @Inject constructor(
 
         val grouped = current.networks.groupBy { ChannelCalculator.bandForFrequency(it.frequency) }
 
-        grouped[WifiBand.TWO_GHZ]?.let { nets ->
-            sb.appendLine("--- 2.4 GHz ---")
+        listOf(WifiBand.TWO_GHZ, WifiBand.FIVE_GHZ, WifiBand.SIX_GHZ).forEach { band ->
+            val nets = grouped[band] ?: return@forEach
+            sb.appendLine(labels.bandHeading.format(band.label))
             nets.sortedByDescending { it.level }.forEach { n ->
-                sb.appendLine("${exportSsid(n.ssid)}  Ch ${n.channelNumber}  ${n.level}dBm  ${n.security}")
-            }
-        }
-
-        grouped[WifiBand.FIVE_GHZ]?.let { nets ->
-            sb.appendLine("--- 5 GHz ---")
-            nets.sortedByDescending { it.level }.forEach { n ->
-                sb.appendLine("${exportSsid(n.ssid)}  Ch ${n.channelNumber}  ${n.level}dBm  ${n.security}")
-            }
-        }
-
-        grouped[WifiBand.SIX_GHZ]?.let { nets ->
-            sb.appendLine("--- 6 GHz ---")
-            nets.sortedByDescending { it.level }.forEach { n ->
-                sb.appendLine("${exportSsid(n.ssid)}  Ch ${n.channelNumber}  ${n.level}dBm  ${n.security}")
+                sb.appendLine(
+                    labels.network.format(
+                        exportSsid(n.ssid, labels),
+                        n.channelNumber.toString(),
+                        n.level.toString(),
+                        n.security,
+                    ),
+                )
             }
         }
 
@@ -164,7 +164,8 @@ class WifiViewModel @Inject constructor(
     }
 
     /** SSIDs are chosen by whoever runs the access point, so they must not forge export rows. */
-    private fun exportSsid(ssid: String): String = DisplayText.flatten(ssid) ?: "(hidden)"
+    private fun exportSsid(ssid: String, labels: WifiExportLabels): String =
+        DisplayText.flatten(ssid) ?: labels.hiddenSsid
 
     override fun onCleared() {
         super.onCleared()
@@ -176,10 +177,3 @@ class WifiViewModel @Inject constructor(
         const val MIN_RUNNING_MS = 600L
     }
 }
-
-/** Localized export text, resolved by the screen. [captured] takes the capture time as `%1$s`. */
-data class WifiExportLabels(
-    val captured: String,
-    val timeUnknown: String,
-    val earlierResults: String,
-)

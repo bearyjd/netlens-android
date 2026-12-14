@@ -7,7 +7,7 @@ was signed, released or submitted to another project.
 
 1. **Choose what 1.8.0 contains.** Pushing a `v*` tag also uploads to Google Play **production**.
    See [the choice and its trade-offs](unreleased-review-2026-12-07.md#before-tagging-choose-the-commit).
-2. Decide whether the open license audit and permission matrix block 1.8.0, and check the channel
+2. Decide whether the open permission matrix and license notes block 1.8.0, and check the channel
    disclosures (store description, F-Droid `NonFreeNet` text, Play Data safety). See
    [remaining release steps](unreleased-review-2026-12-07.md#remaining-release-steps).
 3. Provide the signing environment and confirm the certificate SHA-256.
@@ -47,10 +47,11 @@ was signed, released or submitted to another project.
 
 ## Not done, and why
 
-- **16 KB page-size load:** no emulator image or 16 KB phone. Static alignment checks passed.
+- **16 KB page-size load:** not on a 16 KB phone. Later (#292) the x86_64 library loaded on a CI
+  emulator with 16 KB page-size emulation.
 - **Wi-Fi loss during a run:** the phone refused ADB and this machine has no `iperf3`. See the
   [feasibility spec](../superpowers/specs/2026-12-07-lan-throughput-feasibility.md#unattended-device-checks-december-14).
-- **iperf license audit (file by file) and the local-network permission matrix:** still open.
+- **Local-network permission matrix:** still open. The iperf license audit was done later (#294).
 - **Phone checks:** nothing merged overnight has run on a phone. That covers #281, #282 (task 0105),
   #283, #285 (against RethinkDNS; #236 is not shown to be solved), #289 and #290. #280 also changed how the
   iperf library is built after the last phone run, so run LAN Throughput once on a phone.

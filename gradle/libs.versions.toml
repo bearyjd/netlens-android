@@ -24,6 +24,7 @@ profileinstaller = "1.4.1"
 uiautomator = "2.3.0"
 androidx-test-ext-junit = "1.2.1"
 androidx-test-core = "1.6.1"
+androidx-test-runner = "1.6.2"
 espresso = "3.6.1"
 robolectric = "4.16"
 org-json = "20231013"
@@ -114,6 +115,7 @@ profileinstaller = { group = "androidx.profileinstaller", name = "profileinstall
 uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-test-ext-junit" }
 androidx-test-core-ktx = { group = "androidx.test", name = "core-ktx", version.ref = "androidx-test-core" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidx-test-runner" }
 espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espresso" }
 # Robolectric-backed Room testing for core:data only — see AndroidRobolectricConventionPlugin.
 robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
