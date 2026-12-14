@@ -66,6 +66,28 @@ class WifiSurveyViewModelTest {
     }
 
     @Test
+    fun `a long survey name is not cut through a surrogate pair`() = runTest {
+        val emoji = "\uD83D\uDE00"
+        val kept = "a".repeat(WifiSurveyViewModel.MAX_SESSION_NAME_LENGTH - 1) + emoji
+
+        startSurvey(kept + "bc")
+
+        assertEquals(kept, dao.sessions.value.single().name)
+    }
+
+    @Test
+    fun `a long spot label is not cut through a surrogate pair`() = runTest {
+        val emoji = "\uD83D\uDE00"
+        val kept = "a".repeat(WifiSurveyViewModel.MAX_LABEL_LENGTH - 1) + emoji
+        startSurvey()
+        viewModel.onLabelChanged(kept + "bc")
+
+        viewModel.capturePoint()
+
+        assertEquals(kept, viewModel.state.value.capture?.label)
+    }
+
+    @Test
     fun `starting a survey opens a session and begins sampling`() = runTest {
         startSurvey("Ground floor")
 

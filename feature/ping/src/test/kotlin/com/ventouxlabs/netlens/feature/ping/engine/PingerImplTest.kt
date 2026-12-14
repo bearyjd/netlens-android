@@ -19,6 +19,17 @@ class PingerImplTest {
     }
 
     @Test
+    fun `the length limit does not count the trailing dot`() {
+        val label = "a".repeat(63)
+        val longest = "$label.$label.$label.${"a".repeat(61)}"
+
+        assertTrue(isValidPingHost(longest))
+        assertTrue(isValidPingHost("$longest."))
+        assertFalse(isValidPingHost("${longest}a"))
+        assertFalse(isValidPingHost("${longest}a."))
+    }
+
+    @Test
     fun `a trailing dot admits nothing else`() {
         listOf(
             ".", "..", "nas.local..", "nas..local.", ".nas.local.", "nas-.local.", "-nas.local.",
