@@ -1,7 +1,7 @@
 # NetLens competitive feature roadmap
 
-Status reviewed December 7, 2026 against the v1.7.0 release tag, merged changes, and the local
-debug build. See the [changelog](../../CHANGELOG.md) for tagged releases. The phases are priorities,
+Status reviewed December 14, 2026 against the v1.7.0 release tag and master at `f3e0b019`.
+**v1.8.0 is a release candidate: not tagged, not published.** See the [changelog](../../CHANGELOG.md) for tagged releases. The phases are priorities,
 not release commitments. The competitive baseline below was recorded in November 2026.
 
 ## Android benchmarks
@@ -18,16 +18,21 @@ NetLens baseline references: [changelog](../../CHANGELOG.md), [feature map](../C
 
 ## Release readiness
 
-See the [unreleased review handoff](../handoffs/unreleased-review-2026-12-07.md) for review slices,
-local build verification, and outstanding phone checks.
+v1.8.0 (28) still needs a signed build, the maintainer's confirmation of the signing certificate
+SHA-256, the tag, the [F-Droid merge request](../fdroid-mr-1.8.0.md) (not submitted) and F-Droid
+verification. Before tagging, the maintainer also has to choose the commit: Connection Diagnosis CSV
+(#281), Wi-Fi scan freshness (#282), the Ping crash fix (#283) and the VPN ping check (#285) merged
+after 1.8.0 was prepared and are still under Unreleased in the changelog. See the
+[review handoff](../handoffs/unreleased-review-2026-12-07.md#before-tagging-choose-the-commit) for
+that choice, the release steps, local verification and open phone checks.
 
 | Area | Current status | Remaining |
 | --- | --- | --- |
-| Saved targets | Ping and DNS shipped in v1.7.0. Traceroute and TLS merged after the tag and are listed in the unreleased changelog | Phone checks passed on December 11 (fill, explicit run, survive Clear History; see the [handoff](../handoffs/unreleased-review-2026-12-07.md#saved-traceroute-and-tls-targets)); carry both entries into the next release's notes |
+| Saved targets | Ping and DNS shipped in v1.7.0. Traceroute and TLS merged after the tag and are listed in the 1.8.0 changelog | Phone checks passed on December 11 (fill, explicit run, survive Clear History; see the [handoff](../handoffs/unreleased-review-2026-12-07.md#saved-traceroute-and-tls-targets)); both entries are in the 1.8.0 notes |
 | LAN inventory | Snapshot evidence merged in #248; comparison, alert history and swipe-to-scan merged in #251 | v21→v22 verified on a copy of the debug database. UI checks ran on a Pixel on December 11 (see the [design spec](../superpowers/specs/2026-12-06-inventory-changes-design.md#combined-phone-check-debug-app-only)); folding with a picker open also held on December 13; an “Address changed” device cannot occur on a real phone scan (Android hides MACs) and is covered by seeded-scan UI tests |
-| Connection Diagnosis | Passive check, opt-in DNS/TLS, and private report preview merged in #251 | Phone checks done: normal Wi-Fi, VPN on, no default network and a sign-in network before and after authenticating (December 13). Review channel disclosures before tagging |
+| Connection Diagnosis | Passive check, opt-in DNS/TLS, and private report preview merged in #251 | Phone checks done: normal Wi-Fi, VPN on, no default network and a sign-in network before and after authenticating (December 13). The privacy policy covers its Google check (#278); the store description does not mention the tool and the F-Droid `NonFreeNet` text does not list `www.google.com`. Check channel disclosures before tagging. The CSV option (#281) merged later and has no phone check |
 | Wi-Fi survey comparison | Saved-survey comparison and adjacent-capture AP markers merged in #251 | Stationary pass and a walk between mesh nodes done (repeated-name skip, same-AP result, rotation, AP-change marker, +37 dB delta); not tested: whether a band change on the same node reads as an AP change |
-| LAN throughput | Routing and cancel proven on phones (#267); `core:iperf` engine merged (#269); first screen added; completed runs saved to History (schema v23) | Still open: FOSS/F-Droid NDK metadata, 16 KB-device load check (static alignment passed December 14; no 16 KB device or emulator available), Wi-Fi loss through the app (not run December 14; no phone accepted ADB), license-notice audit, and the Android local-network permission matrix |
+| LAN throughput | Routing and cancel proven on phones (#267); `core:iperf` engine merged (#269); first screen added; completed runs saved to History (schema v23) | Iperf notices ship in the app (#275). F-Droid NDK and srclib metadata is prepared (#280) but not submitted. Still open: 16 KB-device load check (static alignment passed December 14; no 16 KB device or emulator available), Wi-Fi loss through the app (not run December 14; no phone accepted ADB), the file-by-file license audit in the spec's release gates (no record that it was done), and the Android local-network permission matrix |
 
 ## First phase
 
@@ -47,7 +52,7 @@ local build verification, and outstanding phone checks.
 - The optional endpoint check discloses `www.google.com:443` before sending any traffic. It resolves the hostname on the app's default network and attempts a direct, verified TLS handshake, without sending an HTTP request. It reports DNS and TLS separately, skips direct TLS on a proxy-configured network or an unsuitable answer, and discards results if the default network changes.
 - The report preview uses the same text that Copy and Share export. It includes only completed checks, warns that they may have run on different networks, and excludes SSIDs and IP addresses entirely.
 - Phone check: run on normal Wi-Fi, with the device's VPN active, with no default network, and on a sign-in network before and after authenticating. Verify separate DNS/TLS outcomes and that copied/shared text matches the preview.
-- Before tagging: verify the optional Google destination is disclosed in the privacy policy and relevant channel disclosures. Do not add it to notes for v1.7.0 or earlier.
+- The privacy policy discloses the optional Google destination for 1.8.0 (#278). Do not add it to notes for v1.7.0 or earlier.
 
 ## Later candidates
 
