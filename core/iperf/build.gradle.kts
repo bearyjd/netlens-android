@@ -5,6 +5,7 @@ import javax.inject.Inject
 
 plugins {
     id("netlens.android.library")
+    id("netlens.android.robolectric")
 }
 
 // ESnet iperf, fetched at build time from the pinned release and verified by SHA-256, or taken from a
