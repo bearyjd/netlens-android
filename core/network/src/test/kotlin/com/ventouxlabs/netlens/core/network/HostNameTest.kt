@@ -17,6 +17,15 @@ class HostNameTest {
     }
 
     @Test
+    fun `no-break spaces at either end are trimmed`() {
+        // Java's Character.isWhitespace is false for these; Kotlin's trim() removes them all the same.
+        listOf("\u00A0", "\u2007", "\u202F").forEach { space ->
+            assertEquals("google.com", HostName.removeTypingSpaces("${space}google.com$space"))
+            assertEquals("google.com", HostName.removeTypingSpaces(" $space google.com $space "))
+        }
+    }
+
+    @Test
     fun `words are not joined into a different host`() {
         assertEquals("google com", HostName.removeTypingSpaces("google com"))
         assertEquals("192.168.1.1 0", HostName.removeTypingSpaces("192.168.1.1 0"))

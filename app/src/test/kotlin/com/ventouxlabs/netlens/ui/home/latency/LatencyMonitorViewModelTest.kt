@@ -198,6 +198,24 @@ class LatencyMonitorViewModelTest {
         }
     }
 
+    // Versions before the fix for #250 saved the dialog's text with only the ends trimmed.
+    @Test
+    fun `a host saved with a space beside a dot is pinged without it`() = runTest(dispatcher) {
+        preferences.setLatencyMonitorEnabled(true)
+        preferences.setLatencyMonitorHost("google. com")
+        val viewModel = LatencyMonitorViewModel(pinger, preferences, detector)
+        try {
+            runCurrent()
+
+            assertEquals(listOf("google.com"), pinger.hosts)
+            assertEquals(listOf("google.com"), detector.checkedHosts)
+            assertEquals("google.com", viewModel.state.value.host)
+        } finally {
+            viewModel.onPause()
+            runCurrent()
+        }
+    }
+
     private class FakePinger : Pinger {
         val replies = MutableSharedFlow<PingResult>()
         val hosts = mutableListOf<String>()
