@@ -38,7 +38,7 @@ class CellTowerViewModelTest {
 
     @Test
     fun `an operator name broadcast by the network is flattened`() = runTest {
-        val tower = testTower(cellId = "1").copy(operatorName = "Tel‮\nco")
+        val tower = testTower(cellId = "1").copy(operatorName = "Tel\u202E\nco")
         viewModel.onPermissionResult(true)
 
         fakeReader.emit(CellTowerState(connected = tower, neighbors = listOf(tower)))

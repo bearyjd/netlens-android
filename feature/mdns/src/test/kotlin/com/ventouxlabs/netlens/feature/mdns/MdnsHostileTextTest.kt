@@ -51,9 +51,9 @@ class MdnsHostileTextTest {
 
         scanner.emit(
             MdnsService(
-                serviceName = "nas‮\nRouter",
+                serviceName = "nas\u202E\nRouter",
                 serviceType = "_http._tcp.",
-                attributes = mapOf("pa‮th" to "/a\nb", "path" to "/c"),
+                attributes = mapOf("pa\u202Eth" to "/a\nb", "path" to "/c"),
             ),
         )
         scanner.emit(MdnsService(serviceName = "nas Router", serviceType = "_http._tcp."))
@@ -65,6 +65,6 @@ class MdnsHostileTextTest {
 
         viewModel.stopScan()
 
-        assertFalse(history.rows.single().servicesJson.contains('‮'))
+        assertFalse(history.rows.single().servicesJson.contains('\u202E'))
     }
 }

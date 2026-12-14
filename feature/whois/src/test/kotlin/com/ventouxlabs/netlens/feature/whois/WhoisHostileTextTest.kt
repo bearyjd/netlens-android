@@ -50,14 +50,14 @@ class WhoisHostileTextTest {
         val client = FakeWhoisClient()
         client.result = WhoisResult(
             domain = "example.com",
-            registrar = "Good‮ Registrar",
+            registrar = "Good\u202E Registrar",
             createdDate = "2020\u000B01",
-            expiryDate = "2030​",
-            nameServers = listOf("ns1⁦.example", "​"),
-            rawResponse = "Registrar: a‮b\r\n   Status:\tok\u001B[2J\nend",
+            expiryDate = "2030\u200B",
+            nameServers = listOf("ns1\u2066.example", "\u200B"),
+            rawResponse = "Registrar: a\u202Eb\r\n   Status:\tok\u001B[2J\nend",
         )
         val rdns = FakeRdnsResolver()
-        rdns.result = RdnsResult("93.184.216.34", listOf("host‮.example\nRegistrar: forged"))
+        rdns.result = RdnsResult("93.184.216.34", listOf("host\u202E.example\nRegistrar: forged"))
         val domains = FakeDomainResolver()
         domains.ip = "93.184.216.34"
         val history = Saved()
@@ -79,7 +79,7 @@ class WhoisHostileTextTest {
     @Test
     fun `a reverse lookup of an address flattens the name`() = runTest {
         val rdns = FakeRdnsResolver()
-        rdns.result = RdnsResult("8.8.8.8", listOf("dns‮.google"))
+        rdns.result = RdnsResult("8.8.8.8", listOf("dns\u202E.google"))
         val viewModel = WhoisViewModel(FakeWhoisClient(), rdns, FakeDomainResolver(), Saved())
 
         viewModel.lookup("8.8.8.8")
@@ -90,7 +90,7 @@ class WhoisHostileTextTest {
     @Test
     fun `an error that quotes the referral line is flattened`() = runTest {
         val client = FakeWhoisClient()
-        client.error = IllegalArgumentException("Invalid refer server hostname: a‮b\u0007c")
+        client.error = IllegalArgumentException("Invalid refer server hostname: a\u202Eb\u0007c")
         val viewModel = WhoisViewModel(client, FakeRdnsResolver(), FakeDomainResolver(), Saved())
 
         viewModel.lookup("example.com")

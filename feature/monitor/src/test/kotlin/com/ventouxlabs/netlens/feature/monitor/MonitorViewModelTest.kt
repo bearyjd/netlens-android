@@ -44,7 +44,7 @@ class MonitorViewModelTest {
     @Test
     fun `a stored error message is flattened when read`() = runTest {
         dao.insertCheck(
-            EndpointCheck(endpointId = 1, statusCode = 0, latencyMs = 1, isSuccess = false, errorMessage = "a‮b\nc"),
+            EndpointCheck(endpointId = 1, statusCode = 0, latencyMs = 1, isSuccess = false, errorMessage = "a\u202Eb\nc"),
         )
         val freshViewModel = MonitorViewModel(checker, dao)
 

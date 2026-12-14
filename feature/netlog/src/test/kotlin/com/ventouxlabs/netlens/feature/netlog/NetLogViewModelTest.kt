@@ -48,7 +48,7 @@ class NetLogViewModelTest {
                 timestamp = 1000L,
                 eventType = "SECURITY_AUDIT",
                 transportType = "Wi-Fi",
-                networkDetails = "Audit: a‮b\nc",
+                networkDetails = "Audit: a\u202Eb\nc",
                 isVpn = false,
             ),
         )

@@ -56,13 +56,13 @@ class DeviceDisplayTest {
 
     @Test
     fun `a legacy row's name and vendor are flattened for display`() {
-        val row = device().copy(hostname = "nas‮\nRouter", vendor = "Ac​me")
+        val row = device().copy(hostname = "nas\u202E\nRouter", vendor = "Ac\u200Bme")
         assertEquals("nas Router", row.displayName())
         assertEquals("Acme", row.displayVendor())
     }
 
     @Test
     fun `a name made only of invisible characters falls through to the next one`() {
-        assertEquals("192.168.1.2", device().copy(hostname = "​‮").displayName())
+        assertEquals("192.168.1.2", device().copy(hostname = "\u200B\u202E").displayName())
     }
 }

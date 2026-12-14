@@ -77,9 +77,9 @@ class IpInfoViewModelTest {
     fun `text from the lookup service is flattened on screen and in shared text`() = runTest {
         fakeRepository.result = Result.success(
             testIpData.copy(
-                hostname = "host‮.example",
+                hostname = "host\u202E.example",
                 city = "City\nOrg: forged",
-                org = "AS1 Evil⁦ ISP",
+                org = "AS1 Evil\u2066 ISP",
             ),
         )
         viewModel = IpInfoViewModel(fakeRepository, reputationClient, fakeIpInfoHistoryDao, userPreferencesRepository)
@@ -95,7 +95,7 @@ class IpInfoViewModelTest {
 
     @Test
     fun `a parse error that quotes the response is flattened`() = runTest {
-        fakeRepository.result = Result.failure(IllegalStateException("JSON input: {‮\n}"))
+        fakeRepository.result = Result.failure(IllegalStateException("JSON input: {\u202E\n}"))
         viewModel = IpInfoViewModel(fakeRepository, reputationClient, fakeIpInfoHistoryDao, userPreferencesRepository)
 
         viewModel.grantConsent()

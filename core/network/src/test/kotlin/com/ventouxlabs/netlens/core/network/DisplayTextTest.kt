@@ -335,17 +335,17 @@ class DisplayTextTest {
     fun `flattenLines removes bidi and invisible characters and spaces out other controls`() {
         assertEquals(
             "ab cd e f\ng",
-            DisplayText.flattenLines("a‮b\u001Bc​d e\u0085f\ng⁦"),
+            DisplayText.flattenLines("a\u202Eb\u001Bc\u200Bd\u2028e\u0085f\ng\u2066"),
         )
     }
 
     @Test
     fun `flattenLines does not cap marks across a long line but still caps each base`() {
-        val long = "á".repeat(100)
+        val long = "a\u0301".repeat(100)
         assertEquals(long, DisplayText.flattenLines(long))
         assertEquals(
-            "a" + "́".repeat(DisplayText.MAX_COMBINING_MARKS),
-            DisplayText.flattenLines("a" + "́".repeat(20)),
+            "a" + "\u0301".repeat(DisplayText.MAX_COMBINING_MARKS),
+            DisplayText.flattenLines("a" + "\u0301".repeat(20)),
         )
     }
 }

@@ -32,8 +32,8 @@ class HopGeolocatorImplTest {
     @Test
     fun `text from the location service is flattened`() {
         val location = HopGeolocatorImpl().parseLocation(
-            """{"success":true,"city":"Par‮is","country":"Fr\nance","country_code":"F​R",
-                "latitude":1.0,"longitude":2.0,"connection":{"org":"Net⁦work"}}""",
+            """{"success":true,"city":"Par\u202Eis","country":"Fr\nance","country_code":"F\u200BR",
+                "latitude":1.0,"longitude":2.0,"connection":{"org":"Net\u2066work"}}""",
         )
 
         assertEquals(HopLocation("Paris", "Fr ance", "FR", 1.0, 2.0, "Network"), location)

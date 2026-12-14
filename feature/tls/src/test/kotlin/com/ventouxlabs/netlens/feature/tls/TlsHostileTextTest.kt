@@ -47,7 +47,7 @@ class TlsHostileTextTest {
     fun `certificate names are flattened on screen, in shared text and in History`() = runTest {
         val cert = TlsCertInfo(
             subjectCN = "evil.example\nIssuer: Trusted CA",
-            issuerCN = "‮AC dab",
+            issuerCN = "\u202EAC dab",
             serialNumber = "1",
             notBefore = "2025-01-01",
             notAfter = "2027-01-01",
@@ -72,7 +72,7 @@ class TlsHostileTextTest {
     @Test
     fun `a handshake error that quotes the certificate is flattened`() = runTest {
         val inspector = FakeTlsInspector()
-        inspector.error = IllegalStateException("bad certificate CN=a‮b\nc")
+        inspector.error = IllegalStateException("bad certificate CN=a\u202Eb\nc")
         val viewModel = TlsViewModel(inspector, Saved())
 
         viewModel.inspect("example.com")

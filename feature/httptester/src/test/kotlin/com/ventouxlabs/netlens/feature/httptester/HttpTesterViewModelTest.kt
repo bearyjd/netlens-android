@@ -58,7 +58,7 @@ class HttpTesterViewModelTest {
 
     @Test
     fun `an error that quotes the server's line is flattened`() = runTest {
-        fakeRequester.error = IllegalStateException("Invalid status line: HTTP‮/9\r\nforged")
+        fakeRequester.error = IllegalStateException("Invalid status line: HTTP\u202E/9\r\nforged")
 
         viewModel.sendRequest(testConfig)
 

@@ -62,9 +62,9 @@ class HttpRequesterImplTest {
 
     @Test
     fun `headers and body from the server are stripped and the body keeps its lines`() = runTest {
-        val sent = "{\n  \"a\": \"x‮y\"\n}\u001B[0m"
+        val sent = "{\n  \"a\": \"x\u202Ey\"\n}\u001B[0m"
         val requester = HttpRequesterImpl(
-            MockEngine { respond(content = sent, headers = headersOf("X-Note", "safe‮txt")) },
+            MockEngine { respond(content = sent, headers = headersOf("X-Note", "safe\u202Etxt")) },
         )
 
         val result = requester.execute(

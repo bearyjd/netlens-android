@@ -95,7 +95,7 @@ class DnsLeakDetectorTest {
 
     @Test
     fun `a resolver's reverse DNS name is flattened`() {
-        val result = DnsLeakDetectorImpl.classifyResolver("203.0.113.9") { "ns‮.isp\nGoogle DNS" }
+        val result = DnsLeakDetectorImpl.classifyResolver("203.0.113.9") { "ns\u202E.isp\nGoogle DNS" }
 
         assertEquals("ns.isp Google DNS", result.name)
     }

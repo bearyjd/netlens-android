@@ -78,7 +78,7 @@ class EndpointCheckerImplTest {
 
     @Test
     fun `an error that quotes the server is flattened`() = runTest {
-        val checker = EndpointCheckerImpl(MockEngine { throw IllegalStateException("bad line: a‮b\r\nc") })
+        val checker = EndpointCheckerImpl(MockEngine { throw IllegalStateException("bad line: a\u202Eb\r\nc") })
         checker.use {
             assertEquals("bad line: ab c", checker.check("https://example.com/").errorMessage)
         }

@@ -47,20 +47,20 @@ class HistoryHostileTextTest {
         val repo = FakeHistoryRepository()
         repo.recent.value = CombinedHistoryResults(
             tlsInspections = listOf(
-                TlsHistoryEntry(1, 1, "example.com", 443, "CA‮\nx", "subject", "2027", "TLSv1.3", true),
+                TlsHistoryEntry(1, 1, "example.com", 443, "CA\u202E\nx", "subject", "2027", "TLSv1.3", true),
             ),
         )
 
         val viewModel = HistoryViewModel(repo)
 
-        assertEquals("Valid · CA x", viewModel.state.value.items.single().secondarySummary)
+        assertEquals("Valid \u00B7 CA x", viewModel.state.value.items.single().secondarySummary)
     }
 
     @Test
     fun `a saved certificate is flattened when opened`() = runTest {
         val opened = open(
             HistoryDetailData.Tls(
-                TlsHistoryEntry(1, 1, "example.com", 443, "I‮a", "S\nb", "20​27", "TLS\u00071", true),
+                TlsHistoryEntry(1, 1, "example.com", 443, "I\u202Ea", "S\nb", "20\u200B27", "TLS\u00071", true),
             ),
         ) as HistoryDetailData.Tls
 
@@ -73,7 +73,7 @@ class HistoryHostileTextTest {
     @Test
     fun `a saved WHOIS record keeps its lines and loses its controls`() = runTest {
         val opened = open(
-            HistoryDetailData.Whois(WhoisHistoryEntry(1, 1, "example.com", "a‮b\r\nc\u001Bd")),
+            HistoryDetailData.Whois(WhoisHistoryEntry(1, 1, "example.com", "a\u202Eb\r\nc\u001Bd")),
         ) as HistoryDetailData.Whois
 
         assertEquals("ab\nc d", opened.entry.rawResponse)
@@ -83,7 +83,7 @@ class HistoryHostileTextTest {
     fun `saved IP info is flattened when opened`() = runTest {
         val opened = open(
             HistoryDetailData.IpInfo(
-                IpInfoHistoryEntry(1, 1, "203.0.113.1", "I‮sp", "O\nrg", "U​S", "Ci⁦ty", false),
+                IpInfoHistoryEntry(1, 1, "203.0.113.1", "I\u202Esp", "O\nrg", "U\u200BS", "Ci\u2066ty", false),
             ),
         ) as HistoryDetailData.IpInfo
 
@@ -94,12 +94,12 @@ class HistoryHostileTextTest {
     fun `strings inside saved DNS and mDNS lists are flattened`() = runTest {
         val dns = open(
             HistoryDetailData.Dns(
-                DnsHistoryEntry(1, 1, "example.com", "TXT", """["TXT: a‮b\nc"]"""),
+                DnsHistoryEntry(1, 1, "example.com", "TXT", """["TXT: a\u202Eb\nc"]"""),
             ),
         ) as HistoryDetailData.Dns
         val mdns = open(
             HistoryDetailData.Mdns(
-                MdnsHistoryEntry(1, 1, 1, "[{\"name\":\"n‮as\",\"port\":\"80\"}]"),
+                MdnsHistoryEntry(1, 1, 1, "[{\"name\":\"n\u202Eas\",\"port\":\"80\"}]"),
             ),
         ) as HistoryDetailData.Mdns
 
