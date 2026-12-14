@@ -36,6 +36,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Ping has a second check for a VPN that makes up replies (#236). When the target goes through a VPN,
   it also pings two reserved addresses that no device can hold. If both reply, Ping warns that replies
   may be fake and does not save the run. Not yet tried against RethinkDNS on a device.
+- Ping, Traceroute and Port Scanner accept a fully qualified name that ends in a dot, such as
+  `nas.local.`. Latency Monitor accepts it too.
+- The home screen's Latency Monitor now says why it shows no figures when it refuses the host or the
+  ping fails.
+- A continuous ping started from the notification permission prompt keeps its host if the screen is
+  rotated while the prompt is open.
 
 ## [1.8.0] - 2026-12-14
 

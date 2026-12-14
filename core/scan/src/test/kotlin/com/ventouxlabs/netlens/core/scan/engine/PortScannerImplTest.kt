@@ -54,6 +54,24 @@ class PortScannerImplTest {
         }
     }
 
+    // No ports are asked for, so these check the host and open no socket.
+    @Test
+    fun `a fully qualified name with one trailing dot is accepted`() = runTest {
+        listOf("nas.local.", "example.com.", "localhost.").forEach {
+            scanner.scan(it, emptyList(), 1).toList()
+        }
+    }
+
+    @Test
+    fun `a trailing dot admits nothing else`() = runTest {
+        listOf(
+            ".", "..", "nas.local..", "nas..local.", ".nas.local.", "nas-.local.", "-nas.local.",
+            "nas_1.local.", "nas.local. ", "nas.local.\n", "nas.local./x", "8.8.8.8.", "127.1.", "123.",
+        ).forEach {
+            assertThrows<IllegalArgumentException>(it) { scanner.scan(it, emptyList(), 1).toList() }
+        }
+    }
+
     @Test
     fun `blank host throws IllegalArgumentException`() = runTest {
         assertThrows<IllegalArgumentException> {

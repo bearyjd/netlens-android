@@ -12,7 +12,8 @@ import kotlin.coroutines.coroutineContext
 class TracerImpl @Inject constructor() : Tracer {
 
     private companion object {
-        val HOST_PATTERN = Regex("^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\$")
+        // One trailing dot marks a fully qualified name; a number with one is not a name.
+        val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
         val FROM_REGEX = Regex("""from\s+(\S+).*time=(\d+\.?\d*)\s*ms""")
         val EXCEEDED_REGEX = Regex("""From\s+(\S+)\s.*[Tt]ime to live exceeded""")
     }
