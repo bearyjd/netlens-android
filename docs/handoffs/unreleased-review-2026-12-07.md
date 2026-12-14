@@ -119,9 +119,26 @@ secure connection that could not be verified. After tapping Continue on the port
 DNS resolved and a verified secure connection. The preview matched the screen, with no IP addresses
 or Wi-Fi names. Mobile data, the home Wi-Fi network and the VPN were restored afterwards.
 
-Still to verify: a saved walk where the phone moves between mesh nodes,
-which shows an access-point change and a non-zero signal difference that a stationary phone cannot
-produce. The "Address changed" group cannot appear from a real scan on this phone: Android hides
+### Pixel 10 Pro Fold mesh-node walk, December 13
+
+The test package `com.ventouxlabs.netlens.phonecheck` on the Fold, joined to the three-node
+`crayon-mesh` network (switched from `home-5g` by hand, since a single-AP network cannot roam),
+driven over wireless ADB while carried between rooms. The existing walk A, `e2e-walk-a`, has
+`spot-one` at -60 dBm on AP `d6:32`, channel 37. In a new walk B, `bedroom` captured -24 dBm over 8
+readings on channel 9, AP `d6:29`. The phone stayed on that AP at -61 dBm and a 48 Mbps link for
+about 30 seconds after arriving in the living room, then roamed. `spot-one` there captured -23 dBm
+on channel 40, AP `db:98`, and the survey marked "Different access point from the previous capture".
+
+Comparing walk A with walk B showed `spot-one` as -60 → -23 dBm (+37 dB) with "Different access
+points recorded", and "1 spot name appeared in only one survey" for `bedroom`. That closes the open
+item: a change marker and a non-zero delta both appear from a real walk. Two cautions. Walk A's spot
+was captured on another day at an unrecorded place, so +37 dB is not a like-for-like change; the
+screen's own warning that names are matched by assumption applies. And `d6:29` (2.4 GHz) and `d6:32`
+(5/6 GHz) are two radios of one node with different BSSIDs; whether a band change on the same node
+reads as a different access point was not tested. The Fold's screen timeout, wireless ADB and the
+`home-5g` connection need restoring after this kind of run; the two test surveys stay in the app.
+
+The "Address changed" group cannot appear from a real scan on this phone: Android hides
 MAC addresses from apps, so scanned devices show "MAC unknown". It is covered by the comparison unit
 tests and by `SavedScanComparisonResultsTest`, which renders seeded saved scans and asserts the group
 and its address pair, and that a randomized MAC is not reported as a change. A Traceroute to `1.1.1.1` over the
