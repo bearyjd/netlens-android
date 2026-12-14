@@ -43,9 +43,11 @@ NetLens stores the following locally, using Android's app storage:
   address and vendor at the time of the alert. Deleting the corresponding device
   removes its alerts.
 
-History entries (including saved LAN scans and LAN Throughput results) and
+History entries (including LAN scan history and LAN Throughput results) and
 network change log events older than 90 days are deleted when the app's process
-starts. You can also clear all history from the History screen.
+starts. You can also clear all history from the History screen. Neither removes
+saved LAN snapshots (under **LAN Scan > Saved**) or their coordinates; they are
+kept until you delete them there or uninstall the app.
 
 Exports may include details from the selected result. The Connection Diagnosis
 report (from version 1.8.0) includes only the previewed check results and omits
