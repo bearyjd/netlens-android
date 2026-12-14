@@ -12,6 +12,7 @@ import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.TlsHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.HttpTesterHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.MdnsHistoryDao
+import com.ventouxlabs.netlens.core.data.dao.LanThroughputHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.SpeedTestHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.WolHistoryDao
 import com.ventouxlabs.netlens.core.data.model.DnsHistoryEntry
@@ -24,6 +25,7 @@ import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.HttpTesterHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.MdnsHistoryEntry
+import com.ventouxlabs.netlens.core.data.model.LanThroughputHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.SpeedTestHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.WolHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.HistoryDetailData
@@ -45,6 +47,7 @@ data class CombinedHistoryResults(
     val mdnsScans: List<MdnsHistoryEntry> = emptyList(),
     val wolSends: List<WolHistoryEntry> = emptyList(),
     val speedTests: List<SpeedTestHistoryEntry> = emptyList(),
+    val lanThroughputs: List<LanThroughputHistoryEntry> = emptyList(),
 )
 
 /**
@@ -78,6 +81,7 @@ class HistoryRepositoryImpl @Inject constructor(
     private val mdnsDao: MdnsHistoryDao,
     private val wolHistoryDao: WolHistoryDao,
     private val speedTestDao: SpeedTestHistoryDao,
+    private val lanThroughputDao: LanThroughputHistoryDao,
 ) : HistoryRepository {
 
     override fun allRecent(limit: Int): Flow<CombinedHistoryResults> {
@@ -109,6 +113,8 @@ class HistoryRepositoryImpl @Inject constructor(
             partial.copy(wolSends = wol)
         }.combine(speedTestDao.getRecent(limit)) { partial, speed ->
             partial.copy(speedTests = speed)
+        }.combine(lanThroughputDao.getRecent(limit)) { partial, lan ->
+            partial.copy(lanThroughputs = lan)
         }
     }
 
@@ -141,6 +147,8 @@ class HistoryRepositoryImpl @Inject constructor(
             partial.copy(wolSends = wol)
         }.combine(speedTestDao.search(query)) { partial, speed ->
             partial.copy(speedTests = speed)
+        }.combine(lanThroughputDao.search(query)) { partial, lan ->
+            partial.copy(lanThroughputs = lan)
         }
     }
 
@@ -158,6 +166,7 @@ class HistoryRepositoryImpl @Inject constructor(
             mdnsDao.deleteAll()
             wolHistoryDao.deleteAll()
             speedTestDao.deleteAll()
+            lanThroughputDao.deleteAll()
         }
     }
 
@@ -176,6 +185,7 @@ class HistoryRepositoryImpl @Inject constructor(
             mdnsDao.deleteOlderThan(cutoff)
             wolHistoryDao.deleteOlderThan(cutoff)
             speedTestDao.deleteOlderThan(cutoff)
+            lanThroughputDao.deleteOlderThan(cutoff)
         }
     }
 
@@ -193,6 +203,7 @@ class HistoryRepositoryImpl @Inject constructor(
             "Mdns" -> mdnsDao.getById(id)?.let { HistoryDetailData.Mdns(it) }
             "Wol" -> wolHistoryDao.getById(id)?.let { HistoryDetailData.Wol(it) }
             "SpeedTest" -> speedTestDao.getById(id)?.let { HistoryDetailData.SpeedTest(it) }
+            "LanThroughput" -> lanThroughputDao.getById(id)?.let { HistoryDetailData.LanThroughput(it) }
             else -> null
         }
     }

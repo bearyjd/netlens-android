@@ -8,10 +8,14 @@ import com.ventouxlabs.netlens.core.iperf.ThroughputResult
 import com.ventouxlabs.netlens.core.iperf.ThroughputRunner
 import com.ventouxlabs.netlens.feature.lanthroughput.model.LanThroughputUiState
 import com.ventouxlabs.netlens.feature.lanthroughput.model.RunState
+import com.ventouxlabs.netlens.core.data.dao.LanThroughputHistoryDao
+import com.ventouxlabs.netlens.core.data.model.LanThroughputHistoryEntry
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -47,7 +51,25 @@ class LanThroughputViewModelTest {
         }
     }
 
+    private class FakeHistoryDao : LanThroughputHistoryDao {
+        val inserted = mutableListOf<LanThroughputHistoryEntry>()
+        var failOnInsert = false
+
+        override suspend fun insert(entry: LanThroughputHistoryEntry) {
+            if (failOnInsert) error("disk full")
+            inserted += entry
+        }
+
+        override fun getRecent(limit: Int): Flow<List<LanThroughputHistoryEntry>> = emptyFlow()
+        override fun search(query: String, limit: Int): Flow<List<LanThroughputHistoryEntry>> = emptyFlow()
+        override suspend fun getById(id: Long): LanThroughputHistoryEntry? = null
+        override suspend fun deleteById(id: Long) = Unit
+        override suspend fun deleteOlderThan(before: Long) = Unit
+        override suspend fun deleteAll() = Unit
+    }
+
     private val dispatcher = StandardTestDispatcher()
+    private lateinit var history: FakeHistoryDao
     private lateinit var runner: FakeRunner
     private lateinit var viewModel: LanThroughputViewModel
 
@@ -55,7 +77,8 @@ class LanThroughputViewModelTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         runner = FakeRunner()
-        viewModel = LanThroughputViewModel(runner)
+        history = FakeHistoryDao()
+        viewModel = LanThroughputViewModel(runner, history)
     }
 
     @AfterEach
@@ -213,7 +236,7 @@ class LanThroughputViewModelTest {
     @Test
     fun `an unsupported device shows the message and never starts a test`() = runTest(dispatcher) {
         val unsupported = FakeRunner(isSupported = false)
-        val vm = LanThroughputViewModel(unsupported)
+        val vm = LanThroughputViewModel(unsupported, history)
         assertEquals(RunState.Unsupported, vm.state.value.run)
         assertFalse(vm.state.value.supported)
         vm.setHost("192.168.1.50")
@@ -221,5 +244,52 @@ class LanThroughputViewModelTest {
         advanceUntilIdle()
         assertEquals(0, unsupported.requests.size)
         assertEquals(RunState.Unsupported, vm.state.value.run)
+    }
+
+    @Test
+    fun `a completed run is saved with its direction, duration and measurement`() = runTest(dispatcher) {
+        viewModel.setPort("5999")
+        viewModel.setSeconds(10)
+        viewModel.setDirection(ThroughputDirection.DOWNLOAD)
+        startWith()
+        val saved = history.inserted.single()
+        assertEquals("192.168.1.50", saved.host)
+        assertEquals(5999, saved.port)
+        assertEquals(LanThroughputHistoryEntry.DIRECTION_DOWNLOAD, saved.direction)
+        assertEquals(10, saved.requestedSeconds)
+        assertEquals(5.04, saved.measuredSeconds, 0.0001)
+        assertEquals(117_964_800L, saved.bytes)
+        assertEquals(187.3, saved.megabitsPerSecond, 0.001)
+    }
+
+    @Test
+    fun `cancelled, failed, refused, busy and unsupported runs are never saved`() = runTest(dispatcher) {
+        runner.result = ThroughputResult.Finished(ThroughputOutcome.Cancelled)
+        startWith()
+        runner.result = ThroughputResult.Finished(ThroughputOutcome.Failed(103, "x"))
+        viewModel.start(); advanceUntilIdle()
+        runner.result = ThroughputResult.Refused(RefusalReason.VPN_ACTIVE)
+        viewModel.start(); advanceUntilIdle()
+        runner.result = ThroughputResult.Busy
+        viewModel.start(); advanceUntilIdle()
+        runner.result = ThroughputResult.Unsupported
+        viewModel.start(); advanceUntilIdle()
+        assertTrue(history.inserted.isEmpty())
+    }
+
+    @Test
+    fun `a user cancel mid-run saves nothing`() = runTest(dispatcher) {
+        runner.gate = CompletableDeferred()
+        startWith()
+        viewModel.cancel()
+        advanceUntilIdle()
+        assertTrue(history.inserted.isEmpty())
+    }
+
+    @Test
+    fun `a failed save still shows the result`() = runTest(dispatcher) {
+        history.failOnInsert = true
+        startWith()
+        assertTrue(viewModel.state.value.run is RunState.Done)
     }
 }

@@ -27,7 +27,7 @@ local build verification, and outstanding phone checks.
 | LAN inventory | Snapshot evidence merged in #248; comparison, alert history and swipe-to-scan merged in #251 | v21→v22 verified on a copy of the debug database. UI checks ran on a Pixel on December 11 (see the [design spec](../superpowers/specs/2026-12-06-inventory-changes-design.md#combined-phone-check-debug-app-only)); folding with a picker open also held on December 13; an “Address changed” device cannot occur on a real phone scan (Android hides MACs) and is covered by seeded-scan UI tests |
 | Connection Diagnosis | Passive check, opt-in DNS/TLS, and private report preview merged in #251 | Phone checks done: normal Wi-Fi, VPN on, no default network and a sign-in network before and after authenticating (December 13). Review channel disclosures before tagging |
 | Wi-Fi survey comparison | Saved-survey comparison and adjacent-capture AP markers merged in #251 | Stationary pass done (repeated-name skip, same-AP result, rotation); still open: a walk between mesh nodes for an AP change and a non-zero signal delta |
-| LAN throughput | Routing and cancel proven on phones (#267); `core:iperf` engine merged (#269); first screen added, no History yet | Still open: History storage with a migration, FOSS/F-Droid NDK metadata, 16 KB-device load check, license-notice audit, and the Android local-network permission matrix |
+| LAN throughput | Routing and cancel proven on phones (#267); `core:iperf` engine merged (#269); first screen added; completed runs saved to History (schema v23) | Still open: FOSS/F-Droid NDK metadata, 16 KB-device load check, license-notice audit, and the Android local-network permission matrix |
 
 ## First phase
 
@@ -52,7 +52,7 @@ local build verification, and outstanding phone checks.
 ## Later candidates
 
 5. **LAN throughput.** Evaluate a foreground iPerf3 client against a user-supplied server. Start with TCP, download and upload directions, cancellation, and History integration. Check FOSS packaging and license compatibility before choosing an implementation.
-   - [Feasibility spike](../superpowers/specs/2026-12-07-lan-throughput-feasibility.md): source-built `libiperf` crossed the Android compiler and ELF alignment checks. The runtime harness then proved per-socket Wi-Fi routing, refusal under a VPN, and cancel (including a stalled server and Wi-Fi loss). The `LAN Throughput` screen runs one foreground TCP test against a user-supplied private IPv4 server and stores nothing yet; History storage needs a Room migration and comes next.
+   - [Feasibility spike](../superpowers/specs/2026-12-07-lan-throughput-feasibility.md): source-built `libiperf` crossed the Android compiler and ELF alignment checks. The runtime harness then proved per-socket Wi-Fi routing, refusal under a VPN, and cancel (including a stalled server and Wi-Fi loss). The `LAN Throughput` screen runs one foreground TCP test against a user-supplied private IPv4 server and saves completed runs to History through schema v23; cancelled, failed and refused runs are never stored.
 6. **Outage context and advanced diagnostics.** Consider a regional outage lookup after guided diagnosis ships and only if a suitable provider supports a private, opt-in lookup. Progressive traceroute and richer DNS response details are separate candidates for users who need deeper path or resolver analysis.
 
 ## Platform checks

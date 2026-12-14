@@ -9,7 +9,7 @@
     <string name="history_group_today">Today</string>
     <string name="history_group_yesterday">Yesterday</string>
     <string name="history_clear_confirm_title">Clear history?</string>
-    <string name="history_clear_confirm_message">This will delete all saved scan, lookup, and speed test results.</string>
+    <string name="history_clear_confirm_message">This will delete all saved scan, lookup, speed test, and LAN throughput results.</string>
     <string name="history_clear_confirm_yes">Clear</string>
     <string name="history_clear_confirm_no">Cancel</string>
     <string name="history_latency_unavailable">Not measured</string>
@@ -26,5 +26,13 @@
     <string name="history_filter_mdns">mDNS</string>
     <string name="history_filter_wol">WoL</string>
     <string name="history_filter_speedtest">Speed test</string>
+    <string name="history_filter_lanthroughput">LAN throughput</string>
+    <string name="history_lanthroughput_server">Server</string>
+    <string name="history_lanthroughput_direction">Direction</string>
+    <string name="history_lanthroughput_upload">Upload</string>
+    <string name="history_lanthroughput_download">Download</string>
+    <string name="history_lanthroughput_speed">Speed</string>
+    <string name="history_lanthroughput_transferred">Transferred</string>
+    <string name="history_lanthroughput_duration">Duration</string>
     <string name="history_detail_rerun">Re-run</string>
 </resources>

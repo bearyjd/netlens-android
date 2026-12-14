@@ -43,6 +43,7 @@ class HistoryRepositorySpeedTestTest {
             mdnsDao = db.mdnsHistoryDao(),
             wolHistoryDao = db.wolHistoryDao(),
             speedTestDao = db.speedTestHistoryDao(),
+            lanThroughputDao = db.lanThroughputHistoryDao(),
         )
     }
 

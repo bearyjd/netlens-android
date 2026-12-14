@@ -3,6 +3,7 @@ package com.ventouxlabs.netlens.feature.history
 import com.ventouxlabs.netlens.core.data.model.DnsHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.HistoryDetailData
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
+import com.ventouxlabs.netlens.core.data.model.LanThroughputHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.SpeedTestHistoryEntry
 import com.ventouxlabs.netlens.core.data.repository.CombinedHistoryResults
 import com.ventouxlabs.netlens.feature.history.model.HistoryDetailState
@@ -267,6 +268,41 @@ class HistoryViewModelTest {
     private fun speedTest(id: Long, server: String, timestamp: Long) = SpeedTestHistoryEntry(
         id = id, timestamp = timestamp, downloadMbps = 94.5f, uploadMbps = 20f, latencyMs = 12, serverName = server,
     )
+
+    private fun throughput(id: Long, host: String, timestamp: Long, direction: String) = LanThroughputHistoryEntry(
+        id = id, timestamp = timestamp, host = host, port = 5201, direction = direction,
+        requestedSeconds = 5, measuredSeconds = 5.04, bytes = 117_964_800, megabitsPerSecond = 187.34,
+    )
+
+    @Test
+    fun `LAN throughput runs appear in the timeline with the lanthroughput route and direction`() = runTest {
+        repo.recent.value = CombinedHistoryResults(
+            lanThroughputs = listOf(
+                throughput(1, "192.168.1.50", 200, LanThroughputHistoryEntry.DIRECTION_UPLOAD),
+                throughput(2, "192.168.1.51", 100, LanThroughputHistoryEntry.DIRECTION_DOWNLOAD),
+            ),
+        )
+
+        val items = HistoryViewModel(repo).state.value.items
+
+        assertEquals(ToolFilter.LanThroughput, items[0].toolFilter)
+        assertEquals("lanthroughput", items[0].toolRoute)
+        assertEquals("192.168.1.50", items[0].primaryLabel)
+        assertEquals("↑ 187.3 Mbps · 5 s", items[0].secondarySummary)
+        assertEquals("↓ 187.3 Mbps · 5 s", items[1].secondarySummary)
+    }
+
+    @Test
+    fun `selecting a LAN throughput run loads detail keyed on LanThroughput`() = runTest {
+        val entry = throughput(7, "192.168.1.50", 100, LanThroughputHistoryEntry.DIRECTION_UPLOAD)
+        repo.recent.value = CombinedHistoryResults(lanThroughputs = listOf(entry))
+        repo.entry = HistoryDetailData.LanThroughput(entry)
+        val vm = HistoryViewModel(repo)
+
+        vm.selectEntry(vm.state.value.items.first())
+
+        assertEquals(listOf("LanThroughput" to 7L), repo.getEntryCalls.map { it.first to it.second })
+    }
 
     @Test
     fun `speed tests appear in the timeline with the speedtest route`() = runTest {

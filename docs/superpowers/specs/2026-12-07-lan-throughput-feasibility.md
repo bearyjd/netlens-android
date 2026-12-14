@@ -1,6 +1,6 @@
 # LAN throughput feasibility
 
-Status: routing and cancellation demonstrated on phones, and a first screen drives the engine; History storage, release packaging and the 16 KB-device check are not done.
+Status: routing and cancellation demonstrated on phones, and a screen drives the engine and saves completed runs to History; release packaging and the 16 KB-device check are not done.
 
 ## Recommendation
 

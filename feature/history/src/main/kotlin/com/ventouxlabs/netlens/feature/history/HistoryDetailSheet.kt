@@ -87,6 +87,7 @@ internal fun HistoryDetailSheet(
                     is HistoryDetailData.Mdns -> MdnsDetail(data.entry)
                     is HistoryDetailData.Wol -> WolDetail(data.entry)
                     is HistoryDetailData.SpeedTest -> SpeedTestDetail(data.entry)
+                    is HistoryDetailData.LanThroughput -> LanThroughputDetail(data.entry)
                 }
             }
 
@@ -338,6 +339,21 @@ private fun WolDetail(entry: com.ventouxlabs.netlens.core.data.model.WolHistoryE
         entry.label?.let { DetailRow("Label", it) }
         DetailRow("MAC Address", entry.mac)
         DetailRow("Broadcast IP", entry.broadcastIp)
+    }
+}
+
+@Composable
+private fun LanThroughputDetail(entry: com.ventouxlabs.netlens.core.data.model.LanThroughputHistoryEntry) {
+    val download = entry.direction == com.ventouxlabs.netlens.core.data.model.LanThroughputHistoryEntry.DIRECTION_DOWNLOAD
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        DetailRow(stringResource(R.string.history_lanthroughput_server), "${entry.host}:${entry.port}")
+        DetailRow(
+            stringResource(R.string.history_lanthroughput_direction),
+            stringResource(if (download) R.string.history_lanthroughput_download else R.string.history_lanthroughput_upload),
+        )
+        DetailRow(stringResource(R.string.history_lanthroughput_speed), "${"%.1f".format(entry.megabitsPerSecond)} Mbps")
+        DetailRow(stringResource(R.string.history_lanthroughput_transferred), "${"%.1f".format(entry.bytes / 1_000_000.0)} MB")
+        DetailRow(stringResource(R.string.history_lanthroughput_duration), "${"%.1f".format(entry.measuredSeconds)} s")
     }
 }
 

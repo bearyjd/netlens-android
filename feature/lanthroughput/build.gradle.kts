@@ -9,6 +9,7 @@ android {
 
 dependencies {
     implementation(project(":core:iperf"))
+    implementation(project(":core:data"))
     implementation(libs.core.ktx)
     implementation(libs.compose.material.icons)
 }
