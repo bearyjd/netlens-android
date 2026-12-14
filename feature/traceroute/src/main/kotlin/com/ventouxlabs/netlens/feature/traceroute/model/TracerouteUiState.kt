@@ -6,6 +6,8 @@ data class TracerouteUiState(
     val isTracing: Boolean = false,
     val isGeoLoading: Boolean = false,
     val error: String? = null,
+    /** Ping could not send a probe. Hops found before that stay on screen. */
+    val pingFailed: Boolean = false,
     /** A VPN answers probes itself, so there are no hops to show. */
     val vpnAnswering: Boolean = false,
     /** The host of the finished trace on screen, which can be saved as a target. */
