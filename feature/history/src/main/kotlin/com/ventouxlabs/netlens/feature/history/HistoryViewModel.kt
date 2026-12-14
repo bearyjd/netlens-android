@@ -209,7 +209,8 @@ class HistoryViewModel @Inject constructor(
         }
 
         results.tlsInspections.mapTo(items) { entry ->
-            val validity = if (entry.isValid) "Valid" else "Expired"
+            // The saved flag covers both an expired certificate and one for another name.
+            val validity = if (entry.isValid) "Valid" else "Not valid"
             HistoryItem(
                 id = entry.id,
                 toolName = "TLS",
