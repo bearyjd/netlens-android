@@ -44,6 +44,11 @@ probe from `core:network`, with no History storage. LAN Scan compares saved inve
 swipe-to-scan suggestion; Devices reads local alert history from `KnownDeviceDao`. Wi-Fi Coverage
 compares completed sessions from `WifiSurveyDao` without changing either survey.
 
+**DNS Lookup:** `DnsResolver` returns one `DnsTypeResult` per requested type: a `Response` (response
+code, flags, server, elapsed time, answer and authority records) or a `TransportError`.
+`DnsResponseMapper` is the pure dnsjava `Message` mapper; it flattens server text and caps each
+section. History keeps only answered records of the requested type, as `TYPE: value` strings.
+
 ## Pro-Gating Patterns
 
 1. **`ResultActions`** (`core:ui`) — 14 screens. The shared TopAppBar copy/share row.

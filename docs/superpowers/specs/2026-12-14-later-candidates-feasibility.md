@@ -1,17 +1,18 @@
 # Later candidates: outage context, progressive traceroute, DNS response details
 
-Status: proposal. Nothing here is implemented. Written December 14, 2026 against master at
-`b3e687b2`. Claims about NetLens come from reading that code. Anything marked **unverified** was
+Status: richer DNS response details is implemented; the other two candidates are proposals. Written
+December 14, 2026 against master at `b3e687b2`. Claims about NetLens come from reading that code,
+and the DNS section's "Before" describes it. Anything marked **unverified** was
 not run or not found in a primary source.
 
 ## Recommendation
 
-Build **richer DNS response details** next. It shows data NetLens already receives, and needs no
-provider decision, new dependency, permission or destination.
+**Richer DNS response details** was recommended first and is now implemented. It shows data NetLens
+already receives, and needs no provider decision, new dependency, permission or destination.
 
 | Candidate | Provider decision | State |
 | --- | --- | --- |
-| Richer DNS response details | None | Ready to plan |
+| Richer DNS response details | None | Implemented |
 | Progressive traceroute | None; hop geolocation stays with `ipwho.is` | Fix the parser problem below first |
 | Outage context | **Required** | Blocked; no provider checked here fits as is |
 
@@ -42,6 +43,7 @@ colon, and test with captured Android lines.
 probe in its own `ping` process, up to 30. A TTL-exceeded line has no `time=`, so intermediate hops
 have no round-trip time, and `LatencyBar` and the latency-spike badge have data only for replies
 from the destination. The target is checked for a probe-answering VPN before and after the run.
+That check (`ProbeInterceptionDetector.isIntercepted`) tests TCP handshakes only.
 Public hop addresses go to `ipwho.is`, and History stores hop number, address and one time as JSON.
 
 **Change.** "Progressive" should therefore mean repeated statistics, not streaming. Hurricane
@@ -64,8 +66,12 @@ client address and allows commercial use.
 
 **Risks.** Routers commonly rate-limit ICMP, so loss at one hop with none further on is not path
 loss, and the screen must say so. Routes can change between rounds; show more than one address per
-TTL instead of merging them. A VPN can come up mid-run, so keep the interception check around every
-round. The engine uses IPv4 `ping` only; IPv6 paths are out of scope. Stop when the screen is left.
+TTL instead of merging them. A VPN can come up mid-run, so check around every round with both
+`isIntercepted` and Ping's ICMP documentation-address check (`fakesPingReplies` in `PingViewModel`):
+the first judges TCP only, and hop statistics are ICMP. The shipped Traceroute lacks the ICMP check.
+`TracerImpl` passes the hostname to plain `ping` without `-4`, so a dual-stack name may be traced
+over IPv6, where the hop-limit message may not match the parser (**unverified**). Decide whether to
+force IPv4 or parse both. Stop when the screen is left.
 
 **Tests.** Make the parser and the statistics pure functions with fixtures, and inject the process
 runner (today `TracerImplTest` covers only host validation). Cover reverse names, colons, timeouts,
@@ -74,7 +80,12 @@ desktop traceroute on Wi-Fi, mobile data and a VPN on real phones.
 
 ## Richer DNS response details
 
-**Today.** `DnsResolverImpl` sends one query per selected type with dnsjava 3.6.2 to `8.8.8.8` or
+**Implemented** in `feature:dns` after this was written. A timeout or socket error for one record
+type is an explicit transport-error result for that type and does not discard the other types.
+The flags shown are `aa`, `tc`, `rd` and `ra`; `ad` and `cd` are left out with DNSSEC. Each section
+shows at most 100 records. Not yet tried on a phone.
+
+**Before.** `DnsResolverImpl` sends one query per selected type with dnsjava 3.6.2 to `8.8.8.8` or
 the user's resolver setting. From the response it keeps the answer records of the requested type:
 name, value and TTL. It discards:
 
@@ -83,10 +94,10 @@ name, value and TTL. It discards:
 - CNAME records in an A or AAAA answer, so the alias chain is invisible
 - header flags, the authority and additional sections, the server asked and the response time
 
-**Change.** Return one response object per query: response code, flags, server, elapsed time, all
+**Change.** Return one result per query: response code, flags, server, elapsed time, all
 answer records under their own type, and the authority section (the SOA explains a negative
 answer). Show a short summary per type with details collapsed, and add the same to Copy and Share.
-This changes the `DnsResolver` interface, its fake, the ViewModel and the screen, inside
+A query with no reply returns a transport error instead. This changes the `DnsResolver` interface, its fake, the ViewModel and the screen, inside
 `feature:dns`. Keep History's stored strings as they are, so no Room migration.
 
 Leave out of the first version:
@@ -110,10 +121,11 @@ Leave out of the first version:
 [escapes non-printable bytes](https://github.com/dnsjava/dnsjava/blob/v3.6.2/src/main/java/org/xbill/DNS/Record.java)
 in text values; still pass displayed and exported strings through `DisplayText.flatten`, and cap how
 many records are shown. Lazy-list keys for new sections need their own namespace. A failed type
-currently fails the whole lookup; per-type response codes should replace that.
+failed the whole lookup; per-type response codes and per-type transport errors replace that, since a
+timeout or socket error has no response code.
 
 **Tests.** Build dnsjava `Message` objects in the test and feed a pure mapper: NXDOMAIN, no data,
-CNAME chain, SERVFAIL for one type, truncation flag, hostile TXT. Extend the ViewModel and render
+CNAME chain, SERVFAIL for one type, a transport error for one type, truncation flag, hostile TXT. Extend the ViewModel and render
 tests. Do not add live queries; `DnsResolverImplTest` already makes some, which depend on the
 network.
 
