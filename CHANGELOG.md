@@ -28,8 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
-- History shows a saved traceroute's hops as numbered lines with address and time, instead of
-  fragments of the stored data.
+- History shows a saved traceroute's hops as numbered lines with the address, and the time
+  where one was measured, instead of fragments of the stored data.
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
   screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency

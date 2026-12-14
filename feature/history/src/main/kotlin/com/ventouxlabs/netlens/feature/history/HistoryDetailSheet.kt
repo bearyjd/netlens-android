@@ -256,14 +256,15 @@ private fun TracerouteDetail(entry: com.ventouxlabs.netlens.core.data.model.Trac
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         DetailRow("Host", entry.host)
         DetailRow("Hops", entry.hopCount.toString())
-        if (entry.hopsJson.isNotBlank() && entry.hopsJson != "[]") {
+        val hops = savedHops(entry.hopsJson)
+        if (hops.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             Text(
                 "Hop Details",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            savedHops(entry.hopsJson).forEach { hop ->
+            hops.forEach { hop ->
                 Text(
                     if (hop.rttMs == null) {
                         stringResource(R.string.history_detail_hop, hop.number, hop.address)

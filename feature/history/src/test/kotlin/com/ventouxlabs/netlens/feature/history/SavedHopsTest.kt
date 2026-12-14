@@ -10,14 +10,14 @@ class SavedHopsTest {
         val json = """[{"hop":"1","ip":"192.168.1.1","rtt":"1.5"},{"hop":"3","ip":"*","rtt":""}]"""
 
         assertEquals(
-            listOf(SavedHop("1", "192.168.1.1", "1.5"), SavedHop("3", "*", null)),
+            listOf(SavedHop("1", "192.168.1.1", "%.1f".format(1.5f)), SavedHop("3", "*", null)),
             savedHops(json),
         )
     }
 
     @Test
     fun `a saved value cannot add a line`() {
-        val hop = savedHops("""[{"hop":"1","ip":"a\\nb","rtt":""}]""").single()
+        val hop = savedHops("""[{"hop":"1","ip":"a\nb","rtt":""}]""").single()
 
         assertEquals(false, hop.address.contains('\n'))
     }

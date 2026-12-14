@@ -17,7 +17,8 @@ internal fun savedHops(hopsJson: String): List<SavedHop> {
             number = DisplayText.flatten(hop["hop"]) ?: "?",
             // A hop that did not answer was saved as "*".
             address = DisplayText.flatten(hop["ip"]) ?: "*",
-            rttMs = DisplayText.flatten(hop["rtt"]),
+            // Written as the Traceroute screen writes it.
+            rttMs = hop["rtt"]?.toFloatOrNull()?.let { "%.1f".format(it) },
         )
     }
 }
