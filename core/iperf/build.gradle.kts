@@ -148,6 +148,7 @@ android {
     ndkVersion = property("netlens.ndkVersion").toString()
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild {
             cmake {
@@ -185,4 +186,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.3")
+
+    // Instrumented tests are JUnit 4: AndroidJUnitRunner does not run JUnit 5.
+    androidTestImplementation(libs.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
 }
