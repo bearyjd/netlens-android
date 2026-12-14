@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **CSV option for Connection Diagnosis reports.** **Preview CSV** shows one row per reported check,
+  with an explicit outcome when a check was inconclusive or not attempted. Copy or share exactly the
+  previewed text; sharing sends it as a `.csv` file. Like the text report, it excludes Wi-Fi names and
+  IP addresses, and it runs no network check.
+
 ## [1.8.0] - 2026-12-14
 
 ### Added

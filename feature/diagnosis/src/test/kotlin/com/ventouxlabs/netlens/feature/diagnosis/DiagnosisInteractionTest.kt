@@ -1,7 +1,11 @@
 package com.ventouxlabs.netlens.feature.diagnosis
 
+import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -13,12 +17,14 @@ import com.ventouxlabs.netlens.core.network.DefaultNetworkProbe
 import com.ventouxlabs.netlens.core.network.DefaultNetworkProbeResult
 import com.ventouxlabs.netlens.core.network.EndpointDns
 import com.ventouxlabs.netlens.core.network.EndpointTls
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @Config(qualifiers = "w411dp-h891dp")
@@ -88,10 +94,76 @@ class DiagnosisInteractionTest {
         control(R.string.diagnosis_report_share).assertDoesNotExist()
     }
 
+    @Test
+    fun cancellingTheCsvPreviewCreatesNoFileAndRunsNoCheck() {
+        state.value = DiagnosisState.Finished(network)
+        endpoint.value = firstEndpoint
+        render()
+
+        control(R.string.diagnosis_csv_preview).performScrollTo().performClick()
+        control(R.string.diagnosis_report_close).performClick()
+
+        rule.runOnIdle {
+            assertTrue(reportFiles().isEmpty())
+            assertTrue(copied.isEmpty())
+            assertTrue(shared.isEmpty())
+            assertEquals(0, passiveChecks)
+            assertEquals(0, endpointChecks)
+        }
+    }
+
+    @Test
+    @Suppress("DEPRECATION") // The typed getters need API 33, above the Robolectric SDK here.
+    fun csvCopyAndSharedFileMatchThePreviewWhenNewEvidenceArrives() {
+        state.value = DiagnosisState.Finished(network)
+        endpoint.value = firstEndpoint
+        val csv = requireNotNull(diagnosisCsv(network, firstEndpoint, context::getString))
+        render()
+        control(R.string.diagnosis_csv_preview).performScrollTo().performClick()
+        rule.onNodeWithText(csv).assertExists()
+        rule.runOnIdle {
+            endpoint.value = DefaultNetworkProbeResult.NetworkChanged
+            assertTrue(reportFiles().isEmpty())
+        }
+
+        control(R.string.diagnosis_report_copy).performClick()
+        control(R.string.diagnosis_report_share).performClick()
+
+        rule.runOnIdle {
+            assertEquals(listOf(csv), copied)
+            val file = reportFiles().single()
+            assertEquals("csv", file.extension)
+            assertEquals(csv, file.readText())
+
+            val chooser = requireNotNull(shadowOf(context as Application).nextStartedActivity)
+            val send = requireNotNull(chooser.getParcelableExtra<Intent>(Intent.EXTRA_INTENT))
+            assertEquals("text/csv", send.type)
+            assertTrue(send.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+            val uri = requireNotNull(send.getParcelableExtra<Uri>(Intent.EXTRA_STREAM))
+            assertEquals("${context.packageName}.diagnosis.reports", uri.authority)
+            assertEquals(file.name, uri.lastPathSegment)
+            assertEquals(0, passiveChecks)
+            assertEquals(0, endpointChecks)
+        }
+    }
+
+    @Test
+    fun csvCanBeCopiedButNotSharedWithoutShareEntitlement() {
+        state.value = DiagnosisState.Finished(network)
+        render(shareEnabled = false)
+        control(R.string.diagnosis_csv_preview).performScrollTo().performClick()
+        control(R.string.diagnosis_report_copy).assertIsDisplayed()
+        control(R.string.diagnosis_report_share).assertDoesNotExist()
+    }
+
+    private fun reportFiles() = File(context.cacheDir, DIAGNOSIS_REPORT_DIR).listFiles().orEmpty().toList()
+
     private fun control(resource: Int) = rule.onNodeWithText(context.getString(resource))
 
     private fun render(shareEnabled: Boolean = true) {
         rule.setContent {
+            // The share sheet needs the activity context the screen uses, not the application one.
+            val activity = LocalContext.current
             DiagnosisContent(
                 state = state.value,
                 endpoint = endpoint.value,
@@ -101,6 +173,10 @@ class DiagnosisInteractionTest {
                 onCheckEndpoint = { endpointChecks++ },
                 onCopyReport = { copied.add(it) },
                 onShareReport = if (shareEnabled) ({ shared.add(it) }) else null,
+                onShareCsv = if (shareEnabled) ({ csv ->
+                    shared.add(csv)
+                    shareDiagnosisCsv(activity, context.getString(R.string.diagnosis_report_title), csv)
+                }) else null,
             )
         }
     }
