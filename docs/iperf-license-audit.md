@@ -80,7 +80,7 @@ These come from the toolchain, not from iperf, and are not in the iperf asset.
 | --- | --- | --- |
 | Bionic and Linux UAPI headers, and Clang's own headers | Declarations, constants, macros and inline functions | Not reproduced |
 | `crtbegin_so.o`, `crtend_so.o` | Android's shared-library startup objects | Not reproduced. The NDK's `NOTICE` files carry Android Open Source Project notices; which of them covers these objects was not traced |
-| `libclang_rt.builtins` (`arm64-v8a` only, outlined atomics) | One object file | Apache 2.0 with LLVM exceptions, per the NDK's `NOTICE.toolchain`; the exceptions waive the notice requirement for compiled output |
+| `libclang_rt.builtins` (`arm64-v8a` only) | Two object files: `outline_atomic_ldadd8_4.S.o` (an outlined atomic) and `aarch64.c.o` (CPU feature detection, including its startup constructor) | Apache 2.0 with LLVM exceptions, per the NDK's `NOTICE.toolchain`; the exceptions waive the notice requirement for compiled output |
 | `libc`, `libm`, `libdl`, `liblog`, `libandroid` | Linked dynamically; no code copied | None |
 
 ## Repeating the audit
