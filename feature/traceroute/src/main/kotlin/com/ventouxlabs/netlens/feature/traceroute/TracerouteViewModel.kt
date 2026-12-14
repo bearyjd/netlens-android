@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
 import com.ventouxlabs.netlens.core.network.HostName
@@ -104,8 +106,10 @@ class TracerouteViewModel @Inject constructor(
                         // next probe itself, which reads as arrival.
                         if (cause == null && _state.value.hops.isNotEmpty() && !discardIfIntercepted(host)) {
                             if (!failed) _state.update { it.copy(completedHost = host) }
+                            // Saved first: a new trace or leaving the screen cancels the lookup,
+                            // and History records nothing that the lookup adds.
+                            saveToHistory(host)
                             enrichWithGeolocation()
-                            saveToHistory()
                         }
                     }
                     .collect { hop ->
@@ -163,11 +167,11 @@ class TracerouteViewModel @Inject constructor(
         }
     }
 
-    private suspend fun saveToHistory() {
-        val state = _state.value
-        if (state.hops.isEmpty()) return
+    private suspend fun saveToHistory(host: String) {
+        val hops = _state.value.hops
+        if (hops.isEmpty()) return
         val hopsJson = Json.encodeToString(
-            state.hops.map { hop ->
+            hops.map { hop ->
                 mapOf(
                     "hop" to hop.hopNumber.toString(),
                     "ip" to (hop.ip ?: "*"),
@@ -175,13 +179,9 @@ class TracerouteViewModel @Inject constructor(
                 )
             },
         )
-        tracerouteHistoryDao.insert(
-            TracerouteHistoryEntry(
-                host = state.host,
-                hopCount = state.hops.size,
-                hopsJson = hopsJson,
-            ),
-        )
+        val entry = TracerouteHistoryEntry(host = host, hopCount = hops.size, hopsJson = hopsJson)
+        // A finished run is written even if the screen is left while the write is in progress.
+        withContext(NonCancellable) { tracerouteHistoryDao.insert(entry) }
     }
 
     fun buildExportText(): String {

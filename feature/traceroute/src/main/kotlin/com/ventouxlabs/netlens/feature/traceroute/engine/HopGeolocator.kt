@@ -16,6 +16,7 @@ import kotlinx.serialization.json.double
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 import javax.inject.Inject
 
@@ -105,7 +106,16 @@ class HopGeolocatorImpl @Inject constructor() : HopGeolocator {
         fun isLookupAllowed(ip: String): Boolean {
             val addr = parseIpLiteral(ip) ?: return false
             // A literal needs no resolution, so SsrfGuard only classifies it (it also covers ULA).
-            return !addr.isAnyLocalAddress && SsrfGuard.resolveIfPublic(ip) != null
+            return !addr.isAnyLocalAddress &&
+                !addr.isMulticastAddress &&
+                !isCarrierGradeNat(addr) &&
+                SsrfGuard.resolveIfPublic(ip) != null
+        }
+
+        // 100.64.0.0/10 (RFC 6598), the shared space inside a carrier's network.
+        private fun isCarrierGradeNat(addr: InetAddress): Boolean {
+            val bytes = addr.address
+            return bytes.size == 4 && bytes[0].toInt() == 100 && (bytes[1].toInt() and 0xC0) == 0x40
         }
     }
 }
