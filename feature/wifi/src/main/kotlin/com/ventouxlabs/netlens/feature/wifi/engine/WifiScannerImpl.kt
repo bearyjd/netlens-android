@@ -7,13 +7,17 @@ import android.content.IntentFilter
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
+import android.os.SystemClock
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.feature.wifi.model.ConnectedWifiInfo
 import com.ventouxlabs.netlens.feature.wifi.model.WifiNetwork
+import com.ventouxlabs.netlens.feature.wifi.model.WifiScanSnapshot
 import javax.inject.Inject
 
 class WifiScannerImpl @Inject constructor(
@@ -24,23 +28,18 @@ class WifiScannerImpl @Inject constructor(
         context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
     }
 
-    override fun scan(): Flow<List<WifiNetwork>> = callbackFlow {
+    override fun scan(): Flow<WifiScanSnapshot> = callbackFlow {
+        // Android does not promise a broadcast for every request, so an unanswered one has to end.
+        val timeout = launch {
+            delay(SCAN_TIMEOUT_MS)
+            trySend(snapshot(refreshed = false))
+        }
+
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
-                val results = wifiManager.scanResults.map { result ->
-                    val freq = result.frequency
-                    WifiNetwork(
-                        ssid = result.SSID ?: "",
-                        bssid = result.BSSID ?: "",
-                        frequency = freq,
-                        channelNumber = ChannelCalculator.frequencyToChannel(freq),
-                        channelWidth = extractChannelWidth(result),
-                        level = result.level,
-                        security = extractSecurity(result),
-                        capabilities = result.capabilities ?: "",
-                    )
-                }
-                trySend(results)
+                timeout.cancel()
+                val updated = intent.getBooleanExtra(WifiManager.EXTRA_RESULTS_UPDATED, false)
+                trySend(snapshot(refreshed = updated))
             }
         }
 
@@ -49,12 +48,53 @@ class WifiScannerImpl @Inject constructor(
             IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION),
         )
 
-        @Suppress("DEPRECATION")
-        wifiManager.startScan()
+        val accepted = try {
+            @Suppress("DEPRECATION")
+            wifiManager.startScan()
+        } catch (e: Exception) {
+            // awaitClose is never reached, so the receiver has to be removed here.
+            context.unregisterReceiver(receiver)
+            throw e
+        }
+        if (!accepted) {
+            timeout.cancel()
+            trySend(snapshot(refreshed = false))
+        }
 
         awaitClose {
             context.unregisterReceiver(receiver)
         }
+    }
+
+    private fun snapshot(refreshed: Boolean): WifiScanSnapshot {
+        // Reading results throws if location access was withdrawn since the screen checked it.
+        val results = try {
+            // Annotated non-null, but the Robolectric shadow returns null when nothing is cached.
+            wifiManager.scanResults.orEmpty()
+        } catch (_: SecurityException) {
+            return WifiScanSnapshot(emptyList(), capturedAtMs = null, refreshed = false)
+        }
+        return WifiScanSnapshot(
+            networks = results.map { result ->
+                val freq = result.frequency
+                WifiNetwork(
+                    ssid = result.SSID ?: "",
+                    bssid = result.BSSID ?: "",
+                    frequency = freq,
+                    channelNumber = ChannelCalculator.frequencyToChannel(freq),
+                    channelWidth = extractChannelWidth(result),
+                    level = result.level,
+                    security = extractSecurity(result),
+                    capabilities = result.capabilities ?: "",
+                )
+            },
+            capturedAtMs = captureTimeMs(
+                resultTimestampsUs = results.map { it.timestamp },
+                elapsedRealtimeMs = SystemClock.elapsedRealtime(),
+                nowMs = System.currentTimeMillis(),
+            ),
+            refreshed = refreshed,
+        )
     }
 
     override fun observeConnected(): Flow<ConnectedWifiInfo?> = flow {
@@ -110,5 +150,9 @@ class WifiScannerImpl @Inject constructor(
             caps.contains("WEP") -> "WEP"
             else -> "Open"
         }
+    }
+
+    internal companion object {
+        const val SCAN_TIMEOUT_MS = 15_000L
     }
 }

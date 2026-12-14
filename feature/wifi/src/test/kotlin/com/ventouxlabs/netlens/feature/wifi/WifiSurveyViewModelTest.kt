@@ -354,6 +354,17 @@ class WifiSurveyViewModelTest {
     }
 
     @Test
+    fun `export flattens a session named after a hostile SSID`() = runTest {
+        sampler.emit(-50, ssid = "home\nPoints: 99")
+        viewModel.startSurvey("")
+
+        val lines = viewModel.buildExportText().lines()
+
+        assertEquals("Wi-Fi coverage survey: home Points: 99", lines.first())
+        assertEquals("Points: 0", lines[1])
+    }
+
+    @Test
     fun `export shortens the BSSID to its last two octets`() = runTest {
         startSurvey("Home")
         viewModel.onLabelChanged("Kitchen")

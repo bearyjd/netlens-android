@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- **Wi-Fi Analyzer scan freshness.** The network list shows when Android captured the results (or
+  that the time is unknown) and says in text whether a refresh is running, succeeded or failed.
+  After a failed or unanswered refresh, results are labelled as earlier results and keep their
+  original capture time. With nothing to show, a **Try again** button is offered. Refresh start and
+  outcome are announced to TalkBack, and copied or shared text includes the capture time.
+  Network names in that text are kept to one line, so a crafted name cannot add rows.
+
 ### Fixed
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
