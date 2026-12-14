@@ -26,6 +26,9 @@
     <string name="wifi_refresh_succeeded">Refresh succeeded</string>
     <string name="wifi_refresh_failed">Refresh failed</string>
     <string name="wifi_refresh_failed_earlier">Refresh failed. Showing earlier results.</string>
+    <string name="wifi_export_captured">Captured: %1$s</string>
+    <string name="wifi_export_time_unknown">time unknown</string>
+    <string name="wifi_export_earlier_results">Earlier results: no successful refresh since they were captured</string>
     <string name="wifi_hidden_ssid">(hidden)</string>
     <string name="wifi_tab_networks">Networks</string>
     <string name="wifi_tab_survey">Coverage</string>

@@ -3,6 +3,7 @@ package com.ventouxlabs.netlens.feature.wifi
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.core.data.dao.WifiSurveyDao
 import com.ventouxlabs.netlens.core.data.di.ApplicationScope
 import com.ventouxlabs.netlens.core.data.model.WifiSurveySessionEntity
@@ -362,7 +363,7 @@ class WifiSurveyViewModel @Inject constructor(
     fun buildExportText(): String {
         val current = _state.value
         val sb = StringBuilder()
-        sb.appendLine("Wi-Fi coverage survey: ${current.viewedSessionName.ifBlank { "(unnamed)" }}")
+        sb.appendLine("Wi-Fi coverage survey: ${DisplayText.flatten(current.viewedSessionName) ?: "(unnamed)"}")
         sb.appendLine("Points: ${current.points.size}")
         val weak = SurveyAggregator.weakSpots(current.points)
         if (weak.isNotEmpty()) {

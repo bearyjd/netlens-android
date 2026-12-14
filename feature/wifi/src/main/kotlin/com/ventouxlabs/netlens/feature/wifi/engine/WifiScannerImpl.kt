@@ -48,8 +48,14 @@ class WifiScannerImpl @Inject constructor(
             IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION),
         )
 
-        @Suppress("DEPRECATION")
-        val accepted = wifiManager.startScan()
+        val accepted = try {
+            @Suppress("DEPRECATION")
+            wifiManager.startScan()
+        } catch (e: Exception) {
+            // awaitClose is never reached, so the receiver has to be removed here.
+            context.unregisterReceiver(receiver)
+            throw e
+        }
         if (!accepted) {
             timeout.cancel()
             trySend(snapshot(refreshed = false))

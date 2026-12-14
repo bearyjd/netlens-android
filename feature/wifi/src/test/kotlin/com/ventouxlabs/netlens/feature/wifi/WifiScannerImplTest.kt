@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.wifi
 
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.net.wifi.ScanResult
@@ -22,7 +23,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.shadows.ShadowWifiManager
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -84,6 +89,18 @@ class WifiScannerImplTest {
     }
 
     @Test
+    @Config(shadows = [ThrowingStartScanShadow::class])
+    fun throwingRequestLeavesNoReceiverRegistered() = runTest(UnconfinedTestDispatcher()) {
+        val before = scanReceiverCount()
+
+        WifiScannerImpl(context).scan().test {
+            assertTrue(awaitError() is SecurityException)
+        }
+
+        assertEquals(before, scanReceiverCount())
+    }
+
+    @Test
     fun unansweredRequestEndsAsNotRefreshed() = runTest {
         shadowOf(wifiManager).setStartScanSucceeds(true)
 
@@ -92,6 +109,11 @@ class WifiScannerImplTest {
             assertEquals(WifiScannerImpl.SCAN_TIMEOUT_MS, testScheduler.currentTime)
         }
     }
+
+    private fun scanReceiverCount(): Int =
+        shadowOf(context as Application).registeredReceivers.count {
+            it.intentFilter.hasAction(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+        }
 
     private fun broadcast(updated: Boolean) {
         context.sendBroadcast(
@@ -109,4 +131,10 @@ class WifiScannerImplTest {
         capabilities = "[WPA2-PSK]"
         timestamp = (SystemClock.elapsedRealtime() - ageMs) * 1000
     }
+}
+
+@Implements(WifiManager::class)
+class ThrowingStartScanShadow : ShadowWifiManager() {
+    @Implementation
+    override fun startScan(): Boolean = throw SecurityException("refused")
 }

@@ -2,8 +2,10 @@ package com.ventouxlabs.netlens.feature.wifi
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ventouxlabs.netlens.core.network.DisplayText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -52,9 +54,18 @@ class WifiViewModel @Inject constructor(
         // The previous collection is still listening for platform scans; keep only one receiver.
         scanJob?.cancel()
         scanJob = viewModelScope.launch {
+            // A refused request answers at once. Without a floor, the running state is never drawn
+            // and retrying from a failed screen looks like it did nothing.
+            val minimumRunning = launch { delay(MIN_RUNNING_MS) }
             wifiScanner.scan()
-                .catch { onScanError() }
-                .collect(::onSnapshot)
+                .catch {
+                    minimumRunning.join()
+                    onScanError()
+                }
+                .collect { snapshot ->
+                    minimumRunning.join()
+                    onSnapshot(snapshot)
+                }
         }
     }
 
@@ -106,23 +117,23 @@ class WifiViewModel @Inject constructor(
         }
     }
 
-    fun buildExportText(): String {
+    fun buildExportText(labels: WifiExportLabels): String {
         val current = _state.value
         val sb = StringBuilder()
         sb.appendLine("WiFi Analyzer Results:")
 
         current.connectedInfo?.let { info ->
-            sb.appendLine("Connected: ${info.ssid} (${info.rssi}dBm, ${info.linkSpeedMbps}Mbps)")
+            sb.appendLine("Connected: ${exportSsid(info.ssid)} (${info.rssi}dBm, ${info.linkSpeedMbps}Mbps)")
         }
 
         sb.appendLine("Networks found: ${current.networks.size}")
         if (current.networks.isNotEmpty()) {
             val captured = current.capturedAtMs?.let {
                 SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(it))
-            } ?: "time unknown"
-            sb.appendLine("Captured: $captured")
+            } ?: labels.timeUnknown
+            sb.appendLine(labels.captured.format(captured))
             if (current.showsEarlierResults) {
-                sb.appendLine("Earlier results: no successful refresh since they were captured")
+                sb.appendLine(labels.earlierResults)
             }
         }
 
@@ -131,29 +142,44 @@ class WifiViewModel @Inject constructor(
         grouped[WifiBand.TWO_GHZ]?.let { nets ->
             sb.appendLine("--- 2.4 GHz ---")
             nets.sortedByDescending { it.level }.forEach { n ->
-                sb.appendLine("${n.ssid.ifEmpty { "(hidden)" }}  Ch ${n.channelNumber}  ${n.level}dBm  ${n.security}")
+                sb.appendLine("${exportSsid(n.ssid)}  Ch ${n.channelNumber}  ${n.level}dBm  ${n.security}")
             }
         }
 
         grouped[WifiBand.FIVE_GHZ]?.let { nets ->
             sb.appendLine("--- 5 GHz ---")
             nets.sortedByDescending { it.level }.forEach { n ->
-                sb.appendLine("${n.ssid.ifEmpty { "(hidden)" }}  Ch ${n.channelNumber}  ${n.level}dBm  ${n.security}")
+                sb.appendLine("${exportSsid(n.ssid)}  Ch ${n.channelNumber}  ${n.level}dBm  ${n.security}")
             }
         }
 
         grouped[WifiBand.SIX_GHZ]?.let { nets ->
             sb.appendLine("--- 6 GHz ---")
             nets.sortedByDescending { it.level }.forEach { n ->
-                sb.appendLine("${n.ssid.ifEmpty { "(hidden)" }}  Ch ${n.channelNumber}  ${n.level}dBm  ${n.security}")
+                sb.appendLine("${exportSsid(n.ssid)}  Ch ${n.channelNumber}  ${n.level}dBm  ${n.security}")
             }
         }
 
         return sb.toString().trimEnd()
     }
 
+    /** SSIDs are chosen by whoever runs the access point, so they must not forge export rows. */
+    private fun exportSsid(ssid: String): String = DisplayText.flatten(ssid) ?: "(hidden)"
+
     override fun onCleared() {
         super.onCleared()
         scanJob?.cancel()
     }
+
+    internal companion object {
+        /** Shortest time a requested refresh stays in the running state. */
+        const val MIN_RUNNING_MS = 600L
+    }
 }
+
+/** Localized export text, resolved by the screen. [captured] takes the capture time as `%1$s`. */
+data class WifiExportLabels(
+    val captured: String,
+    val timeUnknown: String,
+    val earlierResults: String,
+)

@@ -83,7 +83,7 @@ internal fun formatElapsed(ms: Long): String {
 
 /**
  * Speaks each refresh start and outcome once. A live region would stay silent when two refreshes
- * in a row end the same way before the screen redraws, which is what a throttled scan does.
+ * in a row end the same way before the screen redraws.
  */
 @Composable
 internal fun RefreshAnnouncer(state: WifiUiState, announce: (String) -> Unit) {

@@ -7,7 +7,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -46,6 +50,12 @@ class WifiViewModelTest {
 
     private lateinit var fakeScanner: FakeWifiScanner
     private lateinit var viewModel: WifiViewModel
+
+    private val labels = WifiExportLabels(
+        captured = "Captured: %1\$s",
+        timeUnknown = "time unknown",
+        earlierResults = "Earlier results",
+    )
 
     @BeforeEach
     fun setUp() {
@@ -114,7 +124,7 @@ class WifiViewModelTest {
                 }
             }
 
-            fakeScanner.emitScanResults()
+            emit()
 
             // Wait for the state with networks
             var finalState = awaitItem()
@@ -143,7 +153,7 @@ class WifiViewModelTest {
         )
         fakeScanner.scanResults = networks
         viewModel.onPermissionResult(true)
-        fakeScanner.emitScanResults()
+        emit()
 
         // Wait for networks to populate
         viewModel.state.test {
@@ -184,7 +194,7 @@ class WifiViewModelTest {
             ipAddress = "192.168.1.100",
         )
         viewModel.onPermissionResult(true)
-        fakeScanner.emitScanResults()
+        emit()
 
         viewModel.state.test {
             var s = awaitItem()
@@ -193,7 +203,7 @@ class WifiViewModelTest {
             }
         }
 
-        val text = viewModel.buildExportText()
+        val text = viewModel.buildExportText(labels)
         assertTrue(text.contains("WiFi Analyzer Results:"))
         assertTrue(text.contains("Connected: MyWifi (-45dBm, 144Mbps)"))
         assertTrue(text.contains("Networks found: 2"))
@@ -205,7 +215,7 @@ class WifiViewModelTest {
 
     @Test
     fun `buildExportText with no results shows zero count`() {
-        val text = viewModel.buildExportText()
+        val text = viewModel.buildExportText(labels)
         assertTrue(text.contains("Networks found: 0"))
     }
 
@@ -216,13 +226,13 @@ class WifiViewModelTest {
 
         viewModel.onPermissionResult(true)
         assertEquals(RefreshStatus.RUNNING, viewModel.state.value.refreshStatus)
-        fakeScanner.emitScanResults()
+        emit()
 
         val state = viewModel.state.value
         assertEquals(RefreshStatus.SUCCEEDED, state.refreshStatus)
         assertEquals(5_000L, state.capturedAtMs)
         assertFalse(state.showsEarlierResults)
-        assertFalse(viewModel.buildExportText().contains("Earlier results"))
+        assertFalse(viewModel.buildExportText(labels).contains("Earlier results"))
     }
 
     @Test
@@ -231,10 +241,10 @@ class WifiViewModelTest {
         fakeScanner.capturedAtMs = null
 
         viewModel.onPermissionResult(true)
-        fakeScanner.emitScanResults()
+        emit()
 
         assertNull(viewModel.state.value.capturedAtMs)
-        assertTrue(viewModel.buildExportText().contains("Captured: time unknown"))
+        assertTrue(viewModel.buildExportText(labels).contains("Captured: time unknown"))
     }
 
     @Test
@@ -242,23 +252,23 @@ class WifiViewModelTest {
         fakeScanner.scanResults = listOf(testNetwork("Home", "aa:bb:cc:dd:ee:01", 2437, -45))
         fakeScanner.capturedAtMs = 5_000L
         viewModel.onPermissionResult(true)
-        fakeScanner.emitScanResults()
+        emit()
 
         viewModel.startScan()
         assertTrue(viewModel.state.value.showsEarlierResults)
         fakeScanner.scanResults = listOf(testNetwork("Cache", "aa:bb:cc:dd:ee:02", 5180, -60))
         fakeScanner.capturedAtMs = 9_000L
-        fakeScanner.emitScanResults(refreshed = false)
+        emit(refreshed = false)
 
         val failed = viewModel.state.value
         assertEquals(RefreshStatus.FAILED, failed.refreshStatus)
         assertEquals(listOf("Home"), failed.networks.map { it.ssid })
         assertEquals(5_000L, failed.capturedAtMs)
         assertTrue(failed.showsEarlierResults)
-        assertTrue(viewModel.buildExportText().contains("Earlier results"))
+        assertTrue(viewModel.buildExportText(labels).contains("Earlier results"))
 
         viewModel.startScan()
-        fakeScanner.emitScanResults()
+        emit()
 
         val recovered = viewModel.state.value
         assertEquals(RefreshStatus.SUCCEEDED, recovered.refreshStatus)
@@ -273,7 +283,7 @@ class WifiViewModelTest {
         fakeScanner.scanResults = listOf(testNetwork("Cache", "aa:bb:cc:dd:ee:01", 2437, -45))
         fakeScanner.capturedAtMs = 2_000L
         viewModel.onPermissionResult(true)
-        fakeScanner.emitScanResults(refreshed = false)
+        emit(refreshed = false)
 
         val state = viewModel.state.value
         assertEquals(RefreshStatus.FAILED, state.refreshStatus)
@@ -285,7 +295,7 @@ class WifiViewModelTest {
     fun `failed refresh with no data leaves the list empty`() = runTest {
         fakeScanner.capturedAtMs = null
         viewModel.onPermissionResult(true)
-        fakeScanner.emitScanResults(refreshed = false)
+        emit(refreshed = false)
 
         val state = viewModel.state.value
         assertEquals(RefreshStatus.FAILED, state.refreshStatus)
@@ -297,8 +307,8 @@ class WifiViewModelTest {
     fun `unsolicited failed scan does not undo a successful refresh`() = runTest {
         fakeScanner.scanResults = listOf(testNetwork("Home", "aa:bb:cc:dd:ee:01", 2437, -45))
         viewModel.onPermissionResult(true)
-        fakeScanner.emitScanResults()
-        fakeScanner.emitScanResults(refreshed = false)
+        emit()
+        emit(refreshed = false)
 
         assertEquals(RefreshStatus.SUCCEEDED, viewModel.state.value.refreshStatus)
     }
@@ -311,8 +321,78 @@ class WifiViewModelTest {
         }
         val failing = WifiViewModel(throwing)
         failing.onPermissionResult(true)
+        advanceUntilIdle()
 
         assertEquals(RefreshStatus.FAILED, failing.state.value.refreshStatus)
+    }
+
+    @Test
+    fun `every refused attempt is visibly running before it fails again`() = runTest {
+        val refusing = object : WifiScanner {
+            override fun scan(): Flow<WifiScanSnapshot> =
+                flowOf(WifiScanSnapshot(emptyList(), capturedAtMs = null, refreshed = false))
+            override fun observeConnected(): Flow<ConnectedWifiInfo?> = flowOf(null)
+        }
+        assertEveryAttemptRegisters(WifiViewModel(refusing))
+    }
+
+    @Test
+    fun `every attempt that throws is visibly running before it fails again`() = runTest {
+        val throwing = object : WifiScanner {
+            override fun scan(): Flow<WifiScanSnapshot> = flow { throw IllegalStateException("boom") }
+            override fun observeConnected(): Flow<ConnectedWifiInfo?> = flowOf(null)
+        }
+        assertEveryAttemptRegisters(WifiViewModel(throwing))
+    }
+
+    private fun TestScope.assertEveryAttemptRegisters(model: WifiViewModel) {
+        model.onPermissionResult(true)
+        advanceUntilIdle()
+
+        repeat(2) {
+            assertEquals(RefreshStatus.FAILED, model.state.value.refreshStatus)
+            model.startScan()
+            advanceTimeBy(WifiViewModel.MIN_RUNNING_MS - 1)
+            runCurrent()
+            assertEquals(RefreshStatus.RUNNING, model.state.value.refreshStatus)
+            advanceUntilIdle()
+        }
+        assertEquals(RefreshStatus.FAILED, model.state.value.refreshStatus)
+        assertEquals(3, model.state.value.refreshId)
+    }
+
+    @Test
+    fun `buildExportText keeps a hostile SSID on its own row`() = runTest {
+        fakeScanner.scanResults = listOf(
+            testNetwork("two\nrows", "aa:bb:cc:dd:ee:01", 2437, -45),
+            testNetwork("five\r\nrows", "aa:bb:cc:dd:ee:02", 5180, -50),
+            testNetwork("six\u2028rows", "aa:bb:cc:dd:ee:03", 5975, -55),
+            testNetwork("\u200B", "aa:bb:cc:dd:ee:04", 2462, -60),
+        )
+        fakeScanner.connectedInfo = ConnectedWifiInfo(
+            ssid = "home\nrows",
+            bssid = "aa:bb:cc:dd:ee:01",
+            linkSpeedMbps = 144,
+            frequency = 2437,
+            rssi = -45,
+            ipAddress = null,
+        )
+        viewModel.onPermissionResult(true)
+        emit()
+
+        val lines = viewModel.buildExportText(labels).lines()
+
+        assertTrue(lines.any { it.startsWith("Connected: home rows (") })
+        assertTrue(lines.any { it.startsWith("two rows  Ch ") })
+        assertTrue(lines.any { it.startsWith("five rows  Ch ") })
+        assertTrue(lines.any { it.startsWith("six rows  Ch ") })
+        assertTrue(lines.any { it.startsWith("(hidden)  Ch ") })
+    }
+
+    /** Publishes a scan answer and lets the minimum running time pass. */
+    private suspend fun TestScope.emit(refreshed: Boolean = true) {
+        fakeScanner.emitScanResults(refreshed)
+        advanceUntilIdle()
     }
 
     private fun testNetwork(

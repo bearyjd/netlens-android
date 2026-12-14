@@ -81,7 +81,7 @@ class ScanFreshnessScreenTest {
         listOf(
             WifiUiState(refreshStatus = RefreshStatus.RUNNING, refreshId = 1),
             WifiUiState(refreshStatus = RefreshStatus.SUCCEEDED, refreshId = 1),
-            // The running state of these two was never drawn, as with a throttled scan.
+            // The running state of these two was never drawn.
             WifiUiState(refreshStatus = RefreshStatus.FAILED, refreshId = 2),
             WifiUiState(refreshStatus = RefreshStatus.FAILED, refreshId = 3),
         ).forEach {

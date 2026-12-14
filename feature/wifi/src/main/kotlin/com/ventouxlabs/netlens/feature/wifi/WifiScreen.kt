@@ -136,8 +136,13 @@ fun WifiScreen(
                         WifiTab.NETWORKS -> "WiFi Analyzer"
                         WifiTab.SURVEY -> "WiFi Survey"
                     }
+                    val exportLabels = WifiExportLabels(
+                        captured = stringResource(R.string.wifi_export_captured),
+                        timeUnknown = stringResource(R.string.wifi_export_time_unknown),
+                        earlierResults = stringResource(R.string.wifi_export_earlier_results),
+                    )
                     val buildExport: () -> String = when (state.selectedTab) {
-                        WifiTab.NETWORKS -> viewModel::buildExportText
+                        WifiTab.NETWORKS -> ({ viewModel.buildExportText(exportLabels) })
                         WifiTab.SURVEY -> surveyViewModel::buildExportText
                     }
                     ResultActions(
