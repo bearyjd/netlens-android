@@ -263,16 +263,13 @@ private fun TracerouteDetail(entry: com.ventouxlabs.netlens.core.data.model.Trac
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            val hops = try {
-                kotlinx.serialization.json.Json.decodeFromString<List<String>>(entry.hopsJson)
-            } catch (_: Exception) {
-                entry.hopsJson.removeSurrounding("[", "]")
-                    .split(",")
-                    .map { it.trim().removeSurrounding("\"") }
-            }
-            hops.forEachIndexed { index, hop ->
+            savedHops(entry.hopsJson).forEach { hop ->
                 Text(
-                    "${index + 1}. $hop",
+                    if (hop.rttMs == null) {
+                        stringResource(R.string.history_detail_hop, hop.number, hop.address)
+                    } else {
+                        stringResource(R.string.history_detail_hop_rtt, hop.number, hop.address, hop.rttMs)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
                 )
