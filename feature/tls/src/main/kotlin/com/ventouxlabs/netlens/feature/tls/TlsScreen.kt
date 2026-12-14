@@ -60,6 +60,9 @@ import com.ventouxlabs.netlens.feature.tls.model.TlsCertInfo
 import com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult
 import com.ventouxlabs.netlens.feature.tls.model.TlsUiState
 
+/** WHOIS refuses the trailing dot of a fully qualified name, which TLS Inspector accepts. */
+internal fun whoisTarget(host: String): String = host.trim().removeSuffix(".")
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TlsScreen(
@@ -224,7 +227,7 @@ fun TlsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AssistChip(
-                        onClick = { onNavigateToTool("whois", host.trim()) },
+                        onClick = { onNavigateToTool("whois", whoisTarget(host)) },
                         label = { Text(stringResource(R.string.tls_action_whois)) },
                     )
                     AssistChip(

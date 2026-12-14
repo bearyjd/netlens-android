@@ -26,6 +26,7 @@
     <string name="latency_cancel">Cancel</string>
     <string name="latency_error_invalid_host">Invalid host: enter a hostname or IPv4 address (IPv6 is not supported).</string>
     <string name="latency_error_failed">Ping failed</string>
+    <string name="latency_error_no_reply">Ping stopped without a reply. Check the host name and that this network can reach it.</string>
     <string name="latency_vpn_answering">Latency unavailable. The active VPN answers network probes itself, so replies would not show whether the host was reached. Let this app or the host bypass the VPN, or turn it off.</string>
 
     <string name="tile_posture_label">Security Score</string>

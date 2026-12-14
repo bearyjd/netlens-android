@@ -149,7 +149,7 @@ class WifiSurveyViewModel @Inject constructor(
                     _state.update { it.copy(error = SurveyError.NOT_CONNECTED) }
                     return@launch
                 }
-                val resolvedName = name.trim().take(MAX_SESSION_NAME_LENGTH).ifBlank {
+                val resolvedName = name.trim().takeCodePoints(MAX_SESSION_NAME_LENGTH).ifBlank {
                     firstSample.ssid ?: DEFAULT_SESSION_NAME
                 }
                 // NonCancellable so the id is always captured. Cancelling *at* the insert
@@ -302,7 +302,7 @@ class WifiSurveyViewModel @Inject constructor(
     fun capturePoint() {
         val current = _state.value
         if (!current.isSurveying || current.capture != null) return
-        val label = current.pendingLabel.trim().take(MAX_LABEL_LENGTH)
+        val label = current.pendingLabel.trim().takeCodePoints(MAX_LABEL_LENGTH)
         if (label.isEmpty()) {
             _state.update { it.copy(error = SurveyError.LABEL_REQUIRED) }
             return
@@ -530,3 +530,7 @@ class WifiSurveyViewModel @Inject constructor(
  */
 private suspend fun Flow<WifiSignalSample?>.firstSampleOrNull(): WifiSignalSample? =
     withTimeoutOrNull(WifiSurveyViewModel.START_SAMPLE_TIMEOUT_MS) { filterNotNull().firstOrNull() }
+
+/** The first [max] code points. `take` counts UTF-16 units and can leave half a surrogate pair. */
+private fun String.takeCodePoints(max: Int): String =
+    if (codePointCount(0, length) <= max) this else substring(0, offsetByCodePoints(0, max))
