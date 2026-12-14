@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.tls.engine
 
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.CompletableFuture
@@ -89,6 +90,22 @@ class TlsInspectorImplTest {
         assertEquals("nas.example.test", address.hostString)
         assertEquals(loopback, address.address)
         assertEquals(listOf("nas.example.test."), lookups)
+    }
+
+    @Test
+    fun `a trailing-dot name that resolves to a link-local address keeps its zone`() {
+        val bytes = ByteArray(16).also {
+            it[0] = 0xfe.toByte()
+            it[1] = 0x80.toByte()
+            it[15] = 1
+        }
+        val inspector = TlsInspectorImpl { Inet6Address.getByAddress(null, bytes, 2) }
+
+        val address = inspector.socketAddress("nas.local.", 443)
+
+        // Address equality ignores the zone, so it is checked on its own.
+        assertEquals(2, (address.address as Inet6Address).scopeId)
+        assertEquals("nas.local", address.hostString)
     }
 
     @Test

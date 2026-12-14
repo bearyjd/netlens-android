@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.feature.tls.model.TlsCertInfo
 import com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.security.cert.X509Certificate
@@ -80,8 +81,16 @@ class TlsInspectorImpl internal constructor(
     internal fun socketAddress(host: String, port: Int): InetSocketAddress {
         val serverName = host.removeSuffix(".")
         if (serverName == host) return InetSocketAddress(host, port)
-        return InetSocketAddress(InetAddress.getByAddress(serverName, resolve(host).address), port)
+        return InetSocketAddress(renamed(resolve(host), serverName), port)
     }
+
+    /** A link-local IPv6 address cannot be connected to without its zone, so the zone is kept. */
+    private fun renamed(address: InetAddress, name: String): InetAddress =
+        if (address is Inet6Address && address.scopeId != 0) {
+            Inet6Address.getByAddress(name, address.address, address.scopeId)
+        } else {
+            InetAddress.getByAddress(name, address.address)
+        }
 
     private fun validateHost(host: String) {
         require(
