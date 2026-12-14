@@ -125,6 +125,17 @@ class TracerImplParsingTest {
     }
 
     @Test
+    fun `a probe lost after the first hop is a timeout and the trace goes on`() = runTest {
+        val hops = trace(
+            "From 198.51.100.1: icmp_seq=1 Time to live exceeded",
+            "ping: sendmsg: Network is unreachable",
+        )
+
+        assertEquals(5, hops.size)
+        assertEquals(true, hops[1].isTimeout)
+    }
+
+    @Test
     fun `a silent hop is a timeout and the trace goes on`() = runTest {
         val hops = trace("")
 

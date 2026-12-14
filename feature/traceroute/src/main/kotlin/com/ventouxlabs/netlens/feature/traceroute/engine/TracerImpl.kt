@@ -59,10 +59,10 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
 
             val output = runPing(listOf("ping", "-n", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", sanitized))
 
-            // A probe that was never sent would read as a timeout, on this hop and every later one.
-            if (!HEADER_REGEX.containsMatchIn(output) || SEND_FAILED_REGEX.containsMatchIn(output)) {
-                throw PingFailedException(output)
-            }
+            // If the first probe cannot be sent, every later one would read as a timeout too. After
+            // that a failure is taken as one lost hop, so a brief drop does not cut the path short.
+            val neverSent = !HEADER_REGEX.containsMatchIn(output) || SEND_FAILED_REGEX.containsMatchIn(output)
+            if (neverSent && ttl == 1) throw PingFailedException(output)
 
             // Only the destination answers with an echo reply, and nothing lies past an unreachable one.
             val last = parseReply(ttl, output) ?: parseUnreachable(ttl, output)

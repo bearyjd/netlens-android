@@ -141,7 +141,7 @@ class TracerouteViewModelTest {
         fakeTracer.beforeCompletion = { detector.gate = finalCheck }
 
         viewModel.startTrace("example.com")
-        assertFalse(viewModel.state.value.isTracing)
+        assertTrue(viewModel.state.value.isTracing)
         assertTrue(viewModel.state.value.isBusy)
         assertFalse(viewModel.openTarget("router.local"))
 

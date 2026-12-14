@@ -114,11 +114,14 @@ class TracerouteViewModel @Inject constructor(
                         }
                     }
                     .onCompletion { cause ->
-                        if (run == currentRun) _state.update { it.copy(isTracing = false) }
                         if (!currentCoroutineContext().isActive) return@onCompletion
                         // Read now: a new trace replaces the state while the check below runs.
                         val hops = _state.value.hops
-                        if (cause != null || hops.isEmpty()) return@onCompletion
+                        if (cause != null || hops.isEmpty()) {
+                            if (run == currentRun) _state.update { it.copy(isTracing = false) }
+                            return@onCompletion
+                        }
+                        // Still tracing until the verdict: the check below can take the hops away.
                         // The check can take seconds, and a finished run is saved even if the
                         // screen is left or another trace starts meanwhile.
                         val discarded = withContext(NonCancellable) {
@@ -133,6 +136,7 @@ class TracerouteViewModel @Inject constructor(
                                 // lookup, and History records nothing that the lookup adds.
                                 saveToHistory(host, hops)
                             }
+                            if (run == currentRun) _state.update { it.copy(isTracing = false) }
                             answered
                         }
                         currentCoroutineContext().ensureActive()
@@ -145,7 +149,7 @@ class TracerouteViewModel @Inject constructor(
                     }
             } finally {
                 // A cancelled run can end after its successor has started.
-                if (run == currentRun) _state.update { it.copy(isBusy = false) }
+                if (run == currentRun) _state.update { it.copy(isTracing = false, isBusy = false) }
             }
         }
     }
