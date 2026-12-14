@@ -11,7 +11,8 @@ import java.io.IOException
 import javax.inject.Inject
 
 private const val MAX_HOST_LENGTH = 253
-private val HOST_PATTERN = Regex("^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\$")
+// One trailing dot marks a fully qualified name; a number with one is not a name.
+private val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
 
 internal const val INVALID_PING_HOST = "Invalid host: must be a valid hostname or IPv4 address (IPv6 not supported)"
 

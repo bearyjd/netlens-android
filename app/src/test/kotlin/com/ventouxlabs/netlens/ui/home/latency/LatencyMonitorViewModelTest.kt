@@ -1,9 +1,11 @@
 package com.ventouxlabs.netlens.ui.home.latency
 
+import com.ventouxlabs.netlens.R
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.testing.FakeDataStore
 import com.ventouxlabs.netlens.core.data.testing.FakeKeyValueStore
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingerImpl
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
@@ -23,7 +25,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -176,7 +177,7 @@ class LatencyMonitorViewModelTest {
         passRecheckInterval()
 
         assertEquals(1, detector.checkedHosts.size)
-        assertEquals("no ping", viewModel.state.value.error)
+        assertEquals(UiText.Dynamic("no ping"), viewModel.state.value.error)
         assertFalse(viewModel.state.value.isRunning)
     }
 
@@ -190,12 +191,20 @@ class LatencyMonitorViewModelTest {
         try {
             runCurrent()
 
-            assertNotNull(viewModel.state.value.error)
+            assertEquals(UiText.Resource(R.string.latency_error_invalid_host), viewModel.state.value.error)
             assertFalse(viewModel.state.value.isRunning)
         } finally {
             viewModel.onPause()
             runCurrent()
         }
+    }
+
+    @Test
+    fun `a failure without a message still sets an error`() = monitorTest { viewModel ->
+        pinger.failure = IllegalStateException()
+        runCurrent()
+
+        assertEquals(UiText.Resource(R.string.latency_error_failed), viewModel.state.value.error)
     }
 
     // Versions before the fix for #250 saved the dialog's text with only the ends trimmed.

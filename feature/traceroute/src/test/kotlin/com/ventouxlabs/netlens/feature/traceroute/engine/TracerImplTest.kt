@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.feature.traceroute.engine
 
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -8,6 +9,22 @@ import org.junit.jupiter.api.assertThrows
 class TracerImplTest {
 
     private val tracer = TracerImpl()
+
+    // No hops are asked for, so these check the host and start no ping process.
+    @Test
+    fun `a fully qualified name with one trailing dot is accepted`() = runTest {
+        tracer.trace("localhost.", maxHops = 0).toList()
+    }
+
+    @Test
+    fun `a trailing dot admits nothing else`() = runTest {
+        listOf(
+            ".", "..", "nas.local..", "nas..local.", ".nas.local.", "nas-.local.", "-nas.local.",
+            "nas_1.local.", "nas.local. ", "nas.local.\n", "nas.local./x", "8.8.8.8.", "127.1.", "123.",
+        ).forEach {
+            assertThrows<IllegalArgumentException>(it) { tracer.trace(it, maxHops = 0).toList() }
+        }
+    }
 
     @Test
     fun `blank host throws IllegalArgumentException`() = runTest {
