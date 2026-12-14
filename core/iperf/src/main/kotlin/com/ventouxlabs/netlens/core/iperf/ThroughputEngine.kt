@@ -24,11 +24,14 @@ fun interface LanNetworkSource {
 
 /** The native session. Implementations must be safe to cancel from a different thread than run. */
 internal interface IperfNative {
+    val isAvailable: Boolean
     fun run(host: String, port: Int, seconds: Int, reverse: Boolean, netHandle: Long, connectTimeoutMs: Int): String
     fun cancel()
 }
 
 internal object RealIperfNative : IperfNative {
+    override val isAvailable: Boolean get() = NativeIperf.isAvailable
+
     override fun run(host: String, port: Int, seconds: Int, reverse: Boolean, netHandle: Long, connectTimeoutMs: Int) =
         NativeIperf.run(host, port, seconds, reverse, netHandle, connectTimeoutMs)
 
@@ -36,10 +39,20 @@ internal object RealIperfNative : IperfNative {
 }
 
 sealed interface ThroughputResult {
+    /** The native library is not available for this device's ABI. */
+    data object Unsupported : ThroughputResult
     data class Refused(val reason: RefusalReason) : ThroughputResult
     /** Another test is already running; the native session is single-use at a time. */
     data object Busy : ThroughputResult
     data class Finished(val outcome: ThroughputOutcome) : ThroughputResult
+}
+
+/** What a screen needs from the engine; lets a ViewModel be tested with a hand-written fake. */
+interface ThroughputRunner {
+    /** False on a device the native library is not built for; [measure] then returns [ThroughputResult.Unsupported]. */
+    val isSupported: Boolean
+
+    suspend fun measure(request: ThroughputRequest): ThroughputResult
 }
 
 /**
@@ -51,12 +64,15 @@ class ThroughputEngine internal constructor(
     private val networks: LanNetworkSource,
     private val native: IperfNative,
     private val ioDispatcher: CoroutineDispatcher,
-) {
+) : ThroughputRunner {
     constructor(networks: LanNetworkSource) : this(networks, RealIperfNative, Dispatchers.IO)
 
     private val running = AtomicBoolean(false)
 
-    suspend fun measure(request: ThroughputRequest): ThroughputResult {
+    override val isSupported: Boolean get() = native.isAvailable
+
+    override suspend fun measure(request: ThroughputRequest): ThroughputResult {
+        if (!native.isAvailable) return ThroughputResult.Unsupported
         val snapshot = networks.snapshot()
         when (val decision = LanTargetPolicy.decide(request, snapshot.state)) {
             is PolicyDecision.Refused -> return ThroughputResult.Refused(decision.reason)

@@ -5,8 +5,15 @@ package com.ventouxlabs.netlens.core.iperf
  * other thread. Only one run may be active at a time because the native bridge keeps one session.
  */
 internal object NativeIperf {
-    init {
+    /**
+     * False when the library is not packaged for this device's ABI (only arm64-v8a and x86_64 are
+     * built), so callers can report "unsupported" instead of crashing with UnsatisfiedLinkError.
+     */
+    val isAvailable: Boolean = try {
         System.loadLibrary("netlensiperf")
+        true
+    } catch (_: UnsatisfiedLinkError) {
+        false
     }
 
     /** Blocks until the test ends. Returns `rc|cancelled|errno|errstr|hookCalls|bindFailures|swept` then a newline and iperf's JSON. */

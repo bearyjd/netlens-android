@@ -1,6 +1,6 @@
 # LAN throughput feasibility
 
-Status: source build and Android runtime routing/cancellation demonstrated on one phone; release packaging, backgrounding and the local-network permission matrix not yet verified.
+Status: routing and cancellation demonstrated on phones, and a first screen drives the engine; History storage, release packaging and the 16 KB-device check are not done.
 
 ## Recommendation
 
@@ -62,10 +62,21 @@ still the same socket. With that sweep the count stayed flat (9) across five can
 full run, and a normal run swept 0. A real bridge must do this and must not rely on
 `iperf_free_test`.
 
-Not covered: app backgrounding and process death, a 16 KB-page device or APK packaging, the
-x86_64 emulator, the Android local-network permission matrix (no manifest permission was
-added), IPv6, and more than one phone or Wi-Fi network. A server that accepts then stalls was
+Not covered by the harness: app backgrounding and process death, a 16 KB-page device or APK packaging, the
+x86_64 emulator, IPv6, and more than one Wi-Fi network. A server that accepts then stalls was
 simulated with SIGSTOP, not a real busy server.
+
+### Through the app (Pixel 10 Pro Fold, Android 17, targetSdk 35)
+
+A debug build with the `LAN Throughput` screen, installed under a throwaway application ID,
+ran against the same host server. With Tailscale on, Start was refused with the VPN message and
+the server saw no connection. With it off, upload reached 171 Mbps and download 321 Mbps, and the
+server saw the Fold's Wi-Fi address. Cancel returned to Start and closed the server's connection;
+the process's open socket count did not grow over four cancels. Pressing Home during a 30 s run
+dropped both server connections within 3 s and the app showed "cancelled" on return. No
+local-network permission prompt appeared and no manifest permission was added, at target SDK 35;
+re-run this before raising the target SDK. Not yet tried through the app: Wi-Fi loss, a
+32-bit device (the screen shows an unsupported message there), and a 16 KB-page device.
 
 ## First client scope
 

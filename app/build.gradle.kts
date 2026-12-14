@@ -163,6 +163,7 @@ dependencies {
     implementation(project(":feature:posture"))
     implementation(project(":feature:ipcalc"))
     implementation(project(":feature:speedtest"))
+    implementation(project(":feature:lanthroughput"))
     implementation(project(":feature:wifi"))
     implementation(project(":feature:dnsleak"))
     implementation(project(":feature:wifiaudit"))

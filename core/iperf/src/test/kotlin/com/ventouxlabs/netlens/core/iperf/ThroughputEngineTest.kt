@@ -25,6 +25,7 @@ class ThroughputEngineTest {
 
     /** A native session that blocks in run() until cancel() is called, like a stalled stream. */
     private class BlockingNative : IperfNative {
+        override val isAvailable = true
         val started = CountDownLatch(1)
         val cancels = AtomicInteger()
         private val released = CountDownLatch(1)
@@ -45,7 +46,7 @@ class ThroughputEngineTest {
         }
     }
 
-    private class FixedNative(private val raw: String) : IperfNative {
+    private class FixedNative(private val raw: String, override val isAvailable: Boolean = true) : IperfNative {
         var runs = 0
         var lastHandle = -1L
         var lastReverse = false
@@ -133,6 +134,7 @@ class ThroughputEngineTest {
         val cancels = AtomicInteger()
         val release = CountDownLatch(1)
         val native = object : IperfNative {
+            override val isAvailable = true
             override fun run(host: String, port: Int, seconds: Int, reverse: Boolean, netHandle: Long, connectTimeoutMs: Int): String {
                 release.await()
                 return "-1|1|111|x|0|0|0\n"
@@ -147,5 +149,14 @@ class ThroughputEngineTest {
         withTimeout(5_000) { job.join() }
         assertTrue(cancels.get() >= 3)
         assertTrue(job.isCancelled)
+    }
+
+    @Test
+    fun `an unavailable native library reports Unsupported and never runs`() = runBlocking {
+        val native = FixedNative(okRaw, isAvailable = false)
+        val engine = ThroughputEngine({ wifi }, native, Dispatchers.IO)
+        assertFalse(engine.isSupported)
+        assertEquals(ThroughputResult.Unsupported, engine.measure(request))
+        assertEquals(0, native.runs)
     }
 }

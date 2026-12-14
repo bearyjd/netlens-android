@@ -28,6 +28,9 @@ private val PATH_TO_ROUTE = mapOf(
     "diagnosis" to ToolDestination.Diagnosis.route,
     "wifiaudit" to ToolDestination.WifiAudit.route,
     "speedtest" to ToolDestination.SpeedTest.route,
+    // Opens the empty form only. LAN Throughput takes no query, so a link can never prefill a host or
+    // start a test; Start stays an explicit tap.
+    "lanthroughput" to ToolDestination.LanThroughput.route,
     "mdns" to ToolDestination.Mdns.route,
     "wifi" to ToolDestination.WifiAnalyzer.route,
     "celltower" to ToolDestination.CellTower.route,
