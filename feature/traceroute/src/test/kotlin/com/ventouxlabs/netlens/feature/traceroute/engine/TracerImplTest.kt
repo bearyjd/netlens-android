@@ -17,6 +17,17 @@ class TracerImplTest {
     }
 
     @Test
+    fun `the length limit does not count the trailing dot`() = runTest {
+        val label = "a".repeat(63)
+        val longest = "$label.$label.$label.${"a".repeat(61)}"
+
+        tracer.trace("$longest.", maxHops = 0).toList()
+        listOf("${longest}a", "${longest}a.").forEach {
+            assertThrows<IllegalArgumentException> { tracer.trace(it, maxHops = 0).toList() }
+        }
+    }
+
+    @Test
     fun `a trailing dot admits nothing else`() = runTest {
         listOf(
             ".", "..", "nas.local..", "nas..local.", ".nas.local.", "nas-.local.", "-nas.local.",

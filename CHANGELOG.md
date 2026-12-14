@@ -31,7 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Wi-Fi Analyzer cleans network names on screen, in the network list, connected network, channel
   graph and coverage survey, so a crafted name cannot break a line or reorder text. Spot names in a
   shared or copied survey are kept to one line. A long name cut short on the channel graph no
-  longer splits a character in two; an emoji built from several characters can still be shortened.
+  longer splits a character in two, and neither does a long survey or spot name cut short when it is
+  saved; an emoji built from several characters can still be shortened.
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
   screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency
@@ -40,8 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Ping has a second check for a VPN that makes up replies (#236). When the target goes through a VPN,
   it also pings two reserved addresses that no device can hold. If both reply, Ping warns that replies
   may be fake and does not save the run. Not yet tried against RethinkDNS on a device.
-- Ping, Traceroute and Port Scanner accept a fully qualified name that ends in a dot, such as
-  `nas.local.`. Latency Monitor accepts it too.
+- Ping, Traceroute, Port Scanner and TLS Inspector accept a fully qualified name that ends in a dot,
+  such as `nas.local.`. Latency Monitor accepts it too. TLS Inspector looks the name up as typed and
+  asks the server for it without the dot.
 - The home screen's Latency Monitor now shows an error when it refuses the host or cannot start the
   ping.
 - A continuous ping started from the notification permission prompt keeps its host if the screen is

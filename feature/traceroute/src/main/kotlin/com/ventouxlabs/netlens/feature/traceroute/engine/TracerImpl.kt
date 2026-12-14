@@ -31,7 +31,11 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
     }
 
     private fun validateHost(host: String): String {
-        require(host.isNotBlank() && host.length <= 253 && !host.startsWith("-") && HOST_PATTERN.matches(host)) {
+        // The trailing dot is not part of the name, so it does not count against the limit.
+        require(
+            host.isNotBlank() && host.removeSuffix(".").length <= 253 &&
+                !host.startsWith("-") && HOST_PATTERN.matches(host),
+        ) {
             "Invalid host"
         }
         return host

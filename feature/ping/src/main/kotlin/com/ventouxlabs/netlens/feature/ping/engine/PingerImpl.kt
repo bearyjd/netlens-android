@@ -18,7 +18,9 @@ internal const val INVALID_PING_HOST = "Invalid host: must be a valid hostname o
 
 /** Whether [PingerImpl] will run for [host]. A caller asks before starting anything alongside the run. */
 internal fun isValidPingHost(host: String): Boolean =
-    host.isNotBlank() && host.length <= MAX_HOST_LENGTH && !host.startsWith("-") && HOST_PATTERN.matches(host)
+    // The trailing dot is not part of the name, so it does not count against the limit.
+    host.isNotBlank() && host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
+        !host.startsWith("-") && HOST_PATTERN.matches(host)
 
 class PingerImpl @Inject constructor() : Pinger {
 
