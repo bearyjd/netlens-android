@@ -15,6 +15,7 @@ import java.io.Closeable
 import java.net.URL
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
+import com.ventouxlabs.netlens.core.network.DisplayText
 
 class EndpointCheckerImpl private constructor(
     private val client: HttpClient,
@@ -66,7 +67,8 @@ class EndpointCheckerImpl private constructor(
                 statusCode = 0,
                 latencyMs = latencyMs,
                 isSuccess = false,
-                errorMessage = e.message ?: "Unknown error",
+                // A parse failure can quote what the server sent.
+                errorMessage = DisplayText.flatten(e.message) ?: "Unknown error",
             )
         }
     }

@@ -3,6 +3,8 @@ package com.ventouxlabs.netlens.feature.traceroute.engine
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import com.ventouxlabs.netlens.feature.traceroute.model.HopLocation
+import org.junit.jupiter.api.Test
 
 class HopGeolocatorImplTest {
 
@@ -25,5 +27,15 @@ class HopGeolocatorImplTest {
     )
     fun `names, malformed text and non-public addresses are never looked up`(ip: String) {
         assertEquals(false, HopGeolocatorImpl.isLookupAllowed(ip))
+    }
+
+    @Test
+    fun `text from the location service is flattened`() {
+        val location = HopGeolocatorImpl().parseLocation(
+            """{"success":true,"city":"Par\u202Eis","country":"Fr\nance","country_code":"F\u200BR",
+                "latitude":1.0,"longitude":2.0,"connection":{"org":"Net\u2066work"}}""",
+        )
+
+        assertEquals(HopLocation("Paris", "Fr ance", "FR", 1.0, 2.0, "Network"), location)
     }
 }

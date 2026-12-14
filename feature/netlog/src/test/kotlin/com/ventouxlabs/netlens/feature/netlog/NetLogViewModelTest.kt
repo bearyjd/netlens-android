@@ -42,6 +42,23 @@ class NetLogViewModelTest {
     }
 
     @Test
+    fun `a stored entry with a hostile name is flattened when read`() = runTest {
+        dao.insert(
+            NetworkEvent(
+                timestamp = 1000L,
+                eventType = "SECURITY_AUDIT",
+                transportType = "Wi-Fi",
+                networkDetails = "Audit: a\u202Eb\nc",
+                isVpn = false,
+            ),
+        )
+
+        val freshViewModel = NetLogViewModel(monitor, dao)
+
+        assertEquals("Audit: ab c", freshViewModel.state.value.events.single().networkDetails)
+    }
+
+    @Test
     fun `initial state has defaults and empty events`() = runTest {
         viewModel.state.test {
             val state = awaitItem()

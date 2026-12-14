@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
 
 @HiltViewModel
 class CellTowerViewModel @Inject constructor(
@@ -99,8 +100,8 @@ class CellTowerViewModel @Inject constructor(
                 .collect { towerState ->
                     _state.update {
                         it.copy(
-                            connectedTower = towerState.connected,
-                            neighborCells = towerState.neighbors,
+                            connectedTower = towerState.connected?.flattened(),
+                            neighborCells = towerState.neighbors.map { cell -> cell.flattened() },
                             isRefreshing = false,
                             noCellular = towerState.connected == null && towerState.neighbors.isEmpty(),
                         )
@@ -108,6 +109,10 @@ class CellTowerViewModel @Inject constructor(
                 }
         }
     }
+
+    // The operator name is broadcast by the cellular network.
+    private fun CellTowerInfo.flattened() =
+        copy(operatorName = DisplayText.flatten(operatorName).orEmpty())
 
     private fun formatTowerText(tower: CellTowerInfo): String {
         val parts = mutableListOf<String>()

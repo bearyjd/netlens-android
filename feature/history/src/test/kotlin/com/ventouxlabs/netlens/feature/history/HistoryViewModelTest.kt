@@ -53,6 +53,18 @@ class HistoryViewModelTest {
         DnsHistoryEntry(id = id, timestamp = timestamp, query = query, recordType = "A", resultsJson = "[]")
 
     @Test
+    fun `a cleaned label leaves what Re-run sends as it was saved`() = runTest {
+        // More combining marks than a shown label keeps, as a long Thai or Devanagari name has.
+        val saved = "a\u0301".repeat(40) + ".example"
+        repo.recent.value = CombinedHistoryResults(dnsLookups = listOf(dns(1, saved, 1)))
+
+        val item = HistoryViewModel(repo).state.value.items.single()
+
+        assertTrue(item.primaryLabel != saved)
+        assertEquals(saved, item.rerunQuery)
+    }
+
+    @Test
     fun `history loads on construction and stops loading`() = runTest {
         repo.recent.value = CombinedHistoryResults(pings = listOf(ping(1, "example.com", 100)))
 

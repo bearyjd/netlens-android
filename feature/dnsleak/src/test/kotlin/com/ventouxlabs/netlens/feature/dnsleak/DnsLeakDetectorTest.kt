@@ -92,4 +92,11 @@ class DnsLeakDetectorTest {
         assertEquals("AdGuard DNS", result.name)
         assertTrue(result.isKnownPublic)
     }
+
+    @Test
+    fun `a resolver's reverse DNS name is flattened`() {
+        val result = DnsLeakDetectorImpl.classifyResolver("203.0.113.9") { "ns\u202E.isp\nGoogle DNS" }
+
+        assertEquals("ns.isp Google DNS", result.name)
+    }
 }

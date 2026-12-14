@@ -39,6 +39,15 @@ class WifiAuditViewModelTest {
     }
 
     @Test
+    fun `a hostile network name is flattened on screen and in the Network Log entry`() = runTest {
+        fakeReader.connectedResult = testNetwork().copy(ssid = "Cafe\u202E\nAudit: Home")
+        val viewModel = WifiAuditViewModel(fakeReader, fakeDao)
+
+        assertEquals("Cafe Audit: Home", viewModel.state.value.ssid)
+        assertTrue(fakeDao.inserted.single().networkDetails.startsWith("Audit: Cafe Audit: Home "))
+    }
+
+    @Test
     fun `init with no connection reports a not-connected error`() = runTest {
         fakeReader.connectedResult = null
         val viewModel = WifiAuditViewModel(fakeReader, fakeDao)

@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import io.ktor.client.engine.mock.MockEngine
 
 class EndpointCheckerImplTest {
 
@@ -72,6 +73,14 @@ class EndpointCheckerImplTest {
             val result = runBlocking { checker.check("https://example.com") }
             assertNotNull(result)
             assertFalse(result.isSuccess && result.errorMessage != null)
+        }
+    }
+
+    @Test
+    fun `an error that quotes the server is flattened`() = runTest {
+        val checker = EndpointCheckerImpl(MockEngine { throw IllegalStateException("bad line: a\u202Eb\r\nc") })
+        checker.use {
+            assertEquals("bad line: ab c", checker.check("https://example.com/").errorMessage)
         }
     }
 }

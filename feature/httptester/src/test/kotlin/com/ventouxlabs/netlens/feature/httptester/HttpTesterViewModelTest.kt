@@ -26,13 +26,15 @@ import kotlinx.coroutines.flow.flowOf
 class HttpTesterViewModelTest {
 
     private lateinit var fakeRequester: FakeHttpRequester
+    private lateinit var fakeHistoryDao: FakeHttpTesterHistoryDao
     private lateinit var viewModel: HttpTesterViewModel
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakeRequester = FakeHttpRequester()
-        viewModel = HttpTesterViewModel(fakeRequester, FakeHttpTesterHistoryDao())
+        fakeHistoryDao = FakeHttpTesterHistoryDao()
+        viewModel = HttpTesterViewModel(fakeRequester, fakeHistoryDao)
     }
 
     @AfterEach
@@ -55,6 +57,25 @@ class HttpTesterViewModelTest {
         latencyMs = 150,
         contentLength = 18,
     )
+
+    @Test
+    fun `an error that quotes the server's line is flattened`() = runTest {
+        fakeRequester.error = IllegalStateException("Invalid status line: HTTP\u202E/9\r\nforged")
+
+        viewModel.sendRequest(testConfig)
+
+        assertEquals(HttpTesterUiState.Error("Invalid status line: HTTP/9 forged"), viewModel.state.value)
+    }
+
+    @Test
+    fun `history size without a content length counts what was received, not the cleaned body`() = runTest {
+        // The body is what is left after stripping, so it is shorter than what arrived.
+        fakeRequester.result = testResponse.copy(body = "abc", contentLength = null, receivedChars = 10)
+
+        viewModel.sendRequest(testConfig)
+
+        assertEquals(10L, fakeHistoryDao.inserted.single().responseSize)
+    }
 
     @Test
     fun `initial state is Idle`() = runTest {
@@ -170,10 +191,14 @@ class HttpTesterViewModelTest {
 }
 
 private class FakeHttpTesterHistoryDao : HttpTesterHistoryDao {
+    val inserted = mutableListOf<HttpTesterHistoryEntry>()
+
     override fun getRecent(limit: Int): Flow<List<HttpTesterHistoryEntry>> = flowOf(emptyList())
     override fun search(query: String, limit: Int): Flow<List<HttpTesterHistoryEntry>> = flowOf(emptyList())
     override suspend fun getById(id: Long): HttpTesterHistoryEntry? = null
-    override suspend fun insert(entry: HttpTesterHistoryEntry) {}
+    override suspend fun insert(entry: HttpTesterHistoryEntry) {
+        inserted += entry
+    }
     override suspend fun deleteById(id: Long) {}
     override suspend fun deleteOlderThan(before: Long) {}
     override suspend fun deleteAll() {}

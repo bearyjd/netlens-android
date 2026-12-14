@@ -15,6 +15,9 @@ import com.ventouxlabs.netlens.feature.ipinfo.data.IpInfoRepository
 import com.ventouxlabs.netlens.feature.ipinfo.data.ReputationClient
 import com.ventouxlabs.netlens.feature.ipinfo.model.IpInfoUiState
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.feature.ipinfo.model.IpInfoResponse
+import com.ventouxlabs.netlens.feature.ipinfo.model.ReputationResult
 
 @HiltViewModel
 class IpInfoViewModel @Inject constructor(
@@ -65,7 +68,9 @@ class IpInfoViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = IpInfoUiState.Loading
             repository.fetchIpInfo()
-                .onSuccess { data ->
+                .onSuccess { response ->
+                    // Flattened before any use: screen, copy, share, History and the next lookup.
+                    val data = response.flattened()
                     _uiState.value = IpInfoUiState.Success(data)
                     ipInfoHistoryDao.insert(
                         IpInfoHistoryEntry(
@@ -81,7 +86,8 @@ class IpInfoViewModel @Inject constructor(
                 }
                 .onFailure { error ->
                     _uiState.value = IpInfoUiState.Error(
-                        error.localizedMessage ?: "Unknown error",
+                        // A parse failure quotes the response body.
+                        DisplayText.flatten(error.localizedMessage) ?: "Unknown error",
                     )
                 }
         }
@@ -104,7 +110,8 @@ class IpInfoViewModel @Inject constructor(
         if (current !is IpInfoUiState.Success) return
         _uiState.value = current.copy(reputationLoading = true, reputationError = null)
         reputationClient.checkReputation(ip, apiKey)
-            .onSuccess { result ->
+            .onSuccess { received ->
+                val result = received.flattened()
                 val state = _uiState.value
                 if (state is IpInfoUiState.Success) {
                     _uiState.value = state.copy(reputation = result, reputationLoading = false)
@@ -115,9 +122,29 @@ class IpInfoViewModel @Inject constructor(
                 if (state is IpInfoUiState.Success) {
                     _uiState.value = state.copy(
                         reputationLoading = false,
-                        reputationError = error.localizedMessage ?: "Reputation check failed",
+                        reputationError = DisplayText.flatten(error.localizedMessage) ?: "Reputation check failed",
                     )
                 }
             }
     }
+
+    private fun IpInfoResponse.flattened() = IpInfoResponse(
+        ip = clean(ip),
+        hostname = clean(hostname),
+        city = clean(city),
+        region = clean(region),
+        country = clean(country),
+        loc = clean(loc),
+        org = clean(org),
+        postal = clean(postal),
+        timezone = clean(timezone),
+    )
+
+    private fun ReputationResult.flattened() = copy(
+        usageType = clean(usageType),
+        isp = clean(isp),
+        domain = clean(domain),
+    )
+
+    private fun clean(value: String): String = DisplayText.flatten(value).orEmpty()
 }

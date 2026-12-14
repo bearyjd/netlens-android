@@ -8,7 +8,12 @@ import com.ventouxlabs.netlens.core.network.DisplayText
 
 /** Display-name precedence: customName ?: hostname ?: vendor ?: ip. */
 fun KnownDeviceEntity.displayName(): String =
-    customName ?: hostname ?: vendor ?: ip
+    DisplayText.flatten(customName)
+        ?: DisplayText.flatten(hostname)
+        ?: DisplayText.flatten(vendor)
+        ?: DisplayText.flatten(ip).orEmpty()
+
+fun KnownDeviceEntity.displayVendor(): String? = DisplayText.flatten(vendor)
 
 // Type/OS/model as shown and exported: the user's override if set, else the detected value,
 // flattened because both come from the network or free-form input (see DisplayText).

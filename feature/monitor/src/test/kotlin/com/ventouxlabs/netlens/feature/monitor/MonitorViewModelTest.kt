@@ -42,6 +42,19 @@ class MonitorViewModelTest {
     }
 
     @Test
+    fun `a stored error message is flattened when read`() = runTest {
+        dao.insertCheck(
+            EndpointCheck(endpointId = 1, statusCode = 0, latencyMs = 1, isSuccess = false, errorMessage = "a\u202Eb\nc"),
+        )
+        val freshViewModel = MonitorViewModel(checker, dao)
+
+        freshViewModel.selectEndpoint(MonitoredEndpoint(id = 1, label = "x", url = "https://example.com"))
+
+        assertEquals("ab c", freshViewModel.state.value.checks.single().errorMessage)
+        assertEquals("ab c", freshViewModel.state.value.latestChecksByEndpointId[1L]?.errorMessage)
+    }
+
+    @Test
     fun `initial state has empty endpoints`() = runTest {
         viewModel.state.test {
             val state = awaitItem()

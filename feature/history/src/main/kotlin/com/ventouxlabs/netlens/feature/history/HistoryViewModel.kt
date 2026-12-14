@@ -73,7 +73,7 @@ class HistoryViewModel @Inject constructor(
         viewModelScope.launch {
             val data = historyRepository.getEntry(item.toolFilter.name, item.id)
             _detailState.value = if (data != null) {
-                HistoryDetailState.Loaded(item, data)
+                HistoryDetailState.Loaded(item, data.flattened())
             } else {
                 HistoryDetailState.Error("Entry no longer exists")
             }
@@ -285,6 +285,6 @@ class HistoryViewModel @Inject constructor(
             )
         }
 
-        return items.sortedByDescending { it.timestamp }.take(100)
+        return items.sortedByDescending { it.timestamp }.take(100).map { it.flattened() }
     }
 }

@@ -17,6 +17,7 @@ import org.xbill.DNS.SimpleResolver
 import java.net.InetAddress
 import java.util.UUID
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
 
 class DnsLeakDetectorImpl @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -115,7 +116,10 @@ class DnsLeakDetectorImpl @Inject constructor(
             "192.168.",
         )
 
-        internal fun classifyResolver(ip: String): ResolverInfo {
+        internal fun classifyResolver(
+            ip: String,
+            reverseName: (String) -> String? = ::canonicalName,
+        ): ResolverInfo {
             val knownName = KNOWN_PUBLIC_DNS[ip]
             if (knownName != null) {
                 return ResolverInfo(ip = ip, name = knownName, isKnownPublic = true)
@@ -126,20 +130,17 @@ class DnsLeakDetectorImpl @Inject constructor(
 
             val name = when {
                 isPrivate -> "Private/Local DNS"
-                else -> resolveHostname(ip)
+                // A reverse DNS name is whatever the owner of the address block published.
+                else -> DisplayText.flatten(reverseName(ip)) ?: "ISP DNS"
             }
 
             return ResolverInfo(ip = ip, name = name, isKnownPublic = false)
         }
 
-        private fun resolveHostname(ip: String): String {
-            return try {
-                val addr = InetAddress.getByName(ip)
-                val hostname = addr.canonicalHostName
-                if (hostname != ip) hostname else "ISP DNS"
-            } catch (_: Exception) {
-                "ISP DNS"
-            }
+        private fun canonicalName(ip: String): String? = try {
+            InetAddress.getByName(ip).canonicalHostName.takeIf { it != ip }
+        } catch (_: Exception) {
+            null
         }
     }
 }
