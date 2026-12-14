@@ -211,6 +211,16 @@ class LatencyMonitorViewModelTest {
     }
 
     @Test
+    fun `a ping the app cancels before any reply is not called unanswered`() = monitorTest { viewModel ->
+        runCurrent()
+
+        viewModel.onPause()
+        runCurrent()
+
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
     fun `a run of timeouts that is still going shows no error`() = monitorTest { viewModel ->
         runCurrent()
 
