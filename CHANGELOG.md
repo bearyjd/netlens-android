@@ -51,7 +51,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   such as `nas.local.`. Latency Monitor accepts it too. TLS Inspector looks the name up as typed and
   asks the server for it without the dot. Its WHOIS button passes the name without the dot.
 - The home screen's Latency Monitor now shows an error when it refuses the host or cannot start the
-  ping.
+  ping, and when the ping stops without a reply, as it does for a name that does not resolve. These
+  errors no longer include the system's own message.
+- The Latency Monitor's settings keep the typed host and alert threshold when the screen is rotated.
 - A continuous ping started from the notification permission prompt keeps its host if the screen is
   rotated while the prompt is open.
 - Traceroute reads each hop's address from the output of Android's `ping` correctly. It now stops at

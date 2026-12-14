@@ -14,7 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -177,8 +179,56 @@ class LatencyMonitorViewModelTest {
         passRecheckInterval()
 
         assertEquals(1, detector.checkedHosts.size)
-        assertEquals(UiText.Dynamic("no ping"), viewModel.state.value.error)
+        assertEquals(UiText.Resource(R.string.latency_error_failed), viewModel.state.value.error)
         assertFalse(viewModel.state.value.isRunning)
+    }
+
+    // PingerImpl ignores ping's exit status: an unresolvable name or an unreachable network
+    // ends the flow normally, with nothing in it.
+    @Test
+    fun `a ping that exits without a reply is explained`() = monitorTest { viewModel ->
+        pinger.output = emptyFlow()
+        runCurrent()
+
+        assertEquals(UiText.Resource(R.string.latency_error_no_reply), viewModel.state.value.error)
+        assertFalse(viewModel.state.value.isRunning)
+    }
+
+    @Test
+    fun `a ping that exits after only timeouts is explained`() = monitorTest { viewModel ->
+        pinger.output = flowOf(PingResult(sequenceNumber = 1, isTimeout = true))
+        runCurrent()
+
+        assertEquals(UiText.Resource(R.string.latency_error_no_reply), viewModel.state.value.error)
+    }
+
+    @Test
+    fun `a ping that exits after a reply is not called unanswered`() = monitorTest { viewModel ->
+        pinger.output = flowOf(PingResult(sequenceNumber = 1, latencyMs = 12f))
+        runCurrent()
+
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `a ping the app cancels before any reply is not called unanswered`() = monitorTest { viewModel ->
+        runCurrent()
+
+        viewModel.onPause()
+        runCurrent()
+
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `a run of timeouts that is still going shows no error`() = monitorTest { viewModel ->
+        runCurrent()
+
+        pinger.replies.emit(PingResult(sequenceNumber = 1, isTimeout = true))
+        runCurrent()
+
+        assertNull(viewModel.state.value.error)
+        assertEquals(1, viewModel.state.value.dataPoints.size)
     }
 
     // Issue #250: the monitor's host is free text too, and it is saved, so a crash here would
@@ -229,12 +279,14 @@ class LatencyMonitorViewModelTest {
         val replies = MutableSharedFlow<PingResult>()
         val hosts = mutableListOf<String>()
         var failure: Throwable? = null
+        /** What a continuous run emits; [replies] never completes, as a live ping does not. */
+        var output: Flow<PingResult> = replies
 
         override fun ping(host: String, count: Int): Flow<PingResult> = error("The monitor pings continuously")
 
         override fun pingContinuous(host: String): Flow<PingResult> {
             hosts.add(host)
-            return failure?.let { cause -> flow { throw cause } } ?: replies
+            return failure?.let { cause -> flow { throw cause } } ?: output
         }
     }
 
