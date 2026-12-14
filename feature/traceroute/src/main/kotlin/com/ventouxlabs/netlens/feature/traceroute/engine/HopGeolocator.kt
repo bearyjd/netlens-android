@@ -19,6 +19,8 @@ import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.URL
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
+import kotlinx.serialization.json.JsonObject
 
 interface HopGeolocator {
     suspend fun lookupAll(ips: List<String?>): Map<String, HopLocation>
@@ -45,6 +47,26 @@ class HopGeolocatorImpl @Inject constructor() : HopGeolocator {
                 .mapNotNull { (ip, location) -> location?.let { ip to it } }
                 .toMap()
         }
+    }
+
+    /** Null when the service reports no result. Its text is flattened here, at the source. */
+    internal fun parseLocation(body: String): HopLocation? {
+        val obj = json.parseToJsonElement(body).jsonObject
+
+        val success = obj["success"]?.jsonPrimitive?.boolean ?: false
+        if (!success) return null
+
+        fun text(source: JsonObject?, key: String): String =
+            DisplayText.flatten(source?.get(key)?.jsonPrimitive?.content).orEmpty()
+
+        return HopLocation(
+            city = text(obj, "city"),
+            country = text(obj, "country"),
+            countryCode = text(obj, "country_code"),
+            latitude = obj["latitude"]?.jsonPrimitive?.double ?: 0.0,
+            longitude = obj["longitude"]?.jsonPrimitive?.double ?: 0.0,
+            org = text(obj["connection"]?.jsonObject, "org"),
+        )
     }
 
     private suspend fun lookupSingle(ip: String): HopLocation? = withContext(Dispatchers.IO) {
@@ -74,19 +96,7 @@ class HopGeolocatorImpl @Inject constructor() : HopGeolocator {
                     }
                     sb.toString()
                 }
-                val obj = json.parseToJsonElement(body).jsonObject
-
-                val success = obj["success"]?.jsonPrimitive?.boolean ?: false
-                if (!success) return@withContext null
-
-                HopLocation(
-                    city = obj["city"]?.jsonPrimitive?.content ?: "",
-                    country = obj["country"]?.jsonPrimitive?.content ?: "",
-                    countryCode = obj["country_code"]?.jsonPrimitive?.content ?: "",
-                    latitude = obj["latitude"]?.jsonPrimitive?.double ?: 0.0,
-                    longitude = obj["longitude"]?.jsonPrimitive?.double ?: 0.0,
-                    org = obj["connection"]?.jsonObject?.get("org")?.jsonPrimitive?.content ?: "",
-                )
+                parseLocation(body)
             } finally {
                 conn.disconnect()
             }

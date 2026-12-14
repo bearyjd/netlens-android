@@ -325,4 +325,27 @@ class DisplayTextTest {
         val name = (1..5).joinToString(" ") { "e\u0323\u0302" }
         assertEquals(name, DisplayText.flatten(name))
     }
+
+    @Test
+    fun `flattenLines keeps line breaks, tabs and indentation`() {
+        assertEquals("a\n  b\tc\n\nd\n", DisplayText.flattenLines("a\r\n  b\tc\r\rd\n"))
+    }
+
+    @Test
+    fun `flattenLines removes bidi and invisible characters and spaces out other controls`() {
+        assertEquals(
+            "ab cd e f\ng",
+            DisplayText.flattenLines("a‮b\u001Bc​d e\u0085f\ng⁦"),
+        )
+    }
+
+    @Test
+    fun `flattenLines does not cap marks across a long line but still caps each base`() {
+        val long = "á".repeat(100)
+        assertEquals(long, DisplayText.flattenLines(long))
+        assertEquals(
+            "a" + "́".repeat(DisplayText.MAX_COMBINING_MARKS),
+            DisplayText.flattenLines("a" + "́".repeat(20)),
+        )
+    }
 }

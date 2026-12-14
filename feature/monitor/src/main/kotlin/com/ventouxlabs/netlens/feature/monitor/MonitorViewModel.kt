@@ -13,12 +13,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.core.data.dao.EndpointDao
+import com.ventouxlabs.netlens.core.data.model.EndpointCheck
 import com.ventouxlabs.netlens.core.data.model.MonitoredEndpoint
 import com.ventouxlabs.netlens.core.network.SsrfGuard
 import com.ventouxlabs.netlens.feature.monitor.engine.EndpointChecker
 import com.ventouxlabs.netlens.feature.monitor.model.MonitorUiState
 import java.net.URL
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
 
 @HiltViewModel
 class MonitorViewModel @Inject constructor(
@@ -39,7 +41,7 @@ class MonitorViewModel @Inject constructor(
         }
         viewModelScope.launch {
             endpointDao.getLatestChecks().collect { latestChecks ->
-                _state.update { it.copy(latestChecksByEndpointId = latestChecks.associateBy { check -> check.endpointId }) }
+                _state.update { it.copy(latestChecksByEndpointId = latestChecks.flattened().associateBy { check -> check.endpointId }) }
             }
         }
     }
@@ -97,10 +99,14 @@ class MonitorViewModel @Inject constructor(
         _state.update { it.copy(selectedEndpoint = endpoint, checks = emptyList()) }
         checksJob = viewModelScope.launch {
             endpointDao.getChecksForEndpoint(endpoint.id).collect { checks ->
-                _state.update { it.copy(checks = checks) }
+                _state.update { it.copy(checks = checks.flattened()) }
             }
         }
     }
+
+    // Checks saved by older versions hold the error text as it was received.
+    private fun List<EndpointCheck>.flattened() =
+        map { it.copy(errorMessage = DisplayText.flatten(it.errorMessage)) }
 
     fun dismissError() {
         _state.update { it.copy(error = null) }

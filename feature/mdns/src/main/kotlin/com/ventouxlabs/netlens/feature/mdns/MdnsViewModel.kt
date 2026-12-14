@@ -18,6 +18,7 @@ import com.ventouxlabs.netlens.feature.mdns.model.MdnsUiState
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
+import com.ventouxlabs.netlens.feature.mdns.model.MdnsService
 
 @HiltViewModel
 class MdnsViewModel @Inject constructor(
@@ -55,12 +56,10 @@ class MdnsViewModel @Inject constructor(
                                 )
                             }
                         }
-                        .collect { service ->
+                        .collect { advertised ->
+                            val service = advertised.flattened()
                             _uiState.update { state ->
-                                val isDuplicate = state.services.any { existing ->
-                                    existing.serviceName == service.serviceName &&
-                                        existing.serviceType == service.serviceType
-                                }
+                                val isDuplicate = state.services.any { it.id == service.id }
                                 if (isDuplicate) {
                                     state
                                 } else {
@@ -73,23 +72,34 @@ class MdnsViewModel @Inject constructor(
         }
     }
 
+    // Names, hosts and TXT attributes are chosen by the advertising device. Flattened once, here,
+    // so the screen, the shared text and History all get the same safe values. See DisplayText.
+    private fun MdnsService.flattened(): MdnsService {
+        val safeAttributes = LinkedHashMap<String, String>()
+        attributes.forEach { (key, value) ->
+            var safeKey = clean(key)
+            while (safeKey in safeAttributes) safeKey += "'"
+            safeAttributes[safeKey] = clean(value)
+        }
+        return copy(
+            serviceName = clean(serviceName),
+            serviceType = clean(serviceType),
+            host = DisplayText.flatten(host),
+            attributes = safeAttributes,
+        )
+    }
+
+    private fun clean(value: String): String = DisplayText.flatten(value).orEmpty()
+
     fun buildExportText(): String {
         val current = _uiState.value
         val sb = StringBuilder()
         sb.appendLine("mDNS Browser:")
         sb.appendLine("Services found: ${current.services.size}")
-        // Names, hosts and TXT attributes are chosen by the advertising device; flatten them so
-        // an embedded newline cannot forge extra entries in the shared text. See DisplayText.
         current.services.forEach { s ->
-            val name = DisplayText.flatten(s.serviceName).orEmpty()
-            val type = DisplayText.flatten(s.serviceType).orEmpty()
-            sb.appendLine("$name ($type)")
-            s.host?.let { host ->
-                DisplayText.flatten(host)?.let { sb.appendLine("  Host: $it:${s.port}") }
-            }
-            s.attributes.forEach { (k, v) ->
-                sb.appendLine("  ${DisplayText.flatten(k).orEmpty()}=${DisplayText.flatten(v).orEmpty()}")
-            }
+            sb.appendLine("${s.serviceName} (${s.serviceType})")
+            s.host?.let { sb.appendLine("  Host: $it:${s.port}") }
+            s.attributes.forEach { (k, v) -> sb.appendLine("  $k=$v") }
         }
         return sb.toString().trimEnd()
     }

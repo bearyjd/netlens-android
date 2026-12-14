@@ -7,4 +7,6 @@ data class HttpResponseResult(
     val body: String,
     val latencyMs: Long,
     val contentLength: Long?,
+    /** Length of the body as received, before unsafe characters were removed from [body]. */
+    val receivedChars: Int = body.length,
 )

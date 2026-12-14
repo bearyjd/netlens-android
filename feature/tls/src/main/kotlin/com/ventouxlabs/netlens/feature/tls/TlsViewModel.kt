@@ -13,6 +13,8 @@ import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
 import com.ventouxlabs.netlens.feature.tls.engine.TlsInspector
 import com.ventouxlabs.netlens.feature.tls.model.TlsUiState
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult
 
 @HiltViewModel
 class TlsViewModel @Inject constructor(
@@ -54,20 +56,36 @@ class TlsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = TlsUiState.Loading
             try {
-                val result = inspector.inspect(host, port)
+                val result = inspector.inspect(host, port).flattened()
                 _uiState.value = TlsUiState.Success(result)
                 saveToHistory(result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // A handshake failure can quote the certificate it rejected.
                 _uiState.value = TlsUiState.Error(
-                    e.localizedMessage ?: "TLS inspection failed",
+                    DisplayText.flatten(e.localizedMessage) ?: "TLS inspection failed",
                 )
             }
         }
     }
 
-    private suspend fun saveToHistory(result: com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult) {
+    /** The server writes its own certificate, so its names are flattened before any use. */
+    private fun TlsInspectResult.flattened() = copy(
+        protocol = clean(protocol),
+        cipherSuite = clean(cipherSuite),
+        certificates = certificates.map { cert ->
+            cert.copy(
+                subjectCN = clean(cert.subjectCN),
+                issuerCN = clean(cert.issuerCN),
+                signatureAlgorithm = clean(cert.signatureAlgorithm),
+            )
+        },
+    )
+
+    private fun clean(value: String): String = DisplayText.flatten(value).orEmpty()
+
+    private suspend fun saveToHistory(result: TlsInspectResult) {
         val cert = result.certificates.firstOrNull() ?: return
         tlsHistoryDao.insert(
             TlsHistoryEntry(

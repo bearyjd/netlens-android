@@ -20,6 +20,9 @@ import com.ventouxlabs.netlens.core.network.SsrfGuard
 import java.io.Closeable
 import java.net.URL
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class HttpRequesterImpl private constructor(
     private val client: HttpClient,
@@ -66,20 +69,23 @@ class HttpRequesterImpl private constructor(
 
             val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000
 
-            val responseHeaders = response.headers.entries().associate { (key, values) ->
-                key to values
-            }
-
             val body = response.bodyAsChannel().readRemaining(MAX_RESPONSE_BODY_BYTES).readString()
 
-            return HttpResponseResult(
-                statusCode = response.status.value,
-                statusDescription = response.status.description,
-                headers = responseHeaders,
-                body = body,
-                latencyMs = elapsedMs,
-                contentLength = response.headers["Content-Length"]?.toLongOrNull(),
-            )
+            // The server writes the reason phrase, the headers and the body. Off the caller's
+            // thread, because a body can be a megabyte.
+            return withContext(Dispatchers.Default) {
+                HttpResponseResult(
+                    statusCode = response.status.value,
+                    statusDescription = clean(response.status.description),
+                    headers = response.headers.entries()
+                        .groupBy({ clean(it.key) }, { entry -> entry.value.map(::clean) })
+                        .mapValues { (_, values) -> values.flatten() },
+                    body = DisplayText.flattenLines(body),
+                    latencyMs = elapsedMs,
+                    contentLength = response.headers["Content-Length"]?.toLongOrNull(),
+                    receivedChars = body.length,
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         }
@@ -88,6 +94,8 @@ class HttpRequesterImpl private constructor(
     override fun close() {
         client.close()
     }
+
+    private fun clean(value: String): String = DisplayText.flatten(value).orEmpty()
 
     private fun HttpMethod.toKtorMethod(): KtorHttpMethod = when (this) {
         HttpMethod.GET -> KtorHttpMethod.Get

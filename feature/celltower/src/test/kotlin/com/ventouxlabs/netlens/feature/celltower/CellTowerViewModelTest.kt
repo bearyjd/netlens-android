@@ -37,6 +37,17 @@ class CellTowerViewModelTest {
     }
 
     @Test
+    fun `an operator name broadcast by the network is flattened`() = runTest {
+        val tower = testTower(cellId = "1").copy(operatorName = "Tel‮\nco")
+        viewModel.onPermissionResult(true)
+
+        fakeReader.emit(CellTowerState(connected = tower, neighbors = listOf(tower)))
+
+        assertEquals("Tel co", viewModel.state.value.connectedTower?.operatorName)
+        assertEquals("Tel co", viewModel.state.value.neighborCells.single().operatorName)
+    }
+
+    @Test
     fun `initial state has no permission and no towers`() = runTest {
         viewModel.state.test {
             val state = awaitItem()

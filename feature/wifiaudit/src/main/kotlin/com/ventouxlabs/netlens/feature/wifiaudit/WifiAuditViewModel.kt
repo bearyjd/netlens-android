@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
 
 @HiltViewModel
 class WifiAuditViewModel @Inject constructor(
@@ -48,15 +49,18 @@ class WifiAuditViewModel @Inject constructor(
                 }
 
                 val findings = WifiAuditEngine.audit(info)
+                // The access point names itself. Audited as received, then flattened for the
+                // screen and for the Network Log entry.
+                val ssid = DisplayText.flatten(info.ssid).orEmpty()
                 _state.update {
                     it.copy(
                         isAuditing = false,
-                        ssid = info.ssid,
+                        ssid = ssid,
                         findings = findings,
                     )
                 }
 
-                logAuditEvent(info.ssid, findings.count { it.severity == AuditSeverity.Critical || it.severity == AuditSeverity.Warning })
+                logAuditEvent(ssid, findings.count { it.severity == AuditSeverity.Critical || it.severity == AuditSeverity.Warning })
             }.onFailure { error ->
                 _state.update {
                     it.copy(

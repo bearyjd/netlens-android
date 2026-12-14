@@ -2,8 +2,10 @@ package com.ventouxlabs.netlens.feature.devices
 
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.feature.devices.model.displayModel
+import com.ventouxlabs.netlens.feature.devices.model.displayName
 import com.ventouxlabs.netlens.feature.devices.model.displayOs
 import com.ventouxlabs.netlens.feature.devices.model.displayType
+import com.ventouxlabs.netlens.feature.devices.model.displayVendor
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -50,5 +52,17 @@ class DeviceDisplayTest {
     @Test
     fun `a hostile override is flattened too`() {
         assertEquals("X Fake Row", device().copy(modelOverride = "X\r\nFake Row").displayModel())
+    }
+
+    @Test
+    fun `a legacy row's name and vendor are flattened for display`() {
+        val row = device().copy(hostname = "nas‮\nRouter", vendor = "Ac​me")
+        assertEquals("nas Router", row.displayName())
+        assertEquals("Acme", row.displayVendor())
+    }
+
+    @Test
+    fun `a name made only of invisible characters falls through to the next one`() {
+        assertEquals("192.168.1.2", device().copy(hostname = "​‮").displayName())
     }
 }

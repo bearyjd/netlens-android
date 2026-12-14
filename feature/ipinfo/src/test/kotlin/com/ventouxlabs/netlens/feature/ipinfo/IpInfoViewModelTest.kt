@@ -74,6 +74,36 @@ class IpInfoViewModelTest {
     }
 
     @Test
+    fun `text from the lookup service is flattened on screen and in shared text`() = runTest {
+        fakeRepository.result = Result.success(
+            testIpData.copy(
+                hostname = "host‮.example",
+                city = "City\nOrg: forged",
+                org = "AS1 Evil⁦ ISP",
+            ),
+        )
+        viewModel = IpInfoViewModel(fakeRepository, reputationClient, fakeIpInfoHistoryDao, userPreferencesRepository)
+
+        viewModel.grantConsent()
+
+        val data = (viewModel.uiState.value as IpInfoUiState.Success).data
+        assertEquals("host.example", data.hostname)
+        assertEquals("City Org: forged", data.city)
+        assertEquals("Evil ISP", data.orgName)
+        assertEquals(1, viewModel.buildExportText().lines().count { it.startsWith("Org:") })
+    }
+
+    @Test
+    fun `a parse error that quotes the response is flattened`() = runTest {
+        fakeRepository.result = Result.failure(IllegalStateException("JSON input: {‮\n}"))
+        viewModel = IpInfoViewModel(fakeRepository, reputationClient, fakeIpInfoHistoryDao, userPreferencesRepository)
+
+        viewModel.grantConsent()
+
+        assertEquals(IpInfoUiState.Error("JSON input: { }"), viewModel.uiState.value)
+    }
+
+    @Test
     fun `init shows ConsentRequired when consent not granted`() = runTest {
         // consent not granted (default false)
         viewModel = IpInfoViewModel(fakeRepository, reputationClient, fakeIpInfoHistoryDao, userPreferencesRepository)

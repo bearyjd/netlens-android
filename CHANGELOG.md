@@ -28,6 +28,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- Text from servers and devices has control, bidirectional-override and invisible characters
+  removed before it is shown, copied or shared in more places: TLS certificate names, WHOIS records
+  and reverse DNS names, HTTP headers and bodies, mDNS names and TXT records, IP and hop location
+  details, DNS leak resolver names, the mobile operator name, the Wi-Fi Audit network name, error
+  messages in several tools, saved device names, and saved History, Network Log and Monitor entries.
+  WHOIS records and HTTP bodies keep their line breaks, so copied or shared HTTP bodies can differ
+  from the bytes received. Home screen widgets, and History's LAN scan network name and traceroute
+  hops, are not covered by this change. Not yet tried on a phone.
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
   screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency

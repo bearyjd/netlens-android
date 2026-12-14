@@ -15,6 +15,7 @@ import com.ventouxlabs.netlens.feature.httptester.model.HttpRequestConfig
 import com.ventouxlabs.netlens.feature.httptester.model.HttpResponseResult
 import com.ventouxlabs.netlens.feature.httptester.model.HttpTesterUiState
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
 
 @HiltViewModel
 class HttpTesterViewModel @Inject constructor(
@@ -57,10 +58,11 @@ class HttpTesterViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalArgumentException) {
-                _state.value = HttpTesterUiState.Error(e.message ?: "Invalid request")
+                _state.value = HttpTesterUiState.Error(DisplayText.flatten(e.message) ?: "Invalid request")
             } catch (e: Exception) {
+                // A parse failure can quote the line the server sent.
                 _state.value = HttpTesterUiState.Error(
-                    e.message ?: "Request failed",
+                    DisplayText.flatten(e.message) ?: "Request failed",
                 )
             }
         }
@@ -73,7 +75,7 @@ class HttpTesterViewModel @Inject constructor(
                 method = config.method.name,
                 statusCode = result.statusCode,
                 durationMs = result.latencyMs,
-                responseSize = result.contentLength ?: result.body.length.toLong(),
+                responseSize = result.contentLength ?: result.receivedChars.toLong(),
             ),
         )
     }

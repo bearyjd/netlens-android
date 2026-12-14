@@ -68,23 +68,35 @@ object DisplayText {
      */
     fun flatten(value: String?): String? {
         if (value == null) return null
-        val kept = ArrayList<Int>(value.length)
-        var i = 0
-        while (i < value.length) {
-            val cp = value.codePointAt(i)
-            i += Character.charCount(cp)
-            when {
-                isReplacedWithSpace(cp) -> kept.add(SPACE)
-                cp in LONE_SURROGATES -> kept.add(REPLACEMENT)
-                !isStripped(cp) -> kept.add(cp)
-            }
-        }
-        val cleaned = resolveJoiners(capMarks(resolveVariationSelectors(kept)))
+        val cleaned = scrub(value, keepTabs = false, maxTotalMarks = MAX_TOTAL_COMBINING_MARKS)
         val text = buildString(cleaned.size) { cleaned.forEach { appendCodePoint(it) } }
             .replace(WHITESPACE_RUN, " ")
             .trim()
         return text.takeIf { t -> t.codePoints().anyMatch { isVisibleContent(it) } }
     }
+
+    /**
+     * [flatten] for text that is shown as several lines, such as a WHOIS record or an HTTP body.
+     * Line breaks (CR LF, CR, LF) are kept and written as `\n`; tabs and runs of spaces are kept
+     * too, so indentation and columns survive. Within a line the other rules of [flatten] apply:
+     * every other control character and U+2028 / U+2029 become a space, and bidi and invisible
+     * characters are removed. The whole-string mark cap does not apply, because a body is long
+     * enough to hold legitimate text past it; the per-base cap still does.
+     *
+     * Not for one-row values: a kept line break is what lets a value forge a row there.
+     */
+    fun flattenLines(value: String): String =
+        value.split(LINE_BREAK).joinToString("\n") { line ->
+            // Most lines of a large body are plain ASCII, which none of the rules change.
+            if (line.all { it in ' '..'~' || it == '\t' }) {
+                line
+            } else {
+                buildString {
+                    scrub(line, keepTabs = true, maxTotalMarks = Int.MAX_VALUE)
+                        .forEach { appendCodePoint(it) }
+                }
+            }
+        }
 
     /** Longest run of consecutive combining marks kept after a base character. */
     const val MAX_COMBINING_MARKS = 4
@@ -121,8 +133,10 @@ object DisplayText {
     private const val VS16 = 0xFE0F
     private const val KEYCAP = 0x20E3
     private const val SPACE = 0x20
+    private const val TAB = 0x09
     private const val REPLACEMENT = 0xFFFD
 
+    private val LINE_BREAK = Regex("\r\n|\r|\n")
     private val TAG_BLOCK = 0xE0000..0xE007F
     private val VARIATION_SELECTORS = 0xFE00..0xFE0D
     private val VARIATION_SELECTORS_SUPPLEMENT = 0xE0100..0xE01EF
@@ -140,6 +154,23 @@ object DisplayText {
     private val MARK_TYPES: Set<Int> = setOf(
         Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK,
     ).map { it.toInt() }.toSet()
+
+    /** The per-code-point rules [flatten] and [flattenLines] share. */
+    private fun scrub(value: String, keepTabs: Boolean, maxTotalMarks: Int): List<Int> {
+        val kept = ArrayList<Int>(value.length)
+        var i = 0
+        while (i < value.length) {
+            val cp = value.codePointAt(i)
+            i += Character.charCount(cp)
+            when {
+                keepTabs && cp == TAB -> kept.add(cp)
+                isReplacedWithSpace(cp) -> kept.add(SPACE)
+                cp in LONE_SURROGATES -> kept.add(REPLACEMENT)
+                !isStripped(cp) -> kept.add(cp)
+            }
+        }
+        return resolveJoiners(capMarks(resolveVariationSelectors(kept), maxTotalMarks))
+    }
 
     private fun isReplacedWithSpace(cp: Int): Boolean =
         cp < 0x20 || cp == 0x7F || cp in 0x80..0x9F || cp == 0x2028 || cp == 0x2029
@@ -169,14 +200,14 @@ object DisplayText {
             (cp == VS16 && isKeycapBase(prev) && cps.getOrNull(idx + 1) == KEYCAP)
     }
 
-    private fun capMarks(cps: List<Int>): List<Int> {
+    private fun capMarks(cps: List<Int>, maxTotal: Int): List<Int> {
         val out = ArrayList<Int>(cps.size)
         var run = 0
         var total = 0
         for (cp in cps) {
             when {
                 isJoiner(cp) || isVariationSelector16Or15(cp) -> out.add(cp)
-                isMark(cp) -> if (++run <= MAX_COMBINING_MARKS && total < MAX_TOTAL_COMBINING_MARKS) { total++; out.add(cp) }
+                isMark(cp) -> if (++run <= MAX_COMBINING_MARKS && total < maxTotal) { total++; out.add(cp) }
                 else -> { run = 0; out.add(cp) }
             }
         }

@@ -50,6 +50,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import com.ventouxlabs.netlens.feature.devices.model.displayVendor
 
 private val DETAIL_TIMESTAMP_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
@@ -103,7 +104,7 @@ fun DeviceDetailSheet(
                 device.macAddress ?: stringResource(R.string.devices_mac_unknown),
                 style = MaterialTheme.typography.labelSmall,
             )
-            device.vendor?.let { Text(stringResource(R.string.devices_detail_vendor, it)) }
+            device.displayVendor()?.let { Text(stringResource(R.string.devices_detail_vendor, it)) }
             // Effective values: the user's override wins over detection, and both are flattened.
             device.displayType()?.let { Text(stringResource(R.string.devices_detail_type, it)) }
             device.displayOs()?.let { Text(stringResource(R.string.devices_detail_os, it)) }
