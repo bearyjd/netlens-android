@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- The home-screen widget cleans the Wi-Fi network name before showing it, so a crafted name cannot
+  break a line or reorder text.
 - History shows a saved traceroute's hops as numbered lines with the address, and the time
   where one was measured, instead of fragments of the stored data.
 - Wi-Fi Analyzer cleans network names on screen, in the network list, connected network, channel
