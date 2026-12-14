@@ -1,6 +1,6 @@
 # LAN throughput feasibility
 
-Status: routing and cancellation demonstrated on phones, and a screen drives the engine and saves completed runs to History; release packaging and the 16 KB-device check are not done.
+Status: routing and cancellation demonstrated on phones, and a screen drives the engine and saves completed runs to History; release packaging is not finished; 16 KB alignment passes static checks, but loading on a 16 KB device is not verified.
 
 ## Recommendation
 
@@ -77,6 +77,35 @@ dropped both server connections within 3 s and the app showed "cancelled" on ret
 local-network permission prompt appeared and no manifest permission was added, at target SDK 35;
 re-run this before raising the target SDK. Not yet tried through the app: Wi-Fi loss, a
 32-bit device (the screen shows an unsupported message there), and a 16 KB-page device.
+
+### Unattended device checks, December 14
+
+Built from `47f3af74` (master, 1.8.0).
+
+**16 KB page size: static checks passed, loading not verified.** `zipalign -c -P 16 -v 4`
+(build-tools 36.0.0) succeeded on the unsigned FOSS release APK and on the FOSS and GPlay debug
+APKs. `llvm-readelf -lW` (NDK `27.1.12297006`) reported `0x4000` alignment for every `LOAD` segment
+of every native library in those three APKs, including `libnetlensiperf.so` for `arm64-v8a` and
+`x86_64`. The signed release APK and the GPlay release APK were not checked.
+
+The load check was not run:
+
+- The local SDK has no emulator and no system image, and nothing was downloaded. The note in
+  `.github/workflows/baseline-profile.yml` also says this machine's kernel segfaults the emulator;
+  that was not re-tested.
+- No phone accepted an ADB connection, so none could be asked for `getconf PAGE_SIZE`. Only a
+  device that reports `16384` can run this check. No developer option was changed.
+
+**Wi-Fi loss through the app: not run.** Both phones that wireless ADB advertised during the
+session answered ping but refused the connection on port 5555. No package was installed, no phone
+setting was changed, and no `iperf3` server was started. The Wi-Fi loss result in the runtime spike
+table comes from the throwaway harness, not from the app.
+
+To finish it, turn wireless ADB back on (`adb tcpip 5555` over USB) with the phone unlocked, run an
+`iperf3` server on the same subnet (this host has none on its `PATH`), start a run in the app, and
+cycle Wi-Fi with one detached on-device command so it always comes back:
+`adb shell "nohup sh -c 'sleep 3; svc wifi disable; sleep 15; svc wifi enable' >/dev/null 2>&1 &"`.
+Expect the run to end with an error, no row in History, and a later run to work.
 
 ## First client scope
 
