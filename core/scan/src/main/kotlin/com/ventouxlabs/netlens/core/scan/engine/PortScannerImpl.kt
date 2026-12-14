@@ -79,6 +79,7 @@ class PortScannerImpl @Inject constructor() : PortScanner {
         const val MAX_SCAN_PORTS = 10_000
         const val MAX_PORT = 65535
         const val NS_PER_MS = 1_000_000L
-        val HOST_PATTERN = Regex("^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\$")
+        // One trailing dot marks a fully qualified name; a number with one is not a name.
+        val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
     }
 }
