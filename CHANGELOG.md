@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- **Open-source notices** now include the NetBSD Foundation notice from the iperf source, which
+  iperf's own license file does not carry.
 - Text from servers and devices has control, bidirectional-override and invisible characters
   removed before it is shown, copied or shared in more places: TLS certificate names, WHOIS records
   and reverse DNS names, HTTP headers and bodies, mDNS names and TXT records, IP and hop location
