@@ -1,8 +1,11 @@
 name: 16 KB page-size load
 
-# Loads libnetlensiperf.so on a kernel with 16 KB pages. The static ELF and zipalign checks cannot
-# show that the Android linker accepts the library, and no development machine or test phone here has
-# 16 KB pages, so this runs on an x86_64 emulator. It does not exercise the arm64-v8a build.
+# Loads libnetlensiperf.so under 16 KB page-size emulation (4 KB kernel). The static ELF and
+# zipalign checks cannot show that the Android linker accepts the library, and no test phone has been
+# confirmed to use 16 KB pages, so this runs on Google's x86_64 16 KB emulator image. There the kernel
+# runs in 4 KB mode and only the addresses exposed to applications are 16 KB aligned, so getconf
+# PAGE_SIZE reports the userspace page size. It does not exercise the arm64-v8a build.
+# https://android-developers.googleblog.com/2024/08/adding-16-kb-page-size-to-android.html
 #
 # API 35 on purpose: Android 16 added a compatibility mode that can run 4 KB-aligned libraries on a
 # 16 KB kernel, which could hide a misaligned build.
@@ -46,7 +49,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Load the library on a 16 KB-page emulator
+      - name: Load the library under 16 KB page-size emulation
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 35
