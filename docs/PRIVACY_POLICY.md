@@ -98,8 +98,9 @@ settings), it also fetches your public IP from ipinfo.io. DNS Lookup uses
 
 Some tools check for a VPN that answers probes itself by connecting over TCP to
 addresses reserved for documentation, which no device holds. After version 1.7.0,
-when your target's traffic goes into a VPN, Ping may also send one ping each to
-`198.51.100.254` and `203.0.113.254` for the same reason.
+when your target's traffic goes into a VPN, Ping may also ping `198.51.100.254`
+and `203.0.113.254` for the same reason, when a run starts, again before it is
+saved, and periodically during a continuous run.
 
 LAN Throughput (from version 1.8.0) contacts no third party. A test sends
 generated data between your phone and the iPerf3 server you enter, which must be

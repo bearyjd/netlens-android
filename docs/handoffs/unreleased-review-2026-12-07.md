@@ -24,8 +24,8 @@ store note call them unreleased. The maintainer has to choose one of these; neit
 
 | Choice | What it takes | Trade-off |
 | --- | --- | --- |
-| Include them: tag master | Move the Unreleased entries into `[1.8.0]`; rewrite `fastlane/metadata/android/en-US/changelogs/28.txt` within 500 characters (it is 423 now); change "after version 1.8.0" (CSV) and "after version 1.7.0" (Ping VPN check) in the [privacy policy](../PRIVACY_POLICY.md) to say 1.8.0 | Ships the crash fix, but also four changes that have not been checked on a phone |
-| Leave them out: tag `92ceb5b2`, the merge of #280 | No note changes: its Unreleased section is empty, its version is 1.8.0 (28), and CI passed on it | Keeps the #250 crash in 1.8.0, has none of the other three changes, and lacks the #284 tests. The rest waits for a later version code |
+| Include them: tag master | Move the Unreleased entries into `[1.8.0]`; rewrite `fastlane/metadata/android/en-US/changelogs/28.txt` within 500 characters (it is 423 now); in the [privacy policy](../PRIVACY_POLICY.md), change "after version 1.8.0" (CSV) and "after version 1.7.0" (Ping VPN check) to "from version 1.8.0" | Ships four changes, the crash fix among them, none checked on a phone |
+| Leave them out: tag `92ceb5b2`, the merge of #280 | Changelog and store note stay as they are (Unreleased is empty at that commit, version 1.8.0 (28), CI passed). On master, change the policy's "after version 1.7.0" (Ping VPN check) to "after version 1.8.0", since 1.8.0 would not send those pings | Keeps the #250 crash in 1.8.0, has none of the other three changes, and lacks the #284 tests. The rest waits for a later version code |
 
 Whatever is tagged must contain #280, which the proposed F-Droid build entry depends on. That rules
 out #277's own merge (`47f3af74`). CHANGELOG.md also has no `[1.8.0]` comparison link yet, and its
@@ -36,21 +36,29 @@ out #277's own merge (`47f3af74`). CHANGELOG.md also has no `[1.8.0]` comparison
 None of these is done.
 
 1. Make the choice above and confirm CI is green on that commit.
-2. Make a signed local build and run `python3 tools/check_release_notes.py --tag v1.8.0`
+2. Check the channel disclosures against the chosen commit, as [RELEASING.md](../RELEASING.md) asks:
+   store description, F-Droid `NonFreeNet` text (it does not list `www.google.com`, which Connection
+   Diagnosis contacts on request) and the Play Data safety form. The store description does not
+   mention Connection Diagnosis.
+3. Make a signed local build and run `python3 tools/check_release_notes.py --tag v1.8.0`
    (see [RELEASING.md](../RELEASING.md)).
-3. The maintainer confirms the signing certificate SHA-256 of the signed APK. The F-Droid recipe
+4. The maintainer confirms the signing certificate SHA-256 of the signed APK. The F-Droid recipe
    allows `8fdfc928f8f04c6fbca94d4712a599570b5262b71897f4f576f090aa086ae2b4`.
-4. Tag `v1.8.0` and push the tag. This runs the Release workflow, which publishes the GitHub release
+5. Tag `v1.8.0` and push the tag. This runs the Release workflow, which publishes the GitHub release
    and then uploads to Google Play **production** automatically.
-5. Put the output of `git rev-list -n 1 v1.8.0` in place of `REPLACE_WITH_THE_V1.8.0_TAG_COMMIT` in
+6. Put the output of `git rev-list -n 1 v1.8.0` in place of `REPLACE_WITH_THE_V1.8.0_TAG_COMMIT` in
    [`fdroid/com.ventouxlabs.netlens.yml`](../../fdroid/com.ventouxlabs.netlens.yml).
-6. Submit the [F-Droid merge request](../fdroid-mr-1.8.0.md) to fdroiddata. **Not submitted.**
+7. Submit the [F-Droid merge request](../fdroid-mr-1.8.0.md) to fdroiddata. **Not submitted.**
    Without it the automatic F-Droid build of 1.8.0 is expected to fail.
-7. Verify F-Droid: the build and its reproducibility against the published FOSS APK, then the
+8. Verify F-Droid: the build and its reproducibility against the published FOSS APK, then the
    package listing.
 
 ## Open checks and work
 
+None of these has been decided as blocking 1.8.0 or deferred; the maintainer decides before tagging.
+
+- **LAN throughput release gates:** the file-by-file iperf license audit (no record that it was done)
+  and the Android local-network permission matrix.
 - **LAN throughput:** loading on a 16 KB-page device and Wi-Fi loss through the app. See the
   [feasibility spec](../superpowers/specs/2026-12-07-lan-throughput-feasibility.md#unattended-device-checks-december-14).
 - **Phone checks for later merges:** Wi-Fi scan freshness (#282,
