@@ -1,6 +1,6 @@
 # LAN throughput feasibility
 
-Status: routing and cancellation demonstrated on phones, and a screen drives the engine and saves completed runs to History; release packaging is not finished; 16 KB alignment passes static checks, but loading on a 16 KB device is not verified.
+Status: routing and cancellation demonstrated on phones, and a screen drives the engine and saves completed runs to History; release packaging is not finished; 16 KB alignment passes static checks and the x86_64 library loads on a 16 KB-page emulator; the arm64-v8a library has not been loaded with 16 KB pages.
 
 ## Recommendation
 
@@ -106,6 +106,20 @@ To finish it, turn wireless ADB back on (`adb tcpip 5555` over USB) with the pho
 cycle Wi-Fi with one detached on-device command so it always comes back:
 `adb shell "nohup sh -c 'sleep 3; svc wifi disable; sleep 15; svc wifi enable' >/dev/null 2>&1 &"`.
 Expect the run to end with an error, no row in History, and a later run to work.
+
+### 16 KB page-size load on an emulator, December 14
+
+**The x86_64 library loads on 16 KB pages.** The `16 KB page-size load` workflow
+([first run](https://github.com/bearyjd/netlens-android/actions/runs/49285093252), commit
+`48fa8f40`, [PR #292](https://github.com/bearyjd/netlens-android/pull/292)) booted
+`system-images;android-35;google_apis_ps16k;x86_64` on a GitHub runner. `getconf PAGE_SIZE` reported
+`16384`, and `NativeIperfLoadTest` passed: `System.loadLibrary` succeeded on
+`base.apk!/lib/x86_64/libnetlensiperf.so` and one JNI call returned. API 35 was chosen because
+Android 16 added a compatibility mode that can run 4 KB-aligned libraries on a 16 KB kernel.
+
+This covers a debug instrumented-test APK of `core:iperf` only. Not verified: the `arm64-v8a` library
+or any phone with 16 KB pages, loading from the signed or release app APK, and a throughput run on
+16 KB pages. The workflow runs again on pull requests that touch `core/iperf/`.
 
 ## First client scope
 
