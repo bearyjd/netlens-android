@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- The home-screen widget and History's LAN scan details clean Wi-Fi network names before showing
+  them, so a crafted name cannot break a line or reorder text.
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
   screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency

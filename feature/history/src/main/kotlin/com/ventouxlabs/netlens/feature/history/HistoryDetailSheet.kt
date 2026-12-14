@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ventouxlabs.netlens.core.data.model.HistoryDetailData
 import com.ventouxlabs.netlens.core.data.model.measuredLatencyMs
+import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.feature.history.model.HistoryItem
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -143,7 +144,7 @@ private fun PingDetail(entry: com.ventouxlabs.netlens.core.data.model.PingHistor
 @Composable
 private fun LanScanDetail(entry: com.ventouxlabs.netlens.core.data.model.LanScanHistoryEntry) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        entry.ssid?.let { DetailRow("SSID", it) }
+        DisplayText.flatten(entry.ssid)?.let { DetailRow("SSID", it) }
         entry.subnet?.let { DetailRow("Subnet", it) }
         DetailRow("Devices Found", entry.deviceCount.toString())
         if (entry.devicesJson.isNotBlank() && entry.devicesJson != "[]") {
