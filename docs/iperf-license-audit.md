@@ -8,7 +8,9 @@ notices found in the files, not legal advice.
 ## Result
 
 - One notice was missing from the shipped asset: the NetBSD Foundation BSD notice inside
-  `src/iperf_util.c`. `:core:iperf:generateIperfNotices` now copies it and fails if it changes.
+  `src/iperf_util.c`. `:core:iperf:generateIperfNotices` now copies it and fails if the block, its author's name or its
+  redistribution clause can no longer be found. Other edits to the block pass, so re-audit on every
+  iperf upgrade.
   The code under it (`getdelim` and `getline`) is preprocessed out while `iperf_config.h` defines
   `HAVE_GETLINE`, so neither symbol is in the built object. The notice ships anyway.
 - The other third-party notices in iperf's files are in the upstream `LICENSE`, which ships verbatim,
