@@ -18,5 +18,7 @@ acceptance:
 - id: a3
   text: With no cached data, show an empty state with the available recovery action.
     Announce refresh outcomes through TalkBack.
-research: []
+research:
+- research:0092#f9
+- research:0092#f7
 ---
