@@ -346,7 +346,7 @@ class WifiSurveyViewModelTest {
         capture("Kitchen", -55)
         capture("Garage", -85)
 
-        val text = viewModel.buildExportText()
+        val text = viewModel.buildExportText(testSurveyExportLabels)
         assertTrue(text.contains("Wi-Fi coverage survey: Home"))
         assertTrue(text.contains("Points: 2"))
         assertTrue(text.contains("Weak spots (1): Garage"))
@@ -358,10 +358,25 @@ class WifiSurveyViewModelTest {
         sampler.emit(-50, ssid = "home\nPoints: 99")
         viewModel.startSurvey("")
 
-        val lines = viewModel.buildExportText().lines()
+        val lines = viewModel.buildExportText(testSurveyExportLabels).lines()
 
         assertEquals("Wi-Fi coverage survey: home Points: 99", lines.first())
         assertEquals("Points: 0", lines[1])
+    }
+
+    @Test
+    fun `export keeps a hostile spot label on its own row`() = runTest {
+        startSurvey("Home")
+        capture("Hall\nPoints: 99", -85)
+        capture("\u200B", -55)
+
+        val lines = viewModel.buildExportText(testSurveyExportLabels).lines()
+
+        assertEquals("Points: 2", lines[1])
+        assertEquals("Weak spots (1): Hall Points: 99", lines[2])
+        assertTrue(lines.any { it.startsWith("Hall Points: 99  -85 dBm") })
+        assertTrue(lines.any { it.startsWith("(unnamed)  -55 dBm") })
+        assertEquals(5, lines.size)
     }
 
     @Test
@@ -371,7 +386,7 @@ class WifiSurveyViewModelTest {
         viewModel.capturePoint()
         sampler.emitBurst(captureTarget, rssi = -55, bssid = "aa:bb:cc:dd:ee:01")
 
-        val text = viewModel.buildExportText()
+        val text = viewModel.buildExportText(testSurveyExportLabels)
         // An export leaves the device, and a full BSSID resolves to a street address.
         assertTrue(text.contains("AP ee:01"), "expected the short form, got: $text")
         assertFalse(text.contains("aa:bb:cc:dd:ee:01"), "full BSSID leaked into the export")

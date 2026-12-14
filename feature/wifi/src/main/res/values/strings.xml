@@ -26,6 +26,20 @@
     <string name="wifi_refresh_succeeded">Refresh succeeded</string>
     <string name="wifi_refresh_failed">Refresh failed</string>
     <string name="wifi_refresh_failed_earlier">Refresh failed. Showing earlier results.</string>
+    <string name="wifi_export_survey_title">WiFi Survey</string>
+    <string name="wifi_export_share_subject">%1$s Results</string>
+    <string name="wifi_export_heading">WiFi Analyzer Results:</string>
+    <string name="wifi_export_connected">Connected: %1$s (%2$sdBm, %3$sMbps)</string>
+    <string name="wifi_export_networks_found">Networks found: %1$s</string>
+    <string name="wifi_export_band_heading">--- %1$s ---</string>
+    <!-- Quoted to keep the double spaces between columns. -->
+    <string name="wifi_export_network">"%1$s  Ch %2$s  %3$sdBm  %4$s"</string>
+    <string name="wifi_export_survey_heading">Wi-Fi coverage survey: %1$s</string>
+    <string name="wifi_export_unnamed">(unnamed)</string>
+    <string name="wifi_export_survey_points">Points: %1$s</string>
+    <string name="wifi_export_survey_weak_spots">Weak spots (%1$s): %2$s</string>
+    <string name="wifi_export_survey_point">"%1$s  %2$s dBm  (min %3$s / max %4$s, %5$s samples)  Ch %6$s  %7$s Mbps"</string>
+    <string name="wifi_export_survey_access_point">"  AP %1$s"</string>
     <string name="wifi_export_captured">Captured: %1$s</string>
     <string name="wifi_export_time_unknown">time unknown</string>
     <string name="wifi_export_earlier_results">Earlier results: no successful refresh since they were captured</string>
