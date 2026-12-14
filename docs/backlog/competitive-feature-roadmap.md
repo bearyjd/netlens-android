@@ -59,6 +59,7 @@ that choice, the release steps, local verification and open phone checks.
 5. **LAN throughput.** Evaluate a foreground iPerf3 client against a user-supplied server. Start with TCP, download and upload directions, cancellation, and History integration. Check FOSS packaging and license compatibility before choosing an implementation.
    - [Feasibility spike](../superpowers/specs/2026-12-07-lan-throughput-feasibility.md): source-built `libiperf` crossed the Android compiler and ELF alignment checks. The runtime harness then proved per-socket Wi-Fi routing, refusal under a VPN, and cancel (including a stalled server and Wi-Fi loss). The `LAN Throughput` screen runs one foreground TCP test against a user-supplied private IPv4 server and saves completed runs to History through schema v23; cancelled, failed and refused runs are never stored.
 6. **Outage context and advanced diagnostics.** Consider a regional outage lookup after guided diagnosis ships and only if a suitable provider supports a private, opt-in lookup. Progressive traceroute and richer DNS response details are separate candidates for users who need deeper path or resolver analysis.
+   - [Feasibility spec](../superpowers/specs/2026-12-14-later-candidates-feasibility.md): DNS response details is recommended next; it and progressive traceroute need no new provider, outage context does. The spec also records a traceroute parsing problem in the shipped tool, not yet reproduced on a phone.
 
 ## Platform checks
 
