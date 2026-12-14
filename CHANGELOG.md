@@ -44,8 +44,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   details, DNS leak resolver names, the mobile operator name, the Wi-Fi Audit network name, error
   messages in several tools, saved device names, and saved History, Network Log and Monitor entries.
   WHOIS records and HTTP bodies keep their line breaks, so copied or shared HTTP bodies can differ
-  from the bytes received. Home screen widgets, and History's LAN scan network name and traceroute
-  hops, are not covered by this change. Not yet tried on a phone.
+  from the bytes received. The home screen widget's provider and country names are not covered.
+  Not yet tried on a phone.
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
   screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency
