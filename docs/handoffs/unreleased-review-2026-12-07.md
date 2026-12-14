@@ -18,14 +18,16 @@ These merged to master after #277:
 | #282 | Wi-Fi Analyzer scan freshness | Unreleased |
 | #281 | CSV option for Connection Diagnosis reports | Unreleased |
 | #284 | Tests for the iperf notices and LAN throughput, plus a CI step | none (tests) |
+| #287, #288 | Release-candidate notes and the later-candidates spec | none (docs) |
+| #290 | DNS response details | Unreleased |
 
-A `v1.8.0` tag on current master would ship #281, #282, #283 and #285 while the changelog and the
+A `v1.8.0` tag on current master would ship #281, #282, #283, #285 and #290 while the changelog and the
 store note call them unreleased. The maintainer has to choose one of these; neither is chosen:
 
 | Choice | What it takes | Trade-off |
 | --- | --- | --- |
-| Include them: tag master | Move the Unreleased entries into `[1.8.0]`; rewrite `fastlane/metadata/android/en-US/changelogs/28.txt` within 500 characters (it is 423 now); in the [privacy policy](../PRIVACY_POLICY.md), change "after version 1.8.0" (CSV) and "after version 1.7.0" (Ping VPN check) to "from version 1.8.0" | Ships four changes, the crash fix among them, none checked on a phone |
-| Leave them out: tag `92ceb5b2`, the merge of #280 | Changelog and store note stay as they are (Unreleased is empty at that commit, version 1.8.0 (28), CI passed). On master, change the policy's "after version 1.7.0" (Ping VPN check) to "after version 1.8.0", since 1.8.0 would not send those pings | Keeps the #250 crash in 1.8.0, has none of the other three changes, and lacks the #284 tests. The rest waits for a later version code |
+| Include them: tag master | Move the Unreleased entries into `[1.8.0]`; rewrite `fastlane/metadata/android/en-US/changelogs/28.txt` within 500 characters (it is 423 now); in the [privacy policy](../PRIVACY_POLICY.md), change "after version 1.8.0" (CSV) and "after version 1.7.0" (Ping VPN check) to "from version 1.8.0" | Ships five changes, the crash fix among them, none checked on a phone |
+| Leave them out: tag `92ceb5b2`, the merge of #280 | Changelog and store note stay as they are (Unreleased is empty at that commit, version 1.8.0 (28), CI passed). On master, change the policy's "after version 1.7.0" (Ping VPN check) to "after version 1.8.0", since 1.8.0 would not send those pings | Keeps the #250 crash in 1.8.0, has none of the other four changes, and lacks the #284 tests. The rest waits for a later version code |
 
 Whatever is tagged must contain #280, which the proposed F-Droid build entry depends on. That rules
 out #277's own merge (`47f3af74`). CHANGELOG.md also has no `[1.8.0]` comparison link yet, and its
