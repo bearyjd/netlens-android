@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Ping tells apart the ways a reply can be missing: a timeout ping reported, a timeout inferred
+  because a later packet was answered, and silence where not even the send is confirmed. The first
+  reply after a gap is marked. None of these says the host was offline.
+- Continuous Ping can be paused and resumed. The pause is shown in the results, the chart and the
+  exported text as a time when nothing was sent.
+
 ### Fixed
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home

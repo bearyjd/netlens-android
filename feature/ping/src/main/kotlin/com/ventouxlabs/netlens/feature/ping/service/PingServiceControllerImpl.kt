@@ -34,8 +34,8 @@ class PingServiceControllerImpl @Inject constructor(
         _stopRequested.value = true
     }
 
-    override fun updateNotification(host: String, sent: Int, lossPercent: Float, vpnAnswered: Boolean) {
-        val notification = notificationManager.buildNotification(host, sent, lossPercent, vpnAnswered)
+    override fun updateNotification(host: String, sent: Int, lossPercent: Float, vpnAnswered: Boolean, paused: Boolean) {
+        val notification = notificationManager.buildNotification(host, sent, lossPercent, vpnAnswered, paused)
         context.getSystemService(NotificationManager::class.java)
             .notify(PingNotificationManager.NOTIFICATION_ID, notification)
     }

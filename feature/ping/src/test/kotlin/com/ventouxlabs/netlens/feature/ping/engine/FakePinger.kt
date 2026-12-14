@@ -21,6 +21,9 @@ class FakePinger : Pinger {
      */
     var holdOpen: Boolean = false
 
+    /** When set, supplies each continuous run in turn, so a test can feed replies as it goes. */
+    var continuousRuns: (() -> Flow<PingResult>)? = null
+
     /**
      * Virtual-time delay before each emission. Watchdog-reset tests need a reply that arrives
      * *later* than t=0 — with instant emission, "the reply reset the silence clock" and "the
@@ -43,6 +46,7 @@ class FakePinger : Pinger {
 
     override fun pingContinuous(host: String): Flow<PingResult> {
         hosts.add(host)
+        continuousRuns?.let { return it() }
         return flow {
             error?.let { throw it }
             continuousResults.forEach {

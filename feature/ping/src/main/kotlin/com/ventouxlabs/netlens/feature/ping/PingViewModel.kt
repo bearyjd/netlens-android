@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -30,11 +31,17 @@ import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingTimeoutFiller
 import com.ventouxlabs.netlens.feature.ping.engine.isValidPingHost
+import com.ventouxlabs.netlens.feature.ping.engine.pausableContinuous
 import com.ventouxlabs.netlens.feature.ping.engine.replies
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
+import com.ventouxlabs.netlens.feature.ping.model.PingPause
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
 import com.ventouxlabs.netlens.feature.ping.model.PingSummary
+import com.ventouxlabs.netlens.feature.ping.model.PingTimelineEntry
 import com.ventouxlabs.netlens.feature.ping.model.PingUiState
+import com.ventouxlabs.netlens.feature.ping.model.Recovery
+import com.ventouxlabs.netlens.feature.ping.model.TimeoutEvidence
+import com.ventouxlabs.netlens.feature.ping.model.pingTimeline
 import com.ventouxlabs.netlens.feature.ping.service.PingServiceController
 import javax.inject.Inject
 
@@ -67,6 +74,13 @@ class PingViewModel @Inject constructor(
     private var serviceActive = false
     private var pingSessionId = 0
     private var fixedCount = 0
+
+    /** Pauses and resumes of the current run. Odd while paused. */
+    private var pauseToggles = MutableStateFlow(0)
+    private var pausedAt = 0L
+
+    /** Replaced by tests. */
+    internal var currentTimeMs: () -> Long = System::currentTimeMillis
 
     private var cumulativeMinMs = Float.MAX_VALUE
     private var cumulativeMaxMs = 0f
@@ -149,6 +163,8 @@ class PingViewModel @Inject constructor(
         _state.update {
             it.copy(
                 isPinging = true,
+                isPaused = false,
+                pauses = emptyList(),
                 resultTarget = runTarget,
                 results = emptyList(),
                 summary = null,
@@ -169,6 +185,8 @@ class PingViewModel @Inject constructor(
         }
 
         startTime = System.currentTimeMillis()
+        val toggles = MutableStateFlow(0)
+        pauseToggles = toggles
         // The screen passes its count selector regardless of mode; a continuous run has no
         // packet budget, and a stale fixed count must not cap its watchdog.
         fixedCount = if (isContinuous) 0 else count
@@ -180,7 +198,7 @@ class PingViewModel @Inject constructor(
         }
 
         val flow = if (isContinuous) {
-            pinger.pingContinuous(host)
+            pinger.pausableContinuous(host, toggles)
         } else {
             pinger.ping(host, count)
         }
@@ -191,7 +209,7 @@ class PingViewModel @Inject constructor(
         // is not held back. Only saving it waits for the verdict.
         val checks = RunChecks(currentSessionId, host)
         startCheck(checks)
-        if (isContinuous) startRechecks(checks)
+        if (isContinuous) startRechecks(checks, toggles)
 
         pingJob = viewModelScope.launch {
             // `.catch` swallows the failure, so the downstream `.onCompletion` sees a null
@@ -205,6 +223,7 @@ class PingViewModel @Inject constructor(
                     _state.update {
                         it.copy(
                             isPinging = false,
+                            isPaused = false,
                             error = UiText.of(e.message, R.string.ping_error_failed),
                         )
                     }
@@ -220,12 +239,13 @@ class PingViewModel @Inject constructor(
                     watchdogJob?.cancel()
                     elapsedJob?.cancel()
                     recheckJob?.cancel()
+                    endPause()
                     // A fixed run that ended on its own with fewer rows than packets got no
                     // reply for the remainder — Android's ping prints nothing for those, so
                     // the loss is derived here. Not on cancellation: the user stopping the
                     // run means the missing packets were never sent, not lost.
                     if (cause == null && !failed && !isContinuous) {
-                        applyReconciling(isContinuous = false, host = host) {
+                        applyReconciling(isContinuous = false, host = host, segment = 0) {
                             PingTimeoutFiller.completionFill(it, fixedCount)
                         }
                     }
@@ -246,7 +266,7 @@ class PingViewModel @Inject constructor(
                     }
                 }
                 .collect { result ->
-                    val reconciled = applyReconciling(isContinuous, host) {
+                    val reconciled = applyReconciling(isContinuous, host, result.segment) {
                         PingTimeoutFiller.reconcile(it, result)
                     }
                     // AFTER reconciliation, gated on a reply actually being counted: ping emits
@@ -268,8 +288,43 @@ class PingViewModel @Inject constructor(
                             }
                         }
                     }
-                    restartWatchdog(currentSessionId, isContinuous, host)
+                    // A reply already on its way when the run was paused must not restart it.
+                    if (!_state.value.isPaused) restartWatchdog(currentSessionId, isContinuous, host)
                 }
+        }
+    }
+
+    /** Stops sending without ending the run. Continuous runs only. */
+    fun pausePing() {
+        val current = _state.value
+        if (!current.isPinging || current.isPaused || current.mode != PingMode.CONTINUOUS) return
+        watchdogJob?.cancel()
+        pausedAt = currentTimeMs()
+        _state.update {
+            it.copy(isPaused = true, pauses = it.pauses + PingPause(segment = pauseToggles.value / 2))
+        }
+        pauseToggles.value++
+        refreshNotification(checkNotNull(current.resultTarget).host)
+    }
+
+    fun resumePing() {
+        val current = _state.value
+        if (!current.isPinging || !current.isPaused) return
+        val host = checkNotNull(current.resultTarget).host
+        endPause()
+        pauseToggles.value++
+        restartWatchdog(pingSessionId, isContinuous = true, host = host)
+        refreshNotification(host)
+    }
+
+    private fun endPause() {
+        if (!_state.value.isPaused) return
+        val duration = (currentTimeMs() - pausedAt).coerceAtLeast(0)
+        _state.update {
+            it.copy(
+                isPaused = false,
+                pauses = it.pauses.map { pause -> if (pause.durationMs == null) pause.copy(durationMs = duration) else pause },
+            )
         }
     }
 
@@ -289,21 +344,25 @@ class PingViewModel @Inject constructor(
     private fun applyReconciling(
         isContinuous: Boolean,
         host: String,
+        segment: Int,
         transform: (List<PingResult>) -> PingTimeoutFiller.Reconciled,
     ): PingTimeoutFiller.Reconciled {
         var applied: PingTimeoutFiller.Reconciled? = null
         _state.update { current ->
-            val reconciled = transform(current.results)
+            // ping numbers from the start again after a pause, so only this stretch is compared.
+            val (own, others) = current.results.partition { it.segment == segment }
+            val reconciled = transform(own)
             applied = reconciled
-            val newResults = if (isContinuous) {
-                reconciled.results.takeLast(ROLLING_BUFFER_SIZE)
-            } else {
-                reconciled.results
-            }
+            val (earlier, later) = others.partition { it.segment < segment }
+            val allResults = earlier + reconciled.results.map { it.copy(segment = segment) } + later
+            val newResults = if (isContinuous) allResults.takeLast(ROLLING_BUFFER_SIZE) else allResults
+            // A pause older than a dropped row has left the window too.
+            val dropped = allResults.getOrNull(allResults.size - newResults.size - 1)
             val newSent = current.totalSent + reconciled.sentDelta
             val newReceived = current.totalReceived + reconciled.receivedDelta
             current.copy(
                 results = newResults,
+                pauses = if (dropped == null) current.pauses else current.pauses.filter { it.segment >= dropped.segment },
                 totalSent = newSent,
                 totalReceived = newReceived,
                 summary = if (isContinuous) {
@@ -324,6 +383,7 @@ class PingViewModel @Inject constructor(
             sent = s.totalSent,
             lossPercent = s.summary?.lossPercent ?: 0f,
             vpnAnswered = s.vpnAnsweredDuringRun,
+            paused = s.isPaused,
         )
     }
 
@@ -338,11 +398,13 @@ class PingViewModel @Inject constructor(
     }
 
     /** A VPN can be turned on or off during a continuous run. One check at a time. */
-    private fun startRechecks(run: RunChecks) {
+    private fun startRechecks(run: RunChecks, toggles: StateFlow<Int>) {
         recheckJob = viewModelScope.launch {
             while (isActive) {
                 run.pending?.join()
                 delay(VPN_RECHECK_INTERVAL_MS)
+                // A check sends probes, and a paused run sends nothing.
+                toggles.first { it % 2 == 0 }
                 startCheck(run)
             }
         }
@@ -386,7 +448,7 @@ class PingViewModel @Inject constructor(
             delay(WATCHDOG_SILENCE_MS)
             while (isActive && sessionId == pingSessionId && _state.value.isPinging) {
                 if (!isContinuous && _state.value.results.size >= fixedCount) break
-                applyReconciling(isContinuous, host) {
+                applyReconciling(isContinuous, host, segment = pauseToggles.value / 2) {
                     PingTimeoutFiller.reconcile(it, PingTimeoutFiller.nextWatchdogTimeout(it))
                 }
                 delay(WATCHDOG_INTERVAL_MS)
@@ -532,15 +594,7 @@ class PingViewModel @Inject constructor(
         if (current.mode == PingMode.CONTINUOUS) {
             sb.appendLine("Mode: Continuous")
         }
-        current.results.forEach { r ->
-            if (r.isTimeout) {
-                sb.appendLine("seq=${r.sequenceNumber} timeout")
-            } else {
-                val ttlPart = r.ttl?.let { " ttl=$it" } ?: ""
-                val msPart = r.latencyMs?.let { " time=%.1fms".format(it) } ?: ""
-                sb.appendLine("seq=${r.sequenceNumber}$msPart$ttlPart")
-            }
-        }
+        pingTimeline(current.results, current.pauses).forEach { sb.appendLine(exportLine(it)) }
         current.summary?.let { s ->
             sb.appendLine("--- Statistics ---")
             if (current.mode == PingMode.CONTINUOUS) {
@@ -562,6 +616,33 @@ class PingViewModel @Inject constructor(
             )
         }
         return sb.toString().trimEnd()
+    }
+
+    private fun exportLine(entry: PingTimelineEntry): String = when (entry) {
+        is PingTimelineEntry.Unsampled -> {
+            val length = entry.pause.durationMs?.let { " for ${it / 1000}s" }.orEmpty()
+            "Paused$length, no pings sent"
+        }
+        is PingTimelineEntry.Sample -> {
+            val r = entry.result
+            if (r.isTimeout) {
+                val kind = when (r.evidence) {
+                    TimeoutEvidence.REPORTED -> "timeout"
+                    TimeoutEvidence.SEQUENCE_GAP -> "inferred timeout"
+                    TimeoutEvidence.SILENCE -> "no reply seen, send not confirmed"
+                }
+                "seq=${r.sequenceNumber} $kind"
+            } else {
+                val ttlPart = r.ttl?.let { " ttl=$it" } ?: ""
+                val msPart = r.latencyMs?.let { " time=%.1fms".format(it) } ?: ""
+                val marker = when (entry.recovery) {
+                    Recovery.AFTER_NO_REPLY -> " (first reply after a gap in replies)"
+                    Recovery.AFTER_PAUSE -> " (first reply after the pause)"
+                    null -> ""
+                }
+                "seq=${r.sequenceNumber}$msPart$ttlPart$marker"
+            }
+        }
     }
 
     /** One run's VPN checks, kept per run because the screen state can move on before they end. */

@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.feature.ping.engine
 
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
+import com.ventouxlabs.netlens.feature.ping.model.TimeoutEvidence
 
 /**
  * Makes lost packets visible.
@@ -37,8 +38,26 @@ internal object PingTimeoutFiller {
      * and replacing a synthetic timeout when its real reply arrives late.
      *
      * A result whose seq is already present and not upgradeable is dropped — never duplicated.
+     *
+     * Anything `ping` printed for seq N also shows it got past every earlier one, so rows that
+     * rested on silence alone become [TimeoutEvidence.SEQUENCE_GAP].
      */
     internal fun reconcile(existing: List<PingResult>, result: PingResult): Reconciled {
+        val merged = merge(existing, result)
+        val unplaced = existing.isNotEmpty() && result.sequenceNumber < existing.first().sequenceNumber
+        if (unplaced || (result.isTimeout && result.evidence == TimeoutEvidence.SILENCE)) return merged
+        return merged.copy(
+            results = merged.results.map {
+                if (it.isTimeout && it.evidence == TimeoutEvidence.SILENCE && it.sequenceNumber < result.sequenceNumber) {
+                    it.copy(evidence = TimeoutEvidence.SEQUENCE_GAP)
+                } else {
+                    it
+                }
+            },
+        )
+    }
+
+    private fun merge(existing: List<PingResult>, result: PingResult): Reconciled {
         // A seq below the window's first row is unplaceable: in continuous mode the list is a
         // rolling window (its own row for that seq may have been truncated away), so appending
         // would break the monotonic order the screen's list and latency chart both assume, and
@@ -59,6 +78,15 @@ internal object PingTimeoutFiller {
                     sentDelta = 0,
                     receivedDelta = 1,
                 )
+            } else if (current.isTimeout && current.evidence == TimeoutEvidence.SILENCE &&
+                result.evidence == TimeoutEvidence.REPORTED
+            ) {
+                // ping has now said so itself. Already counted.
+                Reconciled(
+                    results = existing.toMutableList().apply { set(index, result) },
+                    sentDelta = 0,
+                    receivedDelta = 0,
+                )
             } else {
                 Reconciled(existing, sentDelta = 0, receivedDelta = 0)
             }
@@ -67,7 +95,7 @@ internal object PingTimeoutFiller {
         val lastSeq = existing.lastOrNull()?.sequenceNumber
         val gap = if (lastSeq != null && result.sequenceNumber > lastSeq + 1) {
             ((lastSeq + 1) until result.sequenceNumber).map { seq ->
-                PingResult(sequenceNumber = seq, isTimeout = true)
+                PingResult(sequenceNumber = seq, isTimeout = true, evidence = TimeoutEvidence.SEQUENCE_GAP)
             }
         } else {
             emptyList()
@@ -92,12 +120,16 @@ internal object PingTimeoutFiller {
         if (missing <= 0) return Reconciled(existing, sentDelta = 0, receivedDelta = 0)
         val nextSeq = (existing.lastOrNull()?.sequenceNumber ?: 0) + 1
         val fill = (0 until missing).map { offset ->
-            PingResult(sequenceNumber = nextSeq + offset, isTimeout = true)
+            PingResult(sequenceNumber = nextSeq + offset, isTimeout = true, evidence = TimeoutEvidence.SILENCE)
         }
         return Reconciled(existing + fill, sentDelta = missing, receivedDelta = 0)
     }
 
     /** The synthetic timeout the watchdog reports when the stream has gone silent. */
     internal fun nextWatchdogTimeout(existing: List<PingResult>): PingResult =
-        PingResult(sequenceNumber = (existing.lastOrNull()?.sequenceNumber ?: 0) + 1, isTimeout = true)
+        PingResult(
+            sequenceNumber = (existing.lastOrNull()?.sequenceNumber ?: 0) + 1,
+            isTimeout = true,
+            evidence = TimeoutEvidence.SILENCE,
+        )
 }

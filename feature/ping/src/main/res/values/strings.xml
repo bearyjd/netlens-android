@@ -17,6 +17,14 @@
     <string name="ping_stat_max">Max</string>
     <string name="ping_stat_jitter">Jitter</string>
     <string name="ping_result_timeout">timeout</string>
+    <string name="ping_result_inferred_timeout">inferred timeout</string>
+    <string name="ping_result_unconfirmed">no reply seen, send not confirmed</string>
+    <string name="ping_result_first_after_gap">First reply after a gap in replies</string>
+    <string name="ping_result_first_after_pause">First reply after the pause</string>
+    <string name="ping_unsampled_paused">Paused. No pings are being sent.</string>
+    <string name="ping_unsampled_ended">Paused for %1$s. No pings were sent.</string>
+    <string name="ping_button_pause">Pause</string>
+    <string name="ping_button_resume">Resume</string>
     <string name="ping_error_invalid_host">Invalid host: must be a valid hostname or IPv4 address (IPv6 not supported)</string>
     <string name="ping_error_failed">Ping failed</string>
     <string name="ping_mode_fixed">Fixed</string>
@@ -27,6 +35,7 @@
     <string name="ping_notification_title">Pinging %1$s</string>
     <string name="ping_notification_text">%1$d sent, %2$s%% loss</string>
     <string name="ping_notification_text_vpn">Replies may be fake: a VPN answered probes (%1$d sent)</string>
+    <string name="ping_notification_text_paused">Paused (%1$d sent)</string>
     <string name="ping_notification_stop">Stop</string>
     <string name="ping_suggestion_host" translatable="false">8.8.8.8</string>
     <string name="ping_action_use_example">Use example %1$s</string>

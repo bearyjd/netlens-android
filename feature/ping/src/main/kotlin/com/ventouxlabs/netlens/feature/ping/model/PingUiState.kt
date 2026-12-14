@@ -8,6 +8,10 @@ data class PingUiState(
     val results: List<PingResult> = emptyList(),
     val summary: PingSummary? = null,
     val isPinging: Boolean = false,
+    /** A continuous run that is still going but sending nothing. */
+    val isPaused: Boolean = false,
+    /** The pauses that fall within [results], oldest first. */
+    val pauses: List<PingPause> = emptyList(),
     val error: UiText? = null,
     val mode: PingMode = PingMode.FIXED,
     val totalSent: Int = 0,

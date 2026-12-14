@@ -70,6 +70,7 @@ class PingViewModelTest {
         var lastNotificationSent = 0
         var lastNotificationLoss = -1f
         var lastNotificationVpnAnswered = false
+        var lastNotificationPaused = false
         var notificationUpdates = 0
         /** Whether a notification was posted while no service owned it, which would leave it stuck. */
         var updatedWhileStopped = false
@@ -83,7 +84,8 @@ class PingViewModelTest {
             running = false
         }
         override fun requestStop() { _stopRequested.value = true }
-        override fun updateNotification(host: String, sent: Int, lossPercent: Float, vpnAnswered: Boolean) {
+        override fun updateNotification(host: String, sent: Int, lossPercent: Float, vpnAnswered: Boolean, paused: Boolean) {
+            lastNotificationPaused = paused
             if (!running) updatedWhileStopped = true
             notificationUpdates++
             lastNotificationSent = sent
