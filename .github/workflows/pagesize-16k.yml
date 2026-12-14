@@ -1,0 +1,79 @@
+name: 16 KB page-size load
+
+# Loads libnetlensiperf.so on a kernel with 16 KB pages. The static ELF and zipalign checks cannot
+# show that the Android linker accepts the library, and no development machine or test phone here has
+# 16 KB pages, so this runs on an x86_64 emulator. It does not exercise the arm64-v8a build.
+#
+# API 35 on purpose: Android 16 added a compatibility mode that can run 4 KB-aligned libraries on a
+# 16 KB kernel, which could hide a misaligned build.
+
+on:
+  pull_request:
+    paths:
+      - 'core/iperf/**'
+      - '.github/workflows/pagesize-16k.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      # Before the emulator boots, so a build failure is not mistaken for a load failure.
+      - name: Build the instrumented test APK
+        run: ./gradlew :core:iperf:assembleDebugAndroidTest
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Load the library on a 16 KB-page emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis_ps16k
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none
+          # The action runs each line in its own shell, so every check is one line.
+          script: |
+            echo "PAGE_SIZE=$(adb shell getconf PAGE_SIZE)"
+            test "$(adb shell getconf PAGE_SIZE | tr -d '\r')" = "16384"
+            ./gradlew :core:iperf:connectedDebugAndroidTest
+
+      # Gradle also succeeds when it finds no test to run, which would prove nothing.
+      - name: Confirm the load test ran and passed
+        run: |
+          results=core/iperf/build/outputs/androidTest-results/connected
+          grep -r 'testcase name="libraryLoadsAndAnswersAJniCall"' "$results"
+          if grep -rE '<(failure|error|skipped)' "$results" --include='*.xml'; then exit 1; fi
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pagesize-16k-results
+          path: |
+            core/iperf/build/outputs/androidTest-results/
+            core/iperf/build/reports/androidTests/
+          retention-days: 14
