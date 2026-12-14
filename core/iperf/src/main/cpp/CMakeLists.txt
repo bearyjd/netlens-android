@@ -1,4 +1,4 @@
-# Builds ESnet iperf 3.22.1 (fetched and checksum-verified by Gradle into IPERF_SRC_DIR) together
+# Builds ESnet iperf 3.22.1 (put into IPERF_SRC_DIR by Gradle, see build.gradle.kts) together
 # with the NetLens JNI bridge as one shared library. Two small insertions are applied to net.c and
 # net.h at configure time: a socket hook that lets NetLens route each client socket to one Network.
 # Each insertion must match its anchor exactly once or configuration fails, so an upstream change
@@ -30,6 +30,9 @@ function(replace_once content_var anchor replacement)
 endfunction()
 
 set(PATCHED_DIR "${CMAKE_BINARY_DIR}/patched")
+# These are read at configure time only, so a changed source tree must force a new configure.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${IPERF_SRC_DIR}/src/net.c" "${IPERF_SRC_DIR}/src/net.h" "${IPERF_SRC_DIR}/src/version.h.in")
 file(READ "${IPERF_SRC_DIR}/src/net.c" NET_C)
 file(READ "${IPERF_SRC_DIR}/src/net.h" NET_H)
 

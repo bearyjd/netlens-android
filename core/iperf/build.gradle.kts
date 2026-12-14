@@ -7,9 +7,9 @@ plugins {
     id("netlens.android.library")
 }
 
-// ESnet iperf, fetched at build time from the pinned release and verified by SHA-256. No third-party
-// source is checked in. The NDK is pinned so builds are comparable; ABIs are limited to the 64-bit
-// ones the feasibility spike verified.
+// ESnet iperf, fetched at build time from the pinned release and verified by SHA-256, or taken from a
+// local tree with -Piperf.srcDir (see below). No third-party source is checked in. The NDK is pinned so
+// builds are comparable; ABIs are limited to the 64-bit ones the feasibility spike verified.
 val iperfVersion = "3.22.1"
 val iperfSha256 = "de018b5252e2a7068c89fac8b35a295d83334f2b7814aa9532a2a8107b04a4a9"
 val iperfUrl = "https://downloads.es.net/pub/iperf/iperf-$iperfVersion.tar.gz"
@@ -17,6 +17,9 @@ val iperfWorkDir = layout.buildDirectory.dir("iperf-source")
 // -Piperf.srcDir=<source tree> takes the source from a local checkout (an F-Droid srclib) instead of
 // downloading it. Whoever supplies the tree pins its revision; the SHA-256 above covers only the download.
 val iperfSrcDir = providers.gradleProperty("iperf.srcDir").map { rootProject.file(it) }
+// Left behind by ./configure in a local tree. Quoted includes in src/ would pick these host-generated
+// headers over NetLens's own, so they are never copied.
+val iperfGeneratedHeaders = listOf("src/iperf_config.h", "src/version.h")
 
 abstract class FetchIperfSource @Inject constructor(
     private val fs: FileSystemOperations,
@@ -25,6 +28,7 @@ abstract class FetchIperfSource @Inject constructor(
     @get:Input abstract val version: Property<String>
     @get:Input abstract val sha256: Property<String>
     @get:Input abstract val url: Property<String>
+    @get:Input abstract val sourceExcludes: ListProperty<String>
     @get:Internal abstract val localSourceDir: DirectoryProperty
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val localSources: ConfigurableFileCollection
@@ -47,7 +51,7 @@ abstract class FetchIperfSource @Inject constructor(
                 "iperf.srcDir must hold the iperf ${version.get()} source: $source"
             }
             fs.copy {
-                from(source) { exclude(".git", ".git/**") }
+                from(source) { exclude(sourceExcludes.get()) }
                 into(extracted)
             }
         } else {
@@ -69,15 +73,16 @@ val fetchIperfSource by tasks.registering(FetchIperfSource::class) {
     version.set(iperfVersion)
     sha256.set(iperfSha256)
     url.set(iperfUrl)
+    sourceExcludes.set(listOf(".git", ".git/**") + iperfGeneratedHeaders)
     workDir.set(iperfWorkDir)
     if (iperfSrcDir.isPresent) {
         localSourceDir.fileProvider(iperfSrcDir)
-        localSources.from(iperfSrcDir.map { fileTree(it) { exclude(".git/**") } })
+        localSources.from(iperfSrcDir.map { fileTree(it) { exclude(listOf(".git/**") + iperfGeneratedHeaders) } })
     }
 }
 
 // iperf's BSD-style licenses require its notices to ship with the binary. This writes one asset from the
-// verified tarball: the upstream LICENSE verbatim plus the license header of dscp.c, which the upstream
+// same source tree that gets compiled: the upstream LICENSE verbatim plus the license header of dscp.c, which the upstream
 // LICENSE does not cover. It fails the build if an expected notice is missing, so an upstream change
 // cannot silently drop one.
 abstract class GenerateIperfNotices : DefaultTask() {
@@ -127,7 +132,7 @@ extensions.getByType<LibraryAndroidComponentsExtension>().onVariants { variant -
 
 android {
     namespace = "com.ventouxlabs.netlens.core.iperf"
-    ndkVersion = "27.1.12297006"
+    ndkVersion = property("netlens.ndkVersion").toString()
 
     defaultConfig {
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
