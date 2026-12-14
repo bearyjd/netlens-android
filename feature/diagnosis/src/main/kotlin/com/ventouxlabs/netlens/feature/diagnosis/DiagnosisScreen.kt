@@ -17,6 +17,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -58,6 +59,9 @@ fun DiagnosisScreen(onBack: () -> Unit, viewModel: DiagnosisViewModel = hiltView
         onShareReport = if (isPro) {
             { report -> ResultExporter.shareAsText(context, title, report) }
         } else null,
+        onShareCsv = if (isPro) {
+            { csv -> shareDiagnosisCsv(context, title, csv) }
+        } else null,
     )
 }
 
@@ -72,16 +76,20 @@ internal fun DiagnosisContent(
     onCheckEndpoint: () -> Unit,
     onCopyReport: (String) -> Unit,
     onShareReport: ((String) -> Unit)?,
+    onShareCsv: ((String) -> Unit)?,
 ) {
     val context = LocalContext.current
     var preview by rememberSaveable { mutableStateOf<String?>(null) }
+    var previewIsCsv by rememberSaveable { mutableStateOf(false) }
     val evidence = (state as? DiagnosisState.Finished)?.evidence
     preview?.let { report ->
+        val onShare = if (previewIsCsv) onShareCsv else onShareReport
         DiagnosisReportDialog(
             report = report,
+            isCsv = previewIsCsv,
             onDismiss = { preview = null },
             onCopy = { onCopyReport(report) },
-            onShare = onShareReport?.let { share -> { share(report) } },
+            onShare = onShare?.let { share -> { share(report) } },
         )
     }
     Scaffold(
@@ -117,11 +125,24 @@ internal fun DiagnosisContent(
             if (probing) LinearProgressIndicator(Modifier.fillMaxWidth())
             endpoint?.let { EvidenceCard(endpointSection(it, context::getString)) }
             if (evidence != null || endpoint != null) {
+                val canPreview = !probing && state != DiagnosisState.Checking
                 OutlinedButton(
-                    onClick = { preview = diagnosisReport(evidence, endpoint, context::getString) },
-                    enabled = !probing && state != DiagnosisState.Checking,
+                    onClick = {
+                        previewIsCsv = false
+                        preview = diagnosisReport(evidence, endpoint, context::getString)
+                    },
+                    enabled = canPreview,
                 ) {
                     Text(stringResource(R.string.diagnosis_report_preview))
+                }
+                OutlinedButton(
+                    onClick = {
+                        previewIsCsv = true
+                        preview = diagnosisCsv(evidence, endpoint, context::getString)
+                    },
+                    enabled = canPreview,
+                ) {
+                    Text(stringResource(R.string.diagnosis_csv_preview))
                 }
             }
         }
@@ -129,17 +150,24 @@ internal fun DiagnosisContent(
 }
 
 @Composable
-private fun DiagnosisReportDialog(report: String, onDismiss: () -> Unit, onCopy: () -> Unit, onShare: (() -> Unit)?) {
+private fun DiagnosisReportDialog(
+    report: String,
+    isCsv: Boolean,
+    onDismiss: () -> Unit,
+    onCopy: () -> Unit,
+    onShare: (() -> Unit)?,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.diagnosis_report_preview)) },
+        title = { Text(stringResource(if (isCsv) R.string.diagnosis_csv_preview else R.string.diagnosis_report_preview)) },
         text = {
             Column(
                 Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(stringResource(R.string.diagnosis_report_privacy))
-                Text(report)
+                // labelSmall is the monospace role, which keeps CSV columns and quotes legible.
+                Text(report, style = if (isCsv) MaterialTheme.typography.labelSmall else LocalTextStyle.current)
             }
         },
         confirmButton = {

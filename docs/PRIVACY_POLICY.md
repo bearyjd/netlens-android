@@ -51,7 +51,11 @@ kept until you delete them there or uninstall the app.
 
 Exports may include details from the selected result. The Connection Diagnosis
 report (from version 1.8.0) includes only the previewed check results and omits
-Wi-Fi names and IP addresses.
+Wi-Fi names and IP addresses. Its CSV option (after version 1.8.0) carries the
+same results; sharing it first writes the previewed text to a file in the app's
+private cache so the app you choose can read it. Closing the preview writes no
+file. Shared files stay in the cache until you clear it, Android reclaims the
+space, or you uninstall the app.
 
 Uninstalling the app deletes this data. NetLens has no server component and
 no account system, so there is nothing for the developer to retain after

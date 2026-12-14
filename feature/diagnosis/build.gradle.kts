@@ -10,6 +10,7 @@ android {
 dependencies {
     implementation(project(":core:network"))
     implementation(libs.compose.material.icons)
+    implementation(libs.core.ktx)
 
     testImplementation(libs.junit5.api)
     testRuntimeOnly(libs.junit5.engine)
