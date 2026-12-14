@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- History shows a saved traceroute's hops as numbered lines with the address, and the time
+  where one was measured, instead of fragments of the stored data.
 - Wi-Fi Analyzer cleans network names on screen, in the network list, connected network, channel
   graph and coverage survey, so a crafted name cannot break a line or reorder text. Spot names in a
   shared or copied survey are kept to one line. A long name cut short on the channel graph no
