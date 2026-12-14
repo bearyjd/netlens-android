@@ -38,8 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   may be fake and does not save the run. Not yet tried against RethinkDNS on a device.
 - Ping, Traceroute and Port Scanner accept a fully qualified name that ends in a dot, such as
   `nas.local.`. Latency Monitor accepts it too.
-- The home screen's Latency Monitor now says why it shows no figures when it refuses the host or the
-  ping fails.
+- The home screen's Latency Monitor now shows an error when it refuses the host or cannot start the
+  ping.
 - A continuous ping started from the notification permission prompt keeps its host if the screen is
   rotated while the prompt is open.
 - Traceroute reads each hop's address from the output of Android's `ping` correctly. It now stops at
