@@ -11,6 +11,9 @@ plugins {
 
 android {
     namespace = "com.ventouxlabs.netlens"
+    // The app module strips the merged native libraries, including core:iperf's. Use the same NDK as
+    // core:iperf, so a build host with only that one (F-Droid) strips them exactly as CI does.
+    ndkVersion = property("netlens.ndkVersion").toString()
 
     defaultConfig {
         applicationId = "com.ventouxlabs.netlens"

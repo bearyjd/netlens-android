@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
+import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.feature.traceroute.engine.AnomalyDetector
 import com.ventouxlabs.netlens.feature.traceroute.engine.HopGeolocator
@@ -66,7 +67,9 @@ class TracerouteViewModel @Inject constructor(
         savedState[OPENED_TARGET] = arrayListOf(initialHost.orEmpty(), _state.value.host)
     }
 
-    fun startTrace(host: String) {
+    fun startTrace(typedHost: String) {
+        val host = HostName.removeTypingSpaces(typedHost)
+        if (host != typedHost) onHostChange(host)
         traceJob?.cancel()
         _state.update {
             it.copy(

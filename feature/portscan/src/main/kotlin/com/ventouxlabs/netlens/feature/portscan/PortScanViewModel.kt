@@ -14,6 +14,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import com.ventouxlabs.netlens.core.data.dao.PortScanHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PortScanHistoryEntry
+import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.core.scan.engine.PortScanner
@@ -75,9 +76,10 @@ class PortScanViewModel @Inject constructor(
         return sb.toString().trimEnd()
     }
 
-    fun scan(host: String, ports: List<Int>) {
+    fun scan(typedHost: String, ports: List<Int>) {
+        val host = HostName.removeTypingSpaces(typedHost)
         scanJob?.cancel()
-        // The screen scans the trimmed host, so that is what must be restored, not the raw text.
+        // What is scanned is what must be restored, not the raw text.
         savedState[KEY_HOST] = host
         _state.update {
             PortScanUiState(

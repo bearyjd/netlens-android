@@ -5,6 +5,7 @@ import com.ventouxlabs.netlens.core.data.testing.FakeDataStore
 import com.ventouxlabs.netlens.core.data.testing.FakeKeyValueStore
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
+import com.ventouxlabs.netlens.feature.ping.engine.PingerImpl
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -176,6 +178,42 @@ class LatencyMonitorViewModelTest {
         assertEquals(1, detector.checkedHosts.size)
         assertEquals("no ping", viewModel.state.value.error)
         assertFalse(viewModel.state.value.isRunning)
+    }
+
+    // Issue #250: the monitor's host is free text too, and it is saved, so a crash here would
+    // come back every time the home screen opens.
+    @Test
+    fun `a saved host the engine refuses is reported instead of crashing`() = runTest(dispatcher) {
+        preferences.setLatencyMonitorEnabled(true)
+        preferences.setLatencyMonitorHost("google com")
+        val viewModel = LatencyMonitorViewModel(PingerImpl(), preferences, detector)
+        try {
+            runCurrent()
+
+            assertNotNull(viewModel.state.value.error)
+            assertFalse(viewModel.state.value.isRunning)
+        } finally {
+            viewModel.onPause()
+            runCurrent()
+        }
+    }
+
+    // Versions before the fix for #250 saved the dialog's text with only the ends trimmed.
+    @Test
+    fun `a host saved with a space beside a dot is pinged without it`() = runTest(dispatcher) {
+        preferences.setLatencyMonitorEnabled(true)
+        preferences.setLatencyMonitorHost("google. com")
+        val viewModel = LatencyMonitorViewModel(pinger, preferences, detector)
+        try {
+            runCurrent()
+
+            assertEquals(listOf("google.com"), pinger.hosts)
+            assertEquals(listOf("google.com"), detector.checkedHosts)
+            assertEquals("google.com", viewModel.state.value.host)
+        } finally {
+            viewModel.onPause()
+            runCurrent()
+        }
     }
 
     private class FakePinger : Pinger {

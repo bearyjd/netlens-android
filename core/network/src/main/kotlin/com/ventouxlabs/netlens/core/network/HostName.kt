@@ -45,6 +45,17 @@ object HostName {
     }
 
     /**
+     * What the user typed, without the space some keyboards insert after punctuation (issue #250):
+     * the ends are trimmed, and whitespace beside a '.' or ':' is removed. Other whitespace stays,
+     * so that two words are refused by the tool rather than joined into a different host.
+     *
+     * This repairs typing and validates nothing; the result still goes through each tool's checks.
+     */
+    fun removeTypingSpaces(input: String): String = input.trim().replace(SPACED_PUNCTUATION, "$1")
+
+    private val SPACED_PUNCTUATION = Regex("[\\s\\p{Z}]*([.:])[\\s\\p{Z}]*")
+
+    /**
      * [sanitize] plus IPv6 bracketing, ready to drop into a URI authority.
      */
     fun toAuthority(host: String): String? {
