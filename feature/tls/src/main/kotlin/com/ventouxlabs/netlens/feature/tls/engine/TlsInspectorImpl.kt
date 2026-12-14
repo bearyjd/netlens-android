@@ -4,6 +4,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.feature.tls.model.TlsCertInfo
 import com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.security.cert.X509Certificate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -14,13 +16,21 @@ import javax.inject.Inject
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
-class TlsInspectorImpl @Inject constructor() : TlsInspector {
+class TlsInspectorImpl internal constructor(
+    private val resolve: (String) -> InetAddress,
+) : TlsInspector {
+
+    @Inject
+    constructor() : this(InetAddress::getByName)
 
     private companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
+        const val MAX_HOST_LENGTH = 253
+
+        // One trailing dot marks a fully qualified name; a number with one is not a name.
         val HOST_PATTERN = Regex(
-            "^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*" +
-                "[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?$",
+            "^(?![0-9.]*\\.$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*" +
+                "[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?$",
         )
         private val DATE_PATTERN = "yyyy-MM-dd HH:mm:ss z"
 
@@ -37,10 +47,7 @@ class TlsInspectorImpl @Inject constructor() : TlsInspector {
             try {
                 socket = factory.createSocket() as SSLSocket
                 socket.soTimeout = CONNECT_TIMEOUT_MS
-                socket.connect(
-                    java.net.InetSocketAddress(host, port),
-                    CONNECT_TIMEOUT_MS,
-                )
+                socket.connect(socketAddress(host, port), CONNECT_TIMEOUT_MS)
                 socket.startHandshake()
 
                 val session = socket.session
@@ -64,10 +71,23 @@ class TlsInspectorImpl @Inject constructor() : TlsInspector {
             }
         }
 
+    /**
+     * The TLS layer takes the server name from the address it connects to, and a name sent to the
+     * server carries no trailing dot (RFC 6066). So a dotted name is looked up as written, which
+     * keeps the resolver from appending a search domain, and handed to the socket without the dot.
+     * The JDK trims such a dot itself; Conscrypt, the provider on Android, sends no server name.
+     */
+    internal fun socketAddress(host: String, port: Int): InetSocketAddress {
+        val serverName = host.removeSuffix(".")
+        if (serverName == host) return InetSocketAddress(host, port)
+        return InetSocketAddress(InetAddress.getByAddress(serverName, resolve(host).address), port)
+    }
+
     private fun validateHost(host: String) {
         require(
             host.isNotBlank() &&
-                host.length <= 253 &&
+                // The dot is not part of the name, so it does not count against the limit.
+                host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
                 !host.startsWith("-") &&
                 HOST_PATTERN.matches(host),
         ) {
