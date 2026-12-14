@@ -174,6 +174,31 @@ class DeviceDiscoveryPipelineTest {
         assertTrue(device.model!!.length <= MAX_MODEL_LENGTH)
     }
 
+    @Test
+    fun `an SSDP responder outside the scanned subnet is dropped and never reaches the results`() = runTest {
+        ssdp.devices = listOf(
+            SsdpDevice(ip = "192.168.1.9", friendlyName = "Lamp"),
+            SsdpDevice(ip = "10.66.0.7", friendlyName = "Forged"),
+            SsdpDevice(ip = "192.168.2.9", friendlyName = "Next subnet"),
+        )
+
+        val devices = events(DiscoveryMode.Standard).finished()
+
+        assertEquals(listOf("192.168.1.9"), devices.map { it.ip })
+    }
+
+    @Test
+    fun `isInSubnet matches only IPv4 literals inside the prefix`() {
+        val inSubnet = { ip: String, net: String, prefix: Int -> DeviceDiscoveryPipelineImpl.isInSubnet(ip, net, prefix) }
+        assertTrue(inSubnet("192.168.1.200", "192.168.1.0", 24))
+        assertTrue(inSubnet("192.168.1.200", "192.168.1.37", 24))
+        assertFalse(inSubnet("192.168.2.1", "192.168.1.0", 24))
+        assertTrue(inSubnet("192.168.2.1", "192.168.0.0", 16))
+        assertFalse(inSubnet("fe80::1", "192.168.1.0", 24))
+        assertFalse(inSubnet("192.168.1.999", "192.168.1.0", 24))
+        assertFalse(inSubnet("host.local", "192.168.1.0", 24))
+    }
+
     // --- enrichment ----------------------------------------------------------------------------
 
     @Test

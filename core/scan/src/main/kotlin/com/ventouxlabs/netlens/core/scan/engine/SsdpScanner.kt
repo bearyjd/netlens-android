@@ -49,12 +49,15 @@ class SsdpScannerImpl @Inject constructor() : SsdpScanner {
 
                 val buffer = ByteArray(2048)
                 val deadline = System.currentTimeMillis() + timeoutMs
+                val admitted = mutableSetOf<String>()
                 while (System.currentTimeMillis() < deadline) {
                     try {
                         val response = DatagramPacket(buffer, buffer.size)
                         socket.receive(response)
                         val body = String(response.data, 0, response.length)
                         val ip = response.address.hostAddress ?: continue
+                        // Unauthenticated UDP: bound how many distinct responders one scan accepts.
+                        if (!admitResponder(admitted, ip)) continue
                         val location = parseLocation(body)
                         results.add(ip to location)
                     } catch (_: java.net.SocketTimeoutException) {
@@ -98,6 +101,13 @@ class SsdpScannerImpl @Inject constructor() : SsdpScanner {
         private const val MULTICAST_ADDRESS = "239.255.255.250"
         private const val SSDP_PORT = 1900
         private const val DESCRIPTION_TIMEOUT_MS = 2000L
+
+        /** Most distinct responders one discovery pass accepts; a forged-source flood cannot grow the list or the fetch time past this. */
+        internal const val MAX_RESPONDERS = 128
+
+        /** True only for the first datagram of an IP that fits under [cap]; repeats and overflow are dropped. */
+        internal fun admitResponder(admitted: MutableSet<String>, ip: String, cap: Int = MAX_RESPONDERS): Boolean =
+            admitted.size < cap && admitted.add(ip)
 
         // A hostile LAN device could stream an unbounded description body; cap the read
         // so it cannot OOM the app. Legit UPnP descriptions are a few KB.
