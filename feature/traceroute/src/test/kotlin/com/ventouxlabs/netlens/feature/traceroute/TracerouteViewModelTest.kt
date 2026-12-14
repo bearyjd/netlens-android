@@ -478,6 +478,22 @@ class TracerouteViewModelTest {
     }
 
     @Test
+    fun `copied text says which hop reported the destination unreachable`() = runTest {
+        fakeTracer.hops = listOf(
+            TracerouteHop(hopNumber = 1, ip = "192.168.1.1"),
+            TracerouteHop(hopNumber = 2, ip = "203.0.113.7", isUnreachable = true),
+        )
+        viewModel.onHostChange("example.com")
+
+        viewModel.startTrace("example.com")
+
+        assertEquals(
+            "Traceroute to example.com:\n1  192.168.1.1  \n2  203.0.113.7  destination unreachable",
+            viewModel.buildExportText(),
+        )
+    }
+
+    @Test
     fun `a new trace clears the VPN warning`() = runTest {
         detector.intercepted = true
         viewModel.startTrace("example.com")

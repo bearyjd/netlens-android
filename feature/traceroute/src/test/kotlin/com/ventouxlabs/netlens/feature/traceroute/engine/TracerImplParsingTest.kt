@@ -110,6 +110,18 @@ class TracerImplParsingTest {
         assertEquals(1, calls)
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["Message too long", "Operation not permitted", "Network is unreachable"])
+    fun `a probe ping could not send fails the trace`(reason: String) = runTest {
+        var calls = 0
+        val tracer = TracerImpl { calls++; output("ping: sendmsg: $reason") }
+
+        val failure = runCatching { tracer.trace("example.com").toList() }.exceptionOrNull()
+
+        assertEquals(true, failure is PingFailedException)
+        assertEquals(1, calls)
+    }
+
     @Test
     fun `a silent hop is a timeout and the trace goes on`() = runTest {
         val hops = trace("")

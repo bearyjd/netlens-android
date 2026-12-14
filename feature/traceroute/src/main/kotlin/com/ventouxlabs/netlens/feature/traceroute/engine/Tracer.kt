@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 
 interface Tracer {
-    /** Fails with [PingFailedException] when ping cannot probe [host] at all. */
+    /** Fails with [PingFailedException] when ping cannot send a probe to [host]. */
     fun trace(host: String, maxHops: Int = 30): Flow<TracerouteHop>
 
     /** Whether one ping of [address] is answered by an echo reply. No answer, or no way to ping, is false. */

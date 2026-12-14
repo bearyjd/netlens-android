@@ -36,6 +36,8 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
         )
         // ping's first line once it has an address to probe.
         val HEADER_REGEX = Regex("""^PING """, RegexOption.MULTILINE)
+        // Printed after the header when the probe never left, for example when a firewall refuses it.
+        val SEND_FAILED_REGEX = Regex("""^ping: sendmsg: """, RegexOption.MULTILINE)
 
         /** The made-up reply reported in issue #236 took about 3 s. */
         const val REPLY_WAIT_SECONDS = 5
@@ -57,8 +59,10 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
 
             val output = runPing(listOf("ping", "-n", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", sanitized))
 
-            // Without the header nothing was sent, and every later hop would read as a timeout.
-            if (!HEADER_REGEX.containsMatchIn(output)) throw PingFailedException(output)
+            // A probe that was never sent would read as a timeout, on this hop and every later one.
+            if (!HEADER_REGEX.containsMatchIn(output) || SEND_FAILED_REGEX.containsMatchIn(output)) {
+                throw PingFailedException(output)
+            }
 
             // Only the destination answers with an echo reply, and nothing lies past an unreachable one.
             val last = parseReply(ttl, output) ?: parseUnreachable(ttl, output)

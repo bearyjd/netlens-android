@@ -41,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   be found. A finished trace is now kept in History even if you leave or start another while
   locations are still loading. `ping` no longer looks up router names, and only a public IP address is ever sent to the
   location lookup. Not yet tried on a phone.
-- Traceroute shows an error for a name that cannot be looked up, or when `ping` cannot send at all,
+- Traceroute shows an error for a name that cannot be looked up, or when `ping` cannot send a probe,
   instead of 30 rows of timeouts.
 - Traceroute stops at a reply saying the destination network or host is unreachable, or that the
   packet was filtered, and shows which address sent it. It used to ignore the reply and probe on to
