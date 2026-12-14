@@ -14,6 +14,9 @@ val iperfVersion = "3.22.1"
 val iperfSha256 = "de018b5252e2a7068c89fac8b35a295d83334f2b7814aa9532a2a8107b04a4a9"
 val iperfUrl = "https://downloads.es.net/pub/iperf/iperf-$iperfVersion.tar.gz"
 val iperfWorkDir = layout.buildDirectory.dir("iperf-source")
+// -Piperf.srcDir=<source tree> takes the source from a local checkout (an F-Droid srclib) instead of
+// downloading it. Whoever supplies the tree pins its revision; the SHA-256 above covers only the download.
+val iperfSrcDir = providers.gradleProperty("iperf.srcDir").map { rootProject.file(it) }
 
 abstract class FetchIperfSource @Inject constructor(
     private val fs: FileSystemOperations,
@@ -22,6 +25,9 @@ abstract class FetchIperfSource @Inject constructor(
     @get:Input abstract val version: Property<String>
     @get:Input abstract val sha256: Property<String>
     @get:Input abstract val url: Property<String>
+    @get:Internal abstract val localSourceDir: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val localSources: ConfigurableFileCollection
     @get:OutputDirectory abstract val workDir: DirectoryProperty
 
     @TaskAction
@@ -33,17 +39,29 @@ abstract class FetchIperfSource @Inject constructor(
         val archive = work.resolve("iperf-${version.get()}.tar.gz")
         val extracted = work.resolve("iperf-${version.get()}")
         work.mkdirs()
-        if (!archive.exists() || digest(archive) != sha256.get()) {
-            URI(url.get()).toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
-        }
-        val actual = digest(archive)
-        check(actual == sha256.get()) { "iperf ${version.get()} archive digest mismatch: expected ${sha256.get()}, got $actual" }
         fs.delete { delete(extracted) }
-        fs.copy {
-            from(archives.tarTree(archives.gzip(archive)))
-            into(work)
+        if (localSourceDir.isPresent) {
+            val source = localSourceDir.get().asFile
+            val configure = source.resolve("configure.ac")
+            check(configure.isFile && configure.readText().contains("[${version.get()}]")) {
+                "iperf.srcDir must hold the iperf ${version.get()} source: $source"
+            }
+            fs.copy {
+                from(source) { exclude(".git", ".git/**") }
+                into(extracted)
+            }
+        } else {
+            if (!archive.exists() || digest(archive) != sha256.get()) {
+                URI(url.get()).toURL().openStream().use { input -> archive.outputStream().use { input.copyTo(it) } }
+            }
+            val actual = digest(archive)
+            check(actual == sha256.get()) { "iperf ${version.get()} archive digest mismatch: expected ${sha256.get()}, got $actual" }
+            fs.copy {
+                from(archives.tarTree(archives.gzip(archive)))
+                into(work)
+            }
         }
-        check(extracted.resolve("src/iperf_api.c").exists()) { "iperf archive layout changed" }
+        check(extracted.resolve("src/iperf_api.c").exists()) { "iperf source layout changed" }
     }
 }
 
@@ -52,6 +70,10 @@ val fetchIperfSource by tasks.registering(FetchIperfSource::class) {
     sha256.set(iperfSha256)
     url.set(iperfUrl)
     workDir.set(iperfWorkDir)
+    if (iperfSrcDir.isPresent) {
+        localSourceDir.fileProvider(iperfSrcDir)
+        localSources.from(iperfSrcDir.map { fileTree(it) { exclude(".git/**") } })
+    }
 }
 
 // iperf's BSD-style licenses require its notices to ship with the binary. This writes one asset from the

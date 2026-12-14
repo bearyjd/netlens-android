@@ -62,6 +62,14 @@ add_library(netlensiperf SHARED ${IPERF_SOURCES} "${PATCHED_DIR}/net.c" bridge.c
 target_include_directories(netlensiperf PRIVATE "${PATCHED_DIR}" "${IPERF_SRC_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}")
 target_compile_definitions(netlensiperf PRIVATE HAVE_CONFIG_H _GNU_SOURCE)
 target_compile_options(netlensiperf PRIVATE -O2 -fPIC)
+# Reproducible builds: the library must not depend on where the checkout is, or F-Droid cannot match the
+# released APK. Map the source and build paths out of the debug info, and drop the build ID, which the
+# linker would otherwise hash from that debug info before it is stripped.
+target_compile_options(netlensiperf PRIVATE
+    "-ffile-prefix-map=${IPERF_SRC_DIR}=iperf"
+    "-ffile-prefix-map=${CMAKE_CURRENT_SOURCE_DIR}=netlens"
+    "-ffile-prefix-map=${CMAKE_BINARY_DIR}=build")
+target_link_options(netlensiperf PRIVATE -Wl,--build-id=none)
 # 16 KB page-size compatibility for NDK r27 and lower.
 target_link_options(netlensiperf PRIVATE -Wl,-z,max-page-size=16384 -Wl,-z,common-page-size=16384)
 target_link_libraries(netlensiperf PRIVATE android log m)
