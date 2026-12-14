@@ -12,7 +12,8 @@ import com.ventouxlabs.netlens.core.network.EndpointTls
  * evidence as the text report, so it carries no SSID, BSSID or IP address.
  *
  * Column names, check names and outcomes are fixed tokens so that two reports can be compared
- * whatever language they were made in; `detail` and `note` hold the on-screen wording.
+ * whatever language they were made in; `detail` and `note` hold the on-screen wording. As in the
+ * text report, the limits of a check are stated only beside a result it actually produced.
  */
 internal fun diagnosisCsv(
     evidence: DefaultNetworkEvidence?,
@@ -21,20 +22,20 @@ internal fun diagnosisCsv(
 ): String? {
     if (evidence == null && endpoint == null) return null
     val timing = text(R.string.diagnosis_report_timing).takeIf { evidence != null && endpoint != null }
-    fun note(limits: Int) = listOfNotNull(text(limits), timing).joinToString(" ")
+    fun note(limits: Int?) = listOfNotNull(limits?.let(text), timing).joinToString(" ")
 
     val rows = mutableListOf(listOf("section", "check", "outcome", "detail", "destination", "note"))
     evidence?.let { current ->
+        val note = note(R.string.diagnosis_limits.takeIf { current is DefaultNetworkEvidence.Reported })
         networkChecks(current, text).forEach {
-            rows.add(listOf("network", it.check, it.outcome.token, it.detail, "", note(R.string.diagnosis_limits)))
+            rows.add(listOf("network", it.check, it.outcome.token, it.detail, "", note))
         }
     }
     endpoint?.let { result ->
         val destination = "${DefaultNetworkProbe.HOST}:${DefaultNetworkProbe.PORT}"
+        val note = note(R.string.diagnosis_endpoint_limits.takeIf { result is DefaultNetworkProbeResult.Checked })
         endpointChecks(result, text).forEach {
-            rows.add(
-                listOf("endpoint", it.check, it.outcome.token, it.detail, destination, note(R.string.diagnosis_endpoint_limits)),
-            )
+            rows.add(listOf("endpoint", it.check, it.outcome.token, it.detail, destination, note))
         }
     }
     return rows.joinToString("\r\n") { row -> row.joinToString(",", transform = ::csvCell) }
@@ -99,13 +100,16 @@ private fun networkChecks(evidence: DefaultNetworkEvidence, text: (Int) -> Strin
 }
 
 private fun endpointChecks(result: DefaultNetworkProbeResult, text: (Int) -> String): List<Check> {
-    fun inconclusive(reason: Int) = listOf("dns_lookup", "tls_connection")
-        .map { Check(it, Outcome.INCONCLUSIVE, text(reason)) }
+    fun unfinished(outcome: Outcome, reason: Int) = listOf("dns_lookup", "tls_connection")
+        .map { Check(it, outcome, text(reason)) }
 
     return when (result) {
-        DefaultNetworkProbeResult.NoDefaultNetwork -> inconclusive(R.string.diagnosis_no_default)
-        DefaultNetworkProbeResult.NetworkChanged -> inconclusive(R.string.diagnosis_changed)
-        DefaultNetworkProbeResult.Unavailable -> inconclusive(R.string.diagnosis_endpoint_unavailable)
+        // The probe returns this before it sends anything.
+        DefaultNetworkProbeResult.NoDefaultNetwork ->
+            unfinished(Outcome.NOT_ATTEMPTED, R.string.diagnosis_no_default)
+        DefaultNetworkProbeResult.NetworkChanged -> unfinished(Outcome.INCONCLUSIVE, R.string.diagnosis_changed)
+        DefaultNetworkProbeResult.Unavailable ->
+            unfinished(Outcome.INCONCLUSIVE, R.string.diagnosis_endpoint_unavailable)
         is DefaultNetworkProbeResult.Checked -> listOf(
             Check(
                 "dns_lookup",

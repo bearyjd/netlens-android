@@ -67,12 +67,45 @@ class DiagnosisCsvTest {
             assertEquals(List(4) { "inconclusive" }, outcomes(evidence, null).map { it.second })
         }
         listOf(
-            DefaultNetworkProbeResult.NoDefaultNetwork,
             DefaultNetworkProbeResult.NetworkChanged,
             DefaultNetworkProbeResult.Unavailable,
         ).forEach { result ->
             assertEquals(List(2) { "inconclusive" }, outcomes(null, result).map { it.second })
         }
+    }
+
+    @Test
+    fun `an endpoint check without a default network was not attempted`() {
+        val rows = outcomes(null, DefaultNetworkProbeResult.NoDefaultNetwork)
+        assertEquals(listOf("dns_lookup" to "not_attempted", "tls_connection" to "not_attempted"), rows)
+    }
+
+    @Test
+    fun `limits are noted only beside a result`() {
+        assertEquals(List(4) { text(R.string.diagnosis_limits) }, notes(network, null))
+        assertEquals(List(2) { text(R.string.diagnosis_endpoint_limits) }, notes(null, endpoint))
+
+        listOf(
+            DefaultNetworkEvidence.NoDefaultNetwork,
+            DefaultNetworkEvidence.NetworkChanged,
+            DefaultNetworkEvidence.Unavailable,
+        ).forEach { evidence -> assertEquals(List(4) { "" }, notes(evidence, null)) }
+        listOf(
+            DefaultNetworkProbeResult.NoDefaultNetwork,
+            DefaultNetworkProbeResult.NetworkChanged,
+            DefaultNetworkProbeResult.Unavailable,
+        ).forEach { result -> assertEquals(List(2) { "" }, notes(null, result)) }
+    }
+
+    @Test
+    fun `rows without a result still say the checks may differ in time`() {
+        val timing = text(R.string.diagnosis_report_timing)
+        val limits = "${text(R.string.diagnosis_limits)} $timing"
+
+        assertEquals(
+            List(4) { limits } + List(2) { timing },
+            notes(network, DefaultNetworkProbeResult.NoDefaultNetwork),
+        )
     }
 
     @Test
@@ -117,10 +150,16 @@ class DiagnosisCsvTest {
     private fun outcomes(
         evidence: DefaultNetworkEvidence?,
         result: DefaultNetworkProbeResult?,
-    ): List<Pair<String, String>> = requireNotNull(diagnosisCsv(evidence, result, ::text))
-        .split("\r\n")
-        .drop(1)
-        .map { row -> row.removeSurrounding("\"").split("\",\"").let { it[1] to it[2] } }
+    ): List<Pair<String, String>> = cells(evidence, result).map { it[1] to it[2] }
+
+    private fun notes(evidence: DefaultNetworkEvidence?, result: DefaultNetworkProbeResult?): List<String> =
+        cells(evidence, result).map { it.last() }
+
+    private fun cells(evidence: DefaultNetworkEvidence?, result: DefaultNetworkProbeResult?): List<List<String>> =
+        requireNotNull(diagnosisCsv(evidence, result, ::text))
+            .split("\r\n")
+            .drop(1)
+            .map { row -> row.removeSurrounding("\"").split("\",\"") }
 
     private fun text(id: Int): String = "resource($id)"
 }
