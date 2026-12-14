@@ -106,10 +106,10 @@ class DnsResponseMapperTest {
 
     @Test
     fun `hostile TXT cannot add a row or reorder text`() {
-        val txt = TXTRecord(zone, DClass.IN, 60, "ok\r\nforged‮gnp.exe")
+        val txt = TXTRecord(zone, DClass.IN, 60, "ok\r\nforged\u202Egnp.exe")
         val value = map(message(answers = listOf(txt)), DnsRecordType.TXT).answers.single().value
 
-        assertTrue(value.none { it.isISOControl() || it == '‮' }, value)
+        assertTrue(value.none { it.isISOControl() || it == '\u202E' }, value)
         assertTrue(value.startsWith("ok"))
     }
 
