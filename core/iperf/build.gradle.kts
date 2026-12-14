@@ -1,3 +1,4 @@
+import com.android.build.api.variant.LibraryAndroidComponentsExtension
 import java.net.URI
 import java.security.MessageDigest
 import javax.inject.Inject
@@ -51,6 +52,55 @@ val fetchIperfSource by tasks.registering(FetchIperfSource::class) {
     sha256.set(iperfSha256)
     url.set(iperfUrl)
     workDir.set(iperfWorkDir)
+}
+
+// iperf's BSD-style licenses require its notices to ship with the binary. This writes one asset from the
+// verified tarball: the upstream LICENSE verbatim plus the license header of dscp.c, which the upstream
+// LICENSE does not cover. It fails the build if an expected notice is missing, so an upstream change
+// cannot silently drop one.
+abstract class GenerateIperfNotices : DefaultTask() {
+    @get:InputDirectory abstract val sourceDir: DirectoryProperty
+    @get:Input abstract val version: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val root = sourceDir.get().asFile
+        val license = root.resolve("LICENSE").readText()
+        val dscp = root.resolve("src/dscp.c").readText().substringBefore("#include").trim()
+        val licenseMarkers = listOf(
+            "Lawrence Berkeley National Laboratory", "Dave Gamble", "Russ Cox", "Lucent Technologies",
+            "Eric Jackson", "The Regents of the University of California", "University of Illinois",
+        )
+        licenseMarkers.forEach { check(license.contains(it)) { "iperf LICENSE no longer mentions '$it'; audit the notices" } }
+        check(dscp.contains("Markus Friedl") && dscp.contains("Damien Miller")) { "dscp.c header changed; audit the notices" }
+
+        val out = outputDir.get().asFile.also { it.mkdirs() }
+        out.resolve("open_source_notices_iperf.txt").writeText(
+            buildString {
+                appendLine("iperf ${version.get()} (ESnet), https://github.com/esnet/iperf")
+                appendLine("Used by LAN Throughput. NetLens adds a socket hook to net.c and net.h and a JNI bridge.")
+                appendLine()
+                appendLine("==== LICENSE (verbatim from the iperf ${version.get()} source) ====")
+                appendLine()
+                appendLine(license.trim())
+                appendLine()
+                appendLine("==== src/dscp.c (verbatim header; not covered by the LICENSE file above) ====")
+                appendLine()
+                appendLine(dscp)
+            },
+        )
+    }
+}
+
+val generateIperfNotices by tasks.registering(GenerateIperfNotices::class) {
+    sourceDir.set(fetchIperfSource.flatMap { it.workDir.dir("iperf-$iperfVersion") })
+    version.set(iperfVersion)
+    outputDir.set(layout.buildDirectory.dir("generated/iperf-notices"))
+}
+
+extensions.getByType<LibraryAndroidComponentsExtension>().onVariants { variant ->
+    variant.sources.assets?.addGeneratedSourceDirectory(generateIperfNotices, GenerateIperfNotices::outputDir)
 }
 
 android {
