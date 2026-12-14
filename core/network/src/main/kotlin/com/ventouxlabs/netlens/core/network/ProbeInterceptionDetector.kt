@@ -80,6 +80,21 @@ val UNUSED_IPV4_HOSTS: List<String> = listOf("198.51.100.254", "203.0.113.254")
 suspend fun ProbeInterceptionDetector.isRangeIntercepted(ip: String, prefixLength: Int): Boolean =
     holdsForMost(spreadHostAddresses(ip, prefixLength)) { isIntercepted(it) }
 
+/**
+ * Whether a VPN that carries [host] also makes up ping replies. [ProbeInterceptionDetector.isIntercepted]
+ * judges a VPN by the TCP connections it completes, and a VPN can answer ICMP without doing that.
+ * So where [host] goes into a VPN, [replies] also pings addresses nothing can hold. All of them must
+ * reply, and be carried by the VPN themselves. A tool whose results come from ping asks both.
+ */
+suspend fun ProbeInterceptionDetector.fakesPingReplies(
+    host: String,
+    replies: suspend (address: String) -> Boolean,
+): Boolean {
+    if (!routesThroughVpn(host)) return false
+    if (!UNUSED_IPV4_HOSTS.all { routesThroughVpn(it) }) return false
+    return coroutineScope { UNUSED_IPV4_HOSTS.map { async { replies(it) } }.awaitAll().all { it } }
+}
+
 /** [ProbeInterceptionDetector.routesThroughVpn] for a whole IPv4 range, decided as in [isRangeIntercepted]. */
 suspend fun ProbeInterceptionDetector.routesRangeThroughVpn(ip: String, prefixLength: Int): Boolean =
     holdsForMost(spreadHostAddresses(ip, prefixLength)) { routesThroughVpn(it) }

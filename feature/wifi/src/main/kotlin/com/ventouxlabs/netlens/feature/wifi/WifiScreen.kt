@@ -61,6 +61,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
+import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.feature.wifi.model.ConnectedWifiInfo
@@ -132,25 +133,25 @@ fun WifiScreen(
                         WifiTab.NETWORKS -> state.networks.isNotEmpty()
                         WifiTab.SURVEY -> surveyState.points.isNotEmpty()
                     }
-                    val exportTitle = when (state.selectedTab) {
-                        WifiTab.NETWORKS -> "WiFi Analyzer"
-                        WifiTab.SURVEY -> "WiFi Survey"
-                    }
-                    val exportLabels = WifiExportLabels(
-                        captured = stringResource(R.string.wifi_export_captured),
-                        timeUnknown = stringResource(R.string.wifi_export_time_unknown),
-                        earlierResults = stringResource(R.string.wifi_export_earlier_results),
+                    val exportTitle = stringResource(
+                        when (state.selectedTab) {
+                            WifiTab.NETWORKS -> R.string.wifi_title
+                            WifiTab.SURVEY -> R.string.wifi_export_survey_title
+                        },
                     )
+                    val shareSubject = stringResource(R.string.wifi_export_share_subject, exportTitle)
+                    val networkLabels = wifiExportLabels()
+                    val surveyLabels = surveyExportLabels()
                     val buildExport: () -> String = when (state.selectedTab) {
-                        WifiTab.NETWORKS -> ({ viewModel.buildExportText(exportLabels) })
-                        WifiTab.SURVEY -> surveyViewModel::buildExportText
+                        WifiTab.NETWORKS -> ({ viewModel.buildExportText(networkLabels) })
+                        WifiTab.SURVEY -> ({ surveyViewModel.buildExportText(surveyLabels) })
                     }
                     ResultActions(
                         hasResults = exportable,
                         isPro = isPro,
                         onCopy = { ResultExporter.copyToClipboard(context, exportTitle, buildExport()) },
                         copyContentDescription = stringResource(R.string.wifi_cd_copy_results),
-                        onShare = { ResultExporter.shareAsText(context, "$exportTitle Results", buildExport()) },
+                        onShare = { ResultExporter.shareAsText(context, shareSubject, buildExport()) },
                         shareContentDescription = stringResource(R.string.wifi_cd_share),
                     )
                 },
@@ -422,7 +423,7 @@ private fun ConnectedInfoCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = info.ssid,
+                    text = displaySsid(info.ssid),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -534,7 +535,7 @@ private fun NetworkCard(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = network.ssid.ifEmpty { stringResource(R.string.wifi_hidden_ssid) },
+                    text = displaySsid(network.ssid),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -554,6 +555,11 @@ private fun NetworkCard(
         }
     }
 }
+
+/** SSIDs are chosen by whoever runs the access point; a hidden or invisible one is named as such. */
+@Composable
+private fun displaySsid(ssid: String): String =
+    DisplayText.flatten(ssid) ?: stringResource(R.string.wifi_hidden_ssid)
 
 @Composable
 private fun signalColor(level: Int): androidx.compose.ui.graphics.Color {

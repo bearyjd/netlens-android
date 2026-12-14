@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
+import java.io.IOException
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
 
@@ -15,7 +17,8 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
     constructor() : this(::runPingProcess)
 
     private companion object {
-        val HOST_PATTERN = Regex("^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\$")
+        // One trailing dot marks a fully qualified name; a number with one is not a name.
+        val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
         // iputils prints the source as "1.2.3.4" or "name (1.2.3.4)", with a colon after it on
         // Android and without one in newer releases.
         val REPLY_REGEX = Regex(
@@ -26,6 +29,19 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
             """^From (.+?)\s+icmp_seq=\d+\s+(?:Time to live exceeded|Time exceeded: Hop limit)""",
             RegexOption.MULTILINE,
         )
+        // A router, or the phone itself, saying the probe can go no further. The last form is IPv6's.
+        val UNREACHABLE_REGEX = Regex(
+            """^From (.+?)\s+icmp_seq=\d+\s+""" +
+                """(?:Destination (?:Net|Host|Port|Protocol) (?:Unreachable|Prohibited|Unknown)|Packet filtered|Destination unreachable:)""",
+            RegexOption.MULTILINE,
+        )
+        // ping's first line once it has an address to probe.
+        val HEADER_REGEX = Regex("""^PING """, RegexOption.MULTILINE)
+        // Printed after the header when the probe never left, for example when a firewall refuses it.
+        val SEND_FAILED_REGEX = Regex("""^ping: sendmsg: """, RegexOption.MULTILINE)
+
+        /** The made-up reply reported in issue #236 took about 3 s. */
+        const val REPLY_WAIT_SECONDS = 5
         val PARENTHESISED_SOURCE = Regex("""\(([^()]*)\):?$""")
     }
 
@@ -44,13 +60,33 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
 
             val output = runPing(listOf("ping", "-n", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", sanitized))
 
-            val reply = parseReply(ttl, output)
-            emit(reply ?: parseExceeded(ttl, output))
+            // If the first probe cannot be sent, every later one would read as a timeout too. After
+            // that a failure is taken as one lost hop, so a brief drop does not cut the path short.
+            val neverSent = !HEADER_REGEX.containsMatchIn(output) || SEND_FAILED_REGEX.containsMatchIn(output)
+            if (neverSent && ttl == 1) throw PingFailedException(output)
 
-            // Only the destination answers with an echo reply.
-            if (reply != null) break
+            // Only the destination answers with an echo reply, and nothing lies past an unreachable one.
+            val last = parseReply(ttl, output) ?: parseUnreachable(ttl, output)
+            emit(last ?: parseExceeded(ttl, output))
+            if (last != null) break
         }
     }.flowOn(Dispatchers.IO)
+
+    override suspend fun replies(address: String): Boolean = withContext(Dispatchers.IO) {
+        val wait = REPLY_WAIT_SECONDS.toString()
+        val command = listOf("ping", "-n", "-c", "1", "-W", wait, "--", validateHost(address))
+        try {
+            REPLY_REGEX.containsMatchIn(runPing(command))
+        } catch (_: IOException) {
+            false
+        }
+    }
+
+    private fun parseUnreachable(ttl: Int, output: String): TracerouteHop? {
+        val match = UNREACHABLE_REGEX.find(output) ?: return null
+        val ip = sourceAddress(match.groupValues[1])
+        return TracerouteHop(hopNumber = ttl, ip = ip, isTimeout = ip == null, isUnreachable = ip != null)
+    }
 
     private fun parseReply(ttl: Int, output: String): TracerouteHop? {
         val match = REPLY_REGEX.find(output) ?: return null

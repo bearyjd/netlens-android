@@ -30,6 +30,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - History shows a saved traceroute's hops as numbered lines with the address, and the time
   where one was measured, instead of fragments of the stored data.
+- Wi-Fi Analyzer cleans network names on screen, in the network list, connected network, channel
+  graph and coverage survey, so a crafted name cannot break a line or reorder text. Spot names in a
+  shared or copied survey are kept to one line. A long name cut short on the channel graph no
+  longer splits a character in two; an emoji built from several characters can still be shortened.
+- **Open-source notices** now include the NetBSD Foundation notice from the iperf source, which
+  iperf's own license file does not carry.
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
   screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency
@@ -38,11 +44,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Ping has a second check for a VPN that makes up replies (#236). When the target goes through a VPN,
   it also pings two reserved addresses that no device can hold. If both reply, Ping warns that replies
   may be fake and does not save the run. Not yet tried against RethinkDNS on a device.
+- Ping, Traceroute and Port Scanner accept a fully qualified name that ends in a dot, such as
+  `nas.local.`. Latency Monitor accepts it too.
+- The home screen's Latency Monitor now shows an error when it refuses the host or cannot start the
+  ping.
+- A continuous ping started from the notification permission prompt keeps its host if the screen is
+  rotated while the prompt is open.
 - Traceroute reads each hop's address from the output of Android's `ping` correctly. It now stops at
   the destination instead of probing on to hop 30, and shows numeric addresses, so hop locations can
   be found. A finished trace is now kept in History even if you leave or start another while
   locations are still loading. `ping` no longer looks up router names, and only a public IP address is ever sent to the
   location lookup. Not yet tried on a phone.
+- Traceroute shows an error for a name that cannot be looked up, or when `ping` cannot send the first probe,
+  instead of 30 rows of timeouts.
+- Traceroute stops at a reply saying the destination network, host, port or protocol is
+  unreachable, or that the packet was filtered, and shows which address sent it. It used to ignore the reply and probe on to
+  hop 30.
+- Traceroute has Ping's second check for a VPN that makes up replies (#236): when the target goes
+  through a VPN, it also pings two reserved addresses that no device can hold. If both reply, no
+  trace is shown or saved. Under a VPN that does not answer them, the trace starts a few seconds
+  later than before. None of these Traceroute changes has been tried on a phone.
 
 ## [1.8.0] - 2026-12-14
 

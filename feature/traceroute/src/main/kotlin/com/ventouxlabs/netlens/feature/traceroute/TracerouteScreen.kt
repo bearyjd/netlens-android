@@ -253,6 +253,15 @@ internal fun TracerouteContent(
             )
         }
 
+        if (state.pingFailed) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.traceroute_error_ping_failed),
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
         if (state.vpnAnswering) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
@@ -333,6 +342,13 @@ private fun HopRow(
                                     fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
                                 ),
                             )
+                            if (hop.isUnreachable) {
+                                Text(
+                                    text = stringResource(R.string.traceroute_hop_unreachable),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
                             hop.location?.let { loc ->
                                 val locationText = listOfNotNull(
                                     loc.city.ifEmpty { null },

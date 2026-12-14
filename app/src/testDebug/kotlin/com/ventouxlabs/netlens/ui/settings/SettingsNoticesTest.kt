@@ -45,5 +45,6 @@ class SettingsNoticesTest {
         compose.onNodeWithText("(ESnet)", substring = true)
             .assert(hasText("Lawrence Berkeley National Laboratory", substring = true))
             .assert(hasText("Damien Miller", substring = true))
+            .assert(hasText("The NetBSD Foundation", substring = true))
     }
 }
