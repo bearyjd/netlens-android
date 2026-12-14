@@ -20,6 +20,7 @@ import com.ventouxlabs.netlens.feature.dns.engine.DnsResolver
 import com.ventouxlabs.netlens.feature.dns.model.DnsError
 import com.ventouxlabs.netlens.feature.dns.model.DnsLookupUiState
 import com.ventouxlabs.netlens.feature.dns.model.DnsRecordType
+import com.ventouxlabs.netlens.feature.dns.model.DnsTypeResult
 import javax.inject.Inject
 
 @HiltViewModel
@@ -71,6 +72,17 @@ class DnsLookupViewModel @Inject constructor(
         if (savedState.contains(OPENED_QUERY)) rememberOpenedQuery()
     }
 
+    fun onDetailsToggled(type: DnsRecordType) {
+        _state.update { current ->
+            val updated = if (type in current.expandedTypes) {
+                current.expandedTypes - type
+            } else {
+                current.expandedTypes + type
+            }
+            current.copy(expandedTypes = updated)
+        }
+    }
+
     private fun rememberOpenedQuery() {
         val current = _state.value
         savedState[OPENED_QUERY] = arrayListOf(initialDomain.orEmpty(), current.domain).apply {
@@ -81,17 +93,42 @@ class DnsLookupViewModel @Inject constructor(
     private fun knownTypes(names: Collection<String>) =
         DnsRecordType.entries.filterTo(mutableSetOf()) { it.name in names }
 
-    fun buildExportText(): String {
+    internal fun buildExportText(text: (DnsText) -> String): String {
         val current = _state.value
         val sb = StringBuilder()
         sb.appendLine("DNS Lookup for ${current.domain}:")
-        current.results.groupBy { it.type }.forEach { (type, records) ->
-            sb.appendLine("--- ${type.name} Records ---")
-            records.forEach { r ->
-                sb.appendLine("${r.name}  ${r.value}  TTL=${r.ttl}")
+        current.results.forEach { result ->
+            sb.appendLine("--- ${result.type.name} Records ---")
+            sb.appendLine(text(result.summary()))
+            when (result) {
+                is DnsTypeResult.TransportError -> result.message?.let { sb.appendLine(it) }
+                is DnsTypeResult.Response -> sb.appendResponse(result, text)
             }
         }
         return sb.toString().trimEnd()
+    }
+
+    private fun StringBuilder.appendResponse(response: DnsTypeResult.Response, text: (DnsText) -> String) {
+        appendLine(text(DnsText(R.string.dns_detail_server, listOf(response.server))))
+        if (response.flags.isNotEmpty()) {
+            appendLine(text(DnsText(R.string.dns_detail_flags, listOf(response.flags.joinToString(" ")))))
+        }
+        if ("tc" in response.flags) appendLine(text(DnsText(R.string.dns_summary_truncated)))
+        response.answers.forEach { r ->
+            // Records of another type, such as a CNAME in an A answer, are labelled.
+            val label = if (r.typeLabel == response.type.displayName) "" else "${r.typeLabel}  "
+            appendLine("${r.name}  $label${r.value}  TTL=${r.ttl}")
+        }
+        if (response.omittedAnswers > 0) {
+            appendLine(text(DnsText(R.string.dns_records_omitted, listOf(response.omittedAnswers))))
+        }
+        if (response.authority.isNotEmpty()) {
+            appendLine(text(DnsText(R.string.dns_detail_authority)))
+            response.authority.forEach { r -> appendLine("${r.name}  ${r.typeLabel}  ${r.value}  TTL=${r.ttl}") }
+        }
+        if (response.omittedAuthority > 0) {
+            appendLine(text(DnsText(R.string.dns_records_omitted, listOf(response.omittedAuthority))))
+        }
     }
 
     fun lookup() {
@@ -107,18 +144,39 @@ class DnsLookupViewModel @Inject constructor(
         }
 
         lookupJob?.cancel()
-        _state.update { it.copy(isLoading = true, error = null, results = emptyList(), resultQuery = null) }
+        _state.update {
+            it.copy(
+                isLoading = true,
+                error = null,
+                results = emptyList(),
+                resultQuery = null,
+                expandedTypes = emptySet(),
+            )
+        }
         val query = DnsQueryOptions(domain, current.selectedTypes.map { it.name }.toSet())
         lookupJob = viewModelScope.launch {
             dnsResolver.lookup(domain, current.selectedTypes)
                 .onSuccess { results ->
-                    _state.update { it.copy(isLoading = false, results = results, resultQuery = query) }
+                    // Nothing answered means there is no completed lookup to save or remember.
+                    val answered = results.filterIsInstance<DnsTypeResult.Response>().filter { it.isAnswered }
+                    _state.update {
+                        it.copy(
+                            isLoading = false,
+                            results = results,
+                            resultQuery = query.takeIf { answered.isNotEmpty() },
+                        )
+                    }
+                    if (answered.isEmpty()) return@onSuccess
                     try {
                         dnsHistoryDao.insert(
                             DnsHistoryEntry(
                                 query = domain,
-                                recordType = current.selectedTypes.joinToString(",") { it.name },
-                                resultsJson = Json.encodeToString(results.map { "${it.type.name}: ${it.value}" }),
+                                recordType = answered.joinToString(",") { it.type.name },
+                                resultsJson = Json.encodeToString(
+                                    answered.flatMap { response ->
+                                        response.requestedValues.map { "${response.type.name}: $it" }
+                                    },
+                                ),
                             ),
                         )
                     } catch (e: CancellationException) {
