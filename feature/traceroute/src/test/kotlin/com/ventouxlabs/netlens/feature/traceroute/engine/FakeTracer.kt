@@ -14,6 +14,17 @@ class FakeTracer : Tracer {
     /** Runs after the last hop, before the flow completes. */
     var beforeCompletion: () -> Unit = {}
 
+    /** Addresses whose ping is answered. */
+    var answering: Set<String> = emptySet()
+
+    /** Addresses pinged outside a trace. */
+    val pingedAddresses = mutableListOf<String>()
+
+    override suspend fun replies(address: String): Boolean {
+        pingedAddresses.add(address)
+        return address in answering
+    }
+
     override fun trace(host: String, maxHops: Int): Flow<TracerouteHop> = flow {
         tracedHosts.add(host)
         error?.let { throw it }
