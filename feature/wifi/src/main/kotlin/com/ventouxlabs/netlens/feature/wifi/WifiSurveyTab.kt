@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.ventouxlabs.netlens.core.data.model.WifiSurveySessionSummary
+import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.feature.wifi.engine.SurveyComparison
 import com.ventouxlabs.netlens.feature.wifi.engine.SurveyAggregator
 import com.ventouxlabs.netlens.feature.wifi.engine.accessPointChanges
@@ -131,9 +132,8 @@ internal fun WifiSurveyTab(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = state.viewedSessionName.ifBlank {
-                            stringResource(R.string.wifi_survey_map_title)
-                        },
+                        text = DisplayText.flatten(state.viewedSessionName)
+                            ?: stringResource(R.string.wifi_survey_map_title),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
                     )
@@ -279,7 +279,7 @@ private fun LiveMeterCard(state: WifiSurveyUiState) {
                 state.liveSample?.let { sample ->
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
-                            text = sample.ssid.orEmpty(),
+                            text = DisplayText.flatten(sample.ssid).orEmpty(),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Medium,
                         )
@@ -392,7 +392,8 @@ private fun SessionRow(
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                text = session.name,
+                text = DisplayText.flatten(session.name)
+                    ?: stringResource(R.string.wifi_survey_compare_unnamed),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = if (isViewed) FontWeight.Bold else FontWeight.Normal,
             )

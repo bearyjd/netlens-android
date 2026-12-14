@@ -51,11 +51,7 @@ class WifiViewModelTest {
     private lateinit var fakeScanner: FakeWifiScanner
     private lateinit var viewModel: WifiViewModel
 
-    private val labels = WifiExportLabels(
-        captured = "Captured: %1\$s",
-        timeUnknown = "time unknown",
-        earlierResults = "Earlier results",
-    )
+    private val labels = testWifiExportLabels
 
     @BeforeEach
     fun setUp() {
