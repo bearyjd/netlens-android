@@ -9,6 +9,7 @@ NetLens is a comprehensive network diagnostics toolkit for Android. Inspect, dia
 - DNS Lookup — query A, AAAA, MX, TXT and other records, and save queries to rerun
 - Traceroute — trace the full network path to any host
 - Speed Test — measure download, upload, and latency
+- LAN Throughput — measure upload or download speed to an iPerf3 server you run on your own Wi-Fi network (64-bit phones)
 
 <b>Discovery</b>
 - LAN Scan — discover local devices with MAC vendor identification and save scan snapshots
