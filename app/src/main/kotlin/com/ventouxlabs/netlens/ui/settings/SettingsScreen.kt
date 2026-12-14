@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -41,6 +42,7 @@ import com.ventouxlabs.netlens.R
 import com.ventouxlabs.netlens.core.ui.Spacing
 import com.ventouxlabs.netlens.core.ui.ThemeMode
 import com.ventouxlabs.netlens.ui.components.SectionHeader
+import com.ventouxlabs.netlens.ui.theme.MonoFontFamily
 
 /**
  * App-level settings. Grouped, plain-language sections; the Appearance section
@@ -193,6 +195,13 @@ private fun AboutCard(modifier: Modifier = Modifier) {
             context.getString(R.string.settings_version_format, info.versionName, info.longVersionCode)
         }.getOrDefault("")
     }
+    var showNotices by remember { mutableStateOf(false) }
+    // Read only when the dialog opens; the asset is generated from the fetched iperf source (core:iperf).
+    val notices = remember(showNotices) {
+        if (!showNotices) "" else runCatching {
+            context.assets.open("open_source_notices_iperf.txt").bufferedReader().use { it.readText() }
+        }.getOrDefault("")
+    }
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -210,8 +219,32 @@ private fun AboutCard(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = Spacing.sm),
             )
+            TextButton(onClick = { showNotices = true }) {
+                Text(stringResource(R.string.settings_open_source_notices))
+            }
         }
     }
+    if (showNotices) {
+        NoticesDialog(text = notices, onDismiss = { showNotices = false })
+    }
+}
+
+@Composable
+private fun NoticesDialog(text: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.settings_open_source_notices)) },
+        text = {
+            SelectionContainer {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = MonoFontFamily),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_notices_close)) } },
+    )
 }
 
 @Composable
