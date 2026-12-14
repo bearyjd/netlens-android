@@ -1,0 +1,3 @@
+Added: LAN Throughput measures upload and download speed to an iperf3 server on your Wi-Fi network, and saves finished runs to History.
+Added: compare saved LAN scans and Wi-Fi surveys, review device alert history, smart subnet suggestion, Connection Diagnosis, and saved TLS and Traceroute targets.
+Fixed: opening a LAN scan from History lists device addresses correctly; comparisons keep their selections after rotation.

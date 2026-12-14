@@ -7,7 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-14
+
 ### Added
+- **LAN Throughput.** Measure TCP throughput to an iperf3 server on your own Wi-Fi network, upload or
+  download, for 5 to 30 seconds. Targets must be private (RFC 1918) addresses on the connected Wi-Fi
+  subnet; the test is refused while a VPN is the default network and cannot be started from a link.
+  Finished runs are saved to History. Not available on 32-bit devices. Uses iperf 3.22.1; its license
+  notices are under **Settings → About → Open-source notices**.
 - **Saved LAN scan comparison.** Saved scans record the network and whether the scan reported a
   problem. In **LAN Scan → Saved**, compare two matching snapshots; weak network matches require
   confirmation and snapshots without a usable network record cannot be compared. Results distinguish
