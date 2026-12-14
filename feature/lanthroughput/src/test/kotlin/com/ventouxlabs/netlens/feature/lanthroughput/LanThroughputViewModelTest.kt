@@ -8,14 +8,10 @@ import com.ventouxlabs.netlens.core.iperf.ThroughputResult
 import com.ventouxlabs.netlens.core.iperf.ThroughputRunner
 import com.ventouxlabs.netlens.feature.lanthroughput.model.LanThroughputUiState
 import com.ventouxlabs.netlens.feature.lanthroughput.model.RunState
-import com.ventouxlabs.netlens.core.data.dao.LanThroughputHistoryDao
 import com.ventouxlabs.netlens.core.data.model.LanThroughputHistoryEntry
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -31,42 +27,6 @@ import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LanThroughputViewModelTest {
-
-    private class FakeRunner(override val isSupported: Boolean = true) : ThroughputRunner {
-        val requests = mutableListOf<ThroughputRequest>()
-        var result: ThroughputResult =
-            ThroughputResult.Finished(ThroughputOutcome.Completed(bytes = 117_964_800, bitsPerSecond = 187_300_000.0, seconds = 5.04))
-        var gate: CompletableDeferred<Unit>? = null
-        var sawCancellation = false
-
-        override suspend fun measure(request: ThroughputRequest): ThroughputResult {
-            requests += request
-            try {
-                gate?.await()
-            } catch (cancel: CancellationException) {
-                sawCancellation = true
-                throw cancel
-            }
-            return result
-        }
-    }
-
-    private class FakeHistoryDao : LanThroughputHistoryDao {
-        val inserted = mutableListOf<LanThroughputHistoryEntry>()
-        var failOnInsert = false
-
-        override suspend fun insert(entry: LanThroughputHistoryEntry) {
-            if (failOnInsert) error("disk full")
-            inserted += entry
-        }
-
-        override fun getRecent(limit: Int): Flow<List<LanThroughputHistoryEntry>> = emptyFlow()
-        override fun search(query: String, limit: Int): Flow<List<LanThroughputHistoryEntry>> = emptyFlow()
-        override suspend fun getById(id: Long): LanThroughputHistoryEntry? = null
-        override suspend fun deleteById(id: Long) = Unit
-        override suspend fun deleteOlderThan(before: Long) = Unit
-        override suspend fun deleteAll() = Unit
-    }
 
     private val dispatcher = StandardTestDispatcher()
     private lateinit var history: FakeHistoryDao
@@ -163,6 +123,23 @@ class LanThroughputViewModelTest {
         assertTrue(runner.sawCancellation)
         assertEquals(RunState.Cancelled, viewModel.state.value.run)
         assertTrue(viewModel.state.value.inputsEnabled)
+    }
+
+    @Test
+    fun `start is ignored while stopping and works again once the run is released`() = runTest(dispatcher) {
+        runner.gate = CompletableDeferred()
+        startWith()
+        viewModel.cancel()
+        viewModel.start()
+        assertEquals(RunState.Stopping, viewModel.state.value.run)
+        advanceUntilIdle()
+        assertEquals(1, runner.requests.size)
+
+        runner.gate = null
+        viewModel.start()
+        advanceUntilIdle()
+        assertEquals(2, runner.requests.size)
+        assertTrue(viewModel.state.value.run is RunState.Done)
     }
 
     @Test

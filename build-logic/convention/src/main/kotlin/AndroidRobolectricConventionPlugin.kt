@@ -1,7 +1,6 @@
-import com.android.build.api.dsl.LibraryExtension
+import com.android.build.api.dsl.CommonExtension
 import org.gradle.api.Plugin
 import org.gradle.api.Project
-import org.gradle.kotlin.dsl.configure
 import org.gradle.kotlin.dsl.dependencies
 
 /**
@@ -40,7 +39,8 @@ import org.gradle.kotlin.dsl.dependencies
 class AndroidRobolectricConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {
-            extensions.configure<LibraryExtension> {
+            // CommonExtension, not LibraryExtension: :app applies this too.
+            extensions.configure(CommonExtension::class.java) {
                 testOptions {
                     unitTests.isIncludeAndroidResources = true
                 }

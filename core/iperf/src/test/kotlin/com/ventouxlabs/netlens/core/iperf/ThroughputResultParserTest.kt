@@ -48,6 +48,7 @@ class ThroughputResultParserTest {
             """{"end":{"sum_sent":{"bytes":-1,"bits_per_second":1.0,"seconds":1.0}}}""",
             """{"end":{"sum_sent":{"bytes":1,"bits_per_second":-5.0,"seconds":1.0}}}""",
             """{"end":{"sum_sent":{"bytes":"1","bits_per_second":"x","seconds":null}}}""",
+            """{"end":{"sum_sent":{"bytes":1,"bits_per_second":1e999,"seconds":1.0}}}""",
         )
         for (json in cases) {
             val outcome = ThroughputResultParser.parse(raw(ok, json), ThroughputDirection.UPLOAD)
