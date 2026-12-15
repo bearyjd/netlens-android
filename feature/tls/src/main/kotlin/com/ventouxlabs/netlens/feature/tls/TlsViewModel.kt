@@ -31,6 +31,7 @@ class TlsViewModel @Inject constructor(
         if (current is TlsUiState.Success) {
             val r = current.result
             sb.appendLine("TLS Inspector for ${r.host}:${r.port}:")
+            if (!r.namesHost) sb.appendLine("Warning: the certificate is not for ${r.host}")
             sb.appendLine("Protocol: ${r.protocol}")
             sb.appendLine("Cipher: ${r.cipherSuite}")
             r.certificates.forEachIndexed { i, cert ->
@@ -95,7 +96,7 @@ class TlsViewModel @Inject constructor(
                 subject = cert.subjectCN,
                 expiresAt = cert.notAfter,
                 protocol = result.protocol,
-                isValid = !cert.isExpired,
+                isValid = !cert.isExpired && result.namesHost,
             ),
         )
     }

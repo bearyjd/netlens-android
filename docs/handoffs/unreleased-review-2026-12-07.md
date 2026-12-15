@@ -31,6 +31,7 @@ These merged to master after #277:
 | #299 | Latency Monitor says why a ping failed, and keeps the dialog's input on rotation | Unreleased |
 | #300 | Trailing-dot names in TLS Inspector and at the length limit; survey names not split mid-character | Unreleased |
 | #301 | Cleans text from servers and devices before display, copy and share | Unreleased |
+| #302 | TLS Inspector warns when the certificate is not for the inspected name | Unreleased |
 
 A `v1.8.0` tag on current master would ship every change marked Unreleased above while the changelog and the
 store note call them unreleased. The maintainer has to choose one of these; neither is chosen:
@@ -84,8 +85,8 @@ None of these has been decided as blocking 1.8.0 or deferred; the maintainer dec
   including an unknown host; the Wi-Fi screens (#293); a trailing-dot name, the Latency Monitor
   error and rotation at the permission prompt (#295); a saved trace in History (#297); and the
   placed widget (#298).
-- **TLS Inspector does not check that a certificate names the host.** It validates the chain only,
-  so a trusted certificate for another site is reported as valid. This predates 1.8.0.
+- **Phone check for #302:** the name matching is Android's own and no test here runs it. A normal
+  site must show no warning, and `wrong.host.badssl.com` must show one.
 - **The widget shows the provider name from ipinfo.io uncleaned.**
 - **Phone checks for #299, #300 and #301:** the Latency Monitor with an unresolvable name and across
   rotation; WHOIS from a trailing-dot TLS result; and copy and share from the tools #301 lists.

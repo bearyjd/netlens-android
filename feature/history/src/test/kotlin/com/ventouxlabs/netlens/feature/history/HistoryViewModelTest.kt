@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.history
 
+import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.DnsHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.HistoryDetailData
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
@@ -62,6 +63,26 @@ class HistoryViewModelTest {
 
         assertTrue(item.primaryLabel != saved)
         assertEquals(saved, item.rerunQuery)
+    }
+
+    @Test
+    fun `a certificate saved as not valid is not called expired`() = runTest {
+        val entry = TlsHistoryEntry(
+            id = 1,
+            timestamp = 1,
+            host = "example.com",
+            port = 443,
+            issuer = "CA",
+            subject = "other.example",
+            expiresAt = "2030-01-01",
+            protocol = "TLSv1.3",
+            isValid = false,
+        )
+        repo.recent.value = CombinedHistoryResults(tlsInspections = listOf(entry))
+
+        val item = HistoryViewModel(repo).state.value.items.single()
+
+        assertEquals("Not valid · CA", item.secondarySummary)
     }
 
     @Test

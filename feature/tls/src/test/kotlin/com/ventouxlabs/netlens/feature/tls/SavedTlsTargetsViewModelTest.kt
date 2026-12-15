@@ -127,7 +127,7 @@ class SavedTlsTargetsViewModelTest {
         repository.save(SavedTlsTarget("first", "Mail", TlsTargetOptions("mail.example", 993)))
         val saved = SavedTlsTargetsViewModel(repository, SavedStateHandle())
         val inspector = FakeTlsInspector()
-        inspector.result = TlsInspectResult("a.example", 443, "TLSv1.3", "cipher", emptyList())
+        inspector.result = TlsInspectResult("a.example", 443, "TLSv1.3", "cipher", emptyList(), namesHost = true)
         val viewModel = TlsViewModel(inspector, NoHistory)
         try {
             saved.refresh()

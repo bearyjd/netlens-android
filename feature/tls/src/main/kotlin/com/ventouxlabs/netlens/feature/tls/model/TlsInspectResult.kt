@@ -6,4 +6,6 @@ data class TlsInspectResult(
     val protocol: String,
     val cipherSuite: String,
     val certificates: List<TlsCertInfo>,
+    /** False when the certificate was issued for a different name than [host]. */
+    val namesHost: Boolean,
 )
