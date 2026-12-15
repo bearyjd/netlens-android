@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- HTTP Tester and Endpoint Monitor's "check now" no longer refuse a public address as private. The
+  name lookup ran on the main thread, where Android does not allow it.
 - A `netlens://` link now fills in TLS Inspector and HTTP Tester when that screen is already open.
 - The home-screen widget cleans the provider, network number and country text from the public IP
   lookup before showing it.
