@@ -54,6 +54,18 @@ jobs:
       - name: Build debug APK
         run: ./gradlew assembleFossDebug
 
+      # Robolectric downloads its Android jars from Maven Central while the tests run, outside
+      # Gradle's cache, and that download is often refused with HTTP 429. Keep the jars between
+      # runs. The key is made from the jars themselves, after the tests, so a new SDK level in a
+      # test adds itself without anyone editing this file.
+      - name: Restore Robolectric's Android jars
+        id: robolectric-jars
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-jars-
+          restore-keys: robolectric-jars-
+
       - name: Run unit tests
         # :app is the only flavored module, so it needs one task per flavor; the library modules
         # expose testDebugUnitTest. The three names don't overlap, so nothing runs twice.
@@ -66,6 +78,22 @@ jobs:
         # that CI never executes are worse than no tests: they read as coverage and enforce
         # nothing. Do not drop this task to save time.
         run: ./gradlew testFossDebugUnitTest testGplayDebugUnitTest testDebugUnitTest
+
+      # Saved even when tests fail: a run that fetched some jars and was refused another keeps
+      # what it got.
+      - name: Name the Robolectric jar set
+        id: robolectric-set
+        if: always()
+        run: |
+          list=$(find ~/.m2/repository/org/robolectric -name '*.jar' 2>/dev/null | sed 's|.*/||' | sort)
+          [ -z "$list" ] || echo "key=robolectric-jars-$(echo "$list" | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+      - name: Save Robolectric's Android jars
+        if: always() && steps.robolectric-set.outputs.key != '' && steps.robolectric-set.outputs.key != steps.robolectric-jars.outputs.cache-matched-key
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ steps.robolectric-set.outputs.key }}
 
       # The notices task must fail when a license notice is missing from the iperf source. No Gradle
       # test reaches a build script's own task, so this runs the real task against stand-in trees.
