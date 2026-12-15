@@ -57,7 +57,7 @@ internal fun resolveRoute(
 }
 
 /**
- * The value a link may put in [route]'s input field, or null for none. Any app or web page can send
+ * The value a link may put in [route]'s input field, or null for none. Any installed app can send
  * one, so it is held to the same rule as a value one tool hands another.
  */
 internal fun linkQuery(route: String, query: String?): String? {
@@ -67,6 +67,8 @@ internal fun linkQuery(route: String, query: String?): String? {
 
 fun Intent.resolveDeepLinkRoute(): String? {
     val uri = data ?: return null
+    // An opaque URI ("mailto:x") has no query to read, and asking for one throws.
+    if (uri.isOpaque) return null
     // Widget deep-link helpers use semantic keys (?host=…, ?device=…, ?server=…).
     // Pick the first param's value — the destination's NavHost entry consumes it
     // as a single "query" arg regardless of source key.

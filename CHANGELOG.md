@@ -28,8 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
-- A `netlens://` link can no longer fill a tool with a misleading address, such as
-  `http://192.168.1.1@evil.example`.
+- A `netlens://` link from another app can no longer fill a host or URL field with a misleading
+  address, such as `http://192.168.1.1@evil.example`, and a malformed link no longer crashes the app.
 - A `netlens://` link now fills in TLS Inspector and HTTP Tester when that screen is already open.
 - The home-screen widget cleans the provider, network number and country text from the public IP
   lookup before showing it.
