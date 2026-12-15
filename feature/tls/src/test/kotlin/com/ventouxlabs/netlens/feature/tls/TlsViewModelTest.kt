@@ -55,6 +55,18 @@ class TlsViewModelTest {
     }
 
     @Test
+    fun `reset drops a running inspection so its result cannot land under a new address`() = runTest {
+        fakeInspector.result = TlsInspectResult("example.com", 443, "TLSv1.3", "cipher", emptyList(), namesHost = true)
+        fakeInspector.enableSuspend()
+        viewModel.inspect("example.com")
+
+        viewModel.reset()
+        fakeInspector.resume()
+
+        assertEquals(TlsUiState.Idle, viewModel.uiState.value)
+    }
+
+    @Test
     fun `initial state is Idle`() = runTest {
         viewModel.uiState.test {
             assertEquals(TlsUiState.Idle, awaitItem())

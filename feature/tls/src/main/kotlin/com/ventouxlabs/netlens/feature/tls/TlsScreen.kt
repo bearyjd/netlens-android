@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.OnNewLinkedValue
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
 import androidx.compose.ui.text.input.KeyboardType
@@ -79,6 +80,11 @@ fun TlsScreen(
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
     var host by rememberSaveable { mutableStateOf(initialHost ?: "") }
     var portText by rememberSaveable { mutableStateOf("443") }
+    OnNewLinkedValue(initialHost) { linked ->
+        host = linked
+        portText = "443"
+        viewModel.reset()
+    }
     val saved by savedTargetsViewModel.state.collectAsStateWithLifecycle()
     var showSaved by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showSaved) {
