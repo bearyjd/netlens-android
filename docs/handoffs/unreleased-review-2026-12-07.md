@@ -33,6 +33,7 @@ These merged to master after #277:
 | #301 | Cleans text from servers and devices before display, copy and share | Unreleased |
 | #302 | TLS Inspector warns when the certificate is not for the inspected name | Unreleased |
 | #304 | History shows saved mDNS scans as services | Unreleased |
+| #305 | Cleans the public IP lookup's provider and country text in the widget | Unreleased |
 
 A `v1.8.0` tag on current master would ship every change marked Unreleased above while the changelog and the
 store note call them unreleased. The maintainer has to choose one of these; neither is chosen:
@@ -88,7 +89,6 @@ None of these has been decided as blocking 1.8.0 or deferred; the maintainer dec
   placed widget (#298).
 - **Phone check for #302:** the name matching is Android's own and no test here runs it. A normal
   site must show no warning, and `wrong.host.badssl.com` must show one.
-- **The widget shows the provider name from ipinfo.io uncleaned.**
 - **Phone checks for #299, #300 and #301:** the Latency Monitor with an unresolvable name and across
   rotation; WHOIS from a trailing-dot TLS result; and copy and share from the tools #301 lists.
 - **PR #286** (Ping gap and recovery labels, feature 0091) is open and deliberately unmerged: the

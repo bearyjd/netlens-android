@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- The home-screen widget cleans the provider, network number and country text from the public IP
+  lookup before showing it.
 - History shows a saved mDNS scan as a list of services with their type and address, instead of
   fragments of the stored data.
 - TLS Inspector checks that the certificate is for the name you entered. If it is not, the chain
