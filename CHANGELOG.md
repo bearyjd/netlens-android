@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- Endpoint Monitor's detail screen no longer draws its back and check buttons under the status bar,
+  and system Back returns to the list from it.
 - A `netlens://` link now fills in TLS Inspector and HTTP Tester when that screen is already open.
 - The home-screen widget cleans the provider, network number and country text from the public IP
   lookup before showing it.
