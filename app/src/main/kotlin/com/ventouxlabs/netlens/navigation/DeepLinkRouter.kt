@@ -52,12 +52,17 @@ internal fun resolveRoute(
 ): String? {
     if (scheme != "netlens" || host != "feature") return null
     val baseRoute = path?.let { PATH_TO_ROUTE[it] } ?: return null
-    val trimmed = query?.takeIf { it.isNotEmpty() }
-    return if (trimmed != null && baseRoute in ROUTES_WITH_QUERY) {
-        "$baseRoute?query=${Uri.encode(trimmed)}"
-    } else {
-        baseRoute
-    }
+    val vetted = linkQuery(baseRoute, query)
+    return if (vetted != null) "$baseRoute?query=${Uri.encode(vetted)}" else baseRoute
+}
+
+/**
+ * The value a link may put in [route]'s input field, or null for none. Any app or web page can send
+ * one, so it is held to the same rule as a value one tool hands another.
+ */
+internal fun linkQuery(route: String, query: String?): String? {
+    if (query.isNullOrEmpty() || route !in ROUTES_WITH_QUERY) return null
+    return ToolQuery.sanitize(route, query).ifEmpty { null }
 }
 
 fun Intent.resolveDeepLinkRoute(): String? {
