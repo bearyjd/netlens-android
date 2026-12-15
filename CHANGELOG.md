@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- The private-address check now refuses `0.0.0.0` and `::`, which reach the phone itself.
 - HTTP Tester and Endpoint Monitor's "check now" no longer refuse a public address as private. The
   name lookup ran on the main thread, where Android does not allow it.
 - A `netlens://` link from another app can no longer fill a host or URL field with a misleading

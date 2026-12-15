@@ -61,6 +61,14 @@ class SsrfGuardTest {
     }
 
     @Test
+    fun `the unspecified addresses are blocked`() {
+        for (host in listOf("0.0.0.0", "::", "[::]", "::ffff:0.0.0.0")) {
+            assertTrue(SsrfGuard.isPrivateOrLoopback(host), host)
+            assertNull(SsrfGuard.resolveIfPublic(host), host)
+        }
+    }
+
+    @Test
     fun `resolveIfPublic returns null for localhost`() {
         assertNull(SsrfGuard.resolveIfPublic("localhost"))
     }
