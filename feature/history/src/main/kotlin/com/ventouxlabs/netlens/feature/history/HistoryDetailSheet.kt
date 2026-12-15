@@ -307,26 +307,24 @@ private fun HttpTestDetail(entry: com.ventouxlabs.netlens.core.data.model.HttpTe
 private fun MdnsDetail(entry: com.ventouxlabs.netlens.core.data.model.MdnsHistoryEntry) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         DetailRow("Services Found", entry.serviceCount.toString())
-        if (entry.servicesJson.isNotBlank() && entry.servicesJson != "[]") {
+        val services = savedServices(entry.servicesJson)
+        if (services.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             Text(
                 "Services",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            val services = try {
-                kotlinx.serialization.json.Json.decodeFromString<List<String>>(entry.servicesJson)
-            } catch (_: Exception) {
-                entry.servicesJson.removeSurrounding("[", "]")
-                    .split(",")
-                    .map { it.trim().removeSurrounding("\"") }
-            }
             services.forEach { service ->
-                Text(
-                    service,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
-                )
+                Column {
+                    Text(service.name, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        service.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

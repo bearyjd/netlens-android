@@ -32,6 +32,7 @@ These merged to master after #277:
 | #300 | Trailing-dot names in TLS Inspector and at the length limit; survey names not split mid-character | Unreleased |
 | #301 | Cleans text from servers and devices before display, copy and share | Unreleased |
 | #302 | TLS Inspector warns when the certificate is not for the inspected name | Unreleased |
+| #304 | History shows saved mDNS scans as services | Unreleased |
 
 A `v1.8.0` tag on current master would ship every change marked Unreleased above while the changelog and the
 store note call them unreleased. The maintainer has to choose one of these; neither is chosen:

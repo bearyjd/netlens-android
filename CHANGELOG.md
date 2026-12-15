@@ -28,6 +28,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- History shows a saved mDNS scan as a list of services with their type and address, instead of
+  fragments of the stored data.
 - TLS Inspector checks that the certificate is for the name you entered. If it is not, the chain
   is still shown with a warning, which Copy and Share include, and History does not record it as
   valid. Before, only the chain was checked. Not yet tried on a phone.
