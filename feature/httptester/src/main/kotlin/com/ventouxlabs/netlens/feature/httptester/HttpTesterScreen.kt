@@ -102,6 +102,7 @@ fun HttpTesterScreen(
             state = state,
             onSendRequest = viewModel::sendRequest,
             initialUrl = initialUrl,
+            onLinkedUrl = viewModel::reset,
             modifier = Modifier.padding(innerPadding),
         )
     }
@@ -113,6 +114,7 @@ private fun HttpTesterContent(
     state: HttpTesterUiState,
     onSendRequest: (HttpRequestConfig) -> Unit,
     initialUrl: String? = null,
+    onLinkedUrl: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var url by rememberSaveable { mutableStateOf(initialUrl ?: "") }
@@ -132,6 +134,7 @@ private fun HttpTesterContent(
         headerValues.clear()
         headerValues.add("")
         headersExpanded = false
+        onLinkedUrl()
     }
 
     val isLoading = state is HttpTesterUiState.Loading

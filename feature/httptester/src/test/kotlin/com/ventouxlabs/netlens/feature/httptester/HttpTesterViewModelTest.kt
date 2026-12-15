@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.feature.httptester
 
 import app.cash.turbine.test
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test
 import com.ventouxlabs.netlens.core.data.dao.HttpTesterHistoryDao
 import com.ventouxlabs.netlens.core.data.model.HttpTesterHistoryEntry
 import com.ventouxlabs.netlens.feature.httptester.engine.FakeHttpRequester
+import com.ventouxlabs.netlens.feature.httptester.engine.HttpRequester
 import com.ventouxlabs.netlens.feature.httptester.model.HttpMethod
 import com.ventouxlabs.netlens.feature.httptester.model.HttpRequestConfig
 import com.ventouxlabs.netlens.feature.httptester.model.HttpResponseResult
@@ -75,6 +77,22 @@ class HttpTesterViewModelTest {
         viewModel.sendRequest(testConfig)
 
         assertEquals(10L, fakeHistoryDao.inserted.single().responseSize)
+    }
+
+    @Test
+    fun `reset drops a running request so its response cannot land under a new URL`() = runTest {
+        val response = CompletableDeferred<HttpResponseResult>()
+        val waiting = object : HttpRequester {
+            override suspend fun execute(config: HttpRequestConfig) = response.await()
+        }
+        val model = HttpTesterViewModel(waiting, fakeHistoryDao)
+        model.sendRequest(testConfig)
+
+        model.reset()
+        response.complete(testResponse)
+
+        assertEquals(HttpTesterUiState.Idle, model.state.value)
+        assertTrue(fakeHistoryDao.inserted.isEmpty())
     }
 
     @Test

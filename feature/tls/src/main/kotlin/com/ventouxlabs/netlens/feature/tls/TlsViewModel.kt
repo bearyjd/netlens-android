@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +25,8 @@ class TlsViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<TlsUiState>(TlsUiState.Idle)
     val uiState: StateFlow<TlsUiState> = _uiState.asStateFlow()
+
+    private var inspection: Job? = null
 
     fun buildExportText(): String {
         val sb = StringBuilder()
@@ -53,8 +56,15 @@ class TlsViewModel @Inject constructor(
         return true
     }
 
+    /** Drops the result and any running inspection, for when the address changes under the screen. */
+    fun reset() {
+        inspection?.cancel()
+        _uiState.value = TlsUiState.Idle
+    }
+
     fun inspect(host: String, port: Int = 443) {
-        viewModelScope.launch {
+        inspection?.cancel()
+        inspection = viewModelScope.launch {
             _uiState.value = TlsUiState.Loading
             try {
                 val result = inspector.inspect(host, port).flattened()

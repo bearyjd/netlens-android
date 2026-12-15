@@ -83,6 +83,7 @@ fun TlsScreen(
     OnNewLinkedValue(initialHost) { linked ->
         host = linked
         portText = "443"
+        viewModel.reset()
     }
     val saved by savedTargetsViewModel.state.collectAsStateWithLifecycle()
     var showSaved by rememberSaveable { mutableStateOf(false) }

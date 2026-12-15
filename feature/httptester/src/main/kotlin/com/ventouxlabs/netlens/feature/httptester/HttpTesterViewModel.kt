@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.data.dao.HttpTesterHistoryDao
 import com.ventouxlabs.netlens.core.data.model.HttpTesterHistoryEntry
@@ -26,6 +27,8 @@ class HttpTesterViewModel @Inject constructor(
     private val _state = MutableStateFlow<HttpTesterUiState>(HttpTesterUiState.Idle)
     val state: StateFlow<HttpTesterUiState> = _state.asStateFlow()
 
+    private var request: Job? = null
+
     fun buildExportText(): String {
         val sb = StringBuilder()
         val current = _state.value
@@ -43,10 +46,17 @@ class HttpTesterViewModel @Inject constructor(
         return sb.toString().trimEnd()
     }
 
+    /** Drops the response and stops waiting for one, for when the URL changes under the screen. */
+    fun reset() {
+        request?.cancel()
+        _state.value = HttpTesterUiState.Idle
+    }
+
     fun sendRequest(config: HttpRequestConfig) {
+        request?.cancel()
         _state.value = HttpTesterUiState.Loading
 
-        viewModelScope.launch {
+        request = viewModelScope.launch {
             try {
                 val result = httpRequester.execute(config)
                 _state.value = HttpTesterUiState.Success(
