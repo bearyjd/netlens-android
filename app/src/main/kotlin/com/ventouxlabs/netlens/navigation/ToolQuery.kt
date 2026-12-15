@@ -34,6 +34,8 @@ object ToolQuery {
     private fun sanitizeUrl(url: String): String {
         val schemeEnd = url.indexOf("://")
         if (schemeEnd <= 0) return ""
+        // Hidden characters can reorder or break what the field shows, wherever in the URL they sit.
+        if (url.any { it.isHidden() }) return ""
         val scheme = url.substring(0, schemeEnd)
         if (scheme != "http" && scheme != "https") return ""
 
@@ -60,6 +62,10 @@ object ToolQuery {
         val safeAuthority = HostName.toAuthority(hostPart) ?: return ""
         return "$scheme://$safeAuthority$port$rest"
     }
+
+    private fun Char.isHidden(): Boolean =
+        isISOControl() || category == CharCategory.FORMAT ||
+            category == CharCategory.LINE_SEPARATOR || category == CharCategory.PARAGRAPH_SEPARATOR
 
     /**
      * `:` followed by 1-5 digits inside the TCP range.

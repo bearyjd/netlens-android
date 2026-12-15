@@ -97,6 +97,21 @@ class DeepLinkRouterTest {
     }
 
     @Test
+    fun `a link cannot put a misleading address in a field`() {
+        assertNull(linkQuery("httptester", "http://192.168.1.1@evil.example"))
+        assertNull(linkQuery("ping", "192.168.1.1@evil.example"))
+        assertEquals("httptester", resolveRoute("netlens", "feature", "httptester", "http://192.168.1.1@evil.example"))
+    }
+
+    @Test
+    fun `the values widget links carry still arrive`() {
+        assertEquals("192.168.1.10", linkQuery("ping", "192.168.1.10"))
+        assertEquals("192.168.1.10", linkQuery("lanscan", "192.168.1.10"))
+        assertEquals("1.1.1.1", linkQuery("dns", "1.1.1.1"))
+        assertEquals("https://example.com/a?b=1", linkQuery("httptester", "https://example.com/a?b=1"))
+    }
+
+    @Test
     fun `resolveRoute maps settings`() {
         assertEquals(ToolDestination.Settings.route, resolveRoute("netlens", "feature", "settings"))
     }
