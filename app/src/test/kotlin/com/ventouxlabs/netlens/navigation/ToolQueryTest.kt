@@ -89,4 +89,11 @@ class ToolQueryTest {
         assertEquals("192.168.1.0/24", ToolQuery.sanitize("lanscan", "192.168.1.0/24"))
         assertEquals("living room tv", ToolQuery.sanitize("devices", "living room tv"))
     }
+
+    @Test
+    fun `a URL carrying hidden characters is dropped`() {
+        for (hidden in listOf("\u202E", "\u2028", "\n", "\u200B")) {
+            assertEquals("", ToolQuery.sanitize("httptester", "http://evil.example/${hidden}gpj.exe"))
+        }
+    }
 }

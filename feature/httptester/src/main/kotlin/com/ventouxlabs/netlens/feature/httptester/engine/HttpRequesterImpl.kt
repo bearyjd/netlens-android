@@ -26,12 +26,16 @@ import kotlinx.coroutines.withContext
 
 class HttpRequesterImpl private constructor(
     private val client: HttpClient,
+    private val isBlockedHost: (String) -> Boolean = SsrfGuard::isPrivateOrLoopback,
 ) : HttpRequester, Closeable {
 
     @Inject constructor() : this(HttpClient(CIO) { configureSecureDefaults() })
 
     /** Visible for testing: allows swapping in a [io.ktor.client.engine.mock.MockEngine]. */
     internal constructor(engine: HttpClientEngine) : this(HttpClient(engine) { configureSecureDefaults() })
+
+    internal constructor(engine: HttpClientEngine, isBlockedHost: (String) -> Boolean) :
+        this(HttpClient(engine) { configureSecureDefaults() }, isBlockedHost)
 
     override suspend fun execute(config: HttpRequestConfig): HttpResponseResult {
         val url = config.url.trim()
@@ -48,7 +52,9 @@ class HttpRequesterImpl private constructor(
         // between this check and connect is not fully closed. True per-request IP pinning
         // is not exposed by CIO in Ktor 3.0.3 without swapping the engine, which is out of
         // scope here; the any-record-private rejection above is the mitigation.
-        require(!SsrfGuard.isPrivateOrLoopback(host)) {
+        // The guard resolves the name. Android refuses a lookup on the main thread, and the guard
+        // reads any failed lookup as a blocked host.
+        require(!withContext(Dispatchers.IO) { isBlockedHost(host) }) {
             "Requests to private or loopback network addresses are not allowed"
         }
 

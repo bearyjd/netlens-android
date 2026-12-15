@@ -30,6 +30,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Endpoint Monitor's detail screen no longer draws its back and check buttons under the status bar,
   and system Back returns to the list from it.
+- HTTP Tester and Endpoint Monitor's "check now" no longer refuse a public address as private. The
+  name lookup ran on the main thread, where Android does not allow it.
+- A `netlens://` link from another app can no longer fill a host or URL field with a misleading
+  address, such as `http://192.168.1.1@evil.example`, and a malformed link no longer crashes the app.
 - A `netlens://` link now fills in TLS Inspector and HTTP Tester when that screen is already open.
 - The home-screen widget cleans the provider, network number and country text from the public IP
   lookup before showing it.
