@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   Network names in that text are kept to one line, so a crafted name cannot add rows.
 
 ### Fixed
+- The private-address check now refuses `0.0.0.0` and `::`, which reach the phone itself.
 - A `netlens://` link now fills in TLS Inspector and HTTP Tester when that screen is already open.
 - The home-screen widget cleans the provider, network number and country text from the public IP
   lookup before showing it.

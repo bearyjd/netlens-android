@@ -42,6 +42,8 @@ object SsrfGuard {
 
     internal fun isBlockedAddress(addr: InetAddress): Boolean =
         addr.isLoopbackAddress ||
+            // 0.0.0.0 and :: reach the phone itself on Linux.
+            addr.isAnyLocalAddress ||
             addr.isLinkLocalAddress ||
             addr.isSiteLocalAddress ||
             isUniqueLocal(addr)
