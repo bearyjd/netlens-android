@@ -46,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.OnNewLinkedValue
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -121,6 +122,17 @@ private fun HttpTesterContent(
     val headerValues = remember { mutableStateListOf("") }
     var headersExpanded by rememberSaveable { mutableStateOf(false) }
     var responseHeadersExpanded by rememberSaveable { mutableStateOf(false) }
+    // A link can come from anywhere, so headers and a body typed for another address do not follow it.
+    OnNewLinkedValue(initialUrl) { linked ->
+        url = linked
+        selectedMethod = HttpMethod.GET
+        body = ""
+        headerKeys.clear()
+        headerKeys.add("")
+        headerValues.clear()
+        headerValues.add("")
+        headersExpanded = false
+    }
 
     val isLoading = state is HttpTesterUiState.Loading
     val showBody = selectedMethod in listOf(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH)
