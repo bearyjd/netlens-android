@@ -30,6 +30,7 @@ Each rename is a genuinely different Android package as far as installs/updates 
 - `ipwho.is` — Traceroute hop geolocation
 - `api.abuseipdb.com` — IP reputation lookup, requires the user to supply their own API key
 - `speed.cloudflare.com` — Speed Test tool
+- `www.google.com:443` — Connection Diagnosis, only when the user taps **Run endpoint check**: a DNS lookup on the default network and a TLS handshake, with no HTTP request
 
 All other tools (ping, port scan, HTTP tester, etc.) operate on user-supplied hosts or the local network. Defaults the user can change: DNS Lookup queries Google Public DNS (`8.8.8.8`) and the latency monitor pings `1.1.1.1`. WHOIS queries `whois.iana.org` and the registry server it refers to. The widget also opens a TCP connection to `8.8.8.8:53` on each scheduled refresh to measure latency, without needing the ipinfo consent.
 
