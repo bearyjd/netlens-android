@@ -50,6 +50,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   the latency chart, and all three timeout labels ("timeout", "inferred timeout" and "no reply seen,
   send not confirmed") use the text font instead of the monospace one. A continuous run left paused
   for an hour now ends, is saved to History, and says it stayed paused.
+- Traceroute's measuring rounds no longer count a reply faster than one millisecond (`time<1 ms`)
+  or one with a decimal comma as lost, which had overstated loss. A hop with a link-local IPv6
+  address (`fe80::`) is no longer pinged, since it showed 100% loss, and says it was not measured.
 - Endpoint Monitor's detail screen no longer draws its back and check buttons under the status bar,
   and system Back returns to the list from it.
 - The private-address check now refuses `0.0.0.0` and `::`, which reach the phone itself.

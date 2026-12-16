@@ -165,17 +165,19 @@ class SsdpScannerTest {
             } catch (_: Exception) {
             }
         }.apply { isDaemon = true; start() }
+        var conn: java.net.HttpURLConnection? = null
         try {
-            val conn = SsdpScannerImpl.openDescriptionConnection("http://127.0.0.1:${redirector.localPort}/desc.xml")
+            conn = SsdpScannerImpl.openDescriptionConnection("http://127.0.0.1:${redirector.localPort}/desc.xml")
             assertEquals(false, conn.instanceFollowRedirects)
             assertEquals(302, conn.responseCode)
-            conn.disconnect()
             server.join(2000)
             // A followed redirect would have connected to the target; nothing is waiting in its backlog.
             target.soTimeout = 300
             val followed = try { target.accept().close(); true } catch (_: java.net.SocketTimeoutException) { false }
             assertEquals(false, followed)
         } finally {
+            runCatching { conn?.inputStream?.close() }
+            conn?.disconnect()
             redirector.close()
             target.close()
         }

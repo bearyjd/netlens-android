@@ -181,7 +181,7 @@ class DeviceDiscoveryPipelineImpl @Inject constructor(
     internal companion object {
         private const val LOG_TAG = "LanScan"
 
-        /** True when [ip] is an IPv4 literal inside [subnet]/[prefixLength]; anything else (IPv6, hostnames, junk) is outside. */
+        /** True when [ip] is an ASCII dotted-quad IPv4 literal inside [subnet]/[prefixLength]; anything else (IPv6, hostnames, non-ASCII digits, junk) is outside. */
         internal fun isInSubnet(ip: String, subnet: String, prefixLength: Int): Boolean {
             fun toLong(value: String): Long? {
                 val parts = value.split(".")

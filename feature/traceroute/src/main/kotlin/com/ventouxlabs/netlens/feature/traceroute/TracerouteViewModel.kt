@@ -33,6 +33,7 @@ import com.ventouxlabs.netlens.feature.traceroute.engine.AnomalyDetector
 import com.ventouxlabs.netlens.feature.traceroute.engine.HopGeolocator
 import com.ventouxlabs.netlens.feature.traceroute.engine.PingFailedException
 import com.ventouxlabs.netlens.feature.traceroute.engine.Tracer
+import com.ventouxlabs.netlens.feature.traceroute.engine.isLinkLocalIpv6
 import com.ventouxlabs.netlens.feature.traceroute.model.HopStats
 import com.ventouxlabs.netlens.feature.traceroute.model.MAX_ROUNDS
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
@@ -184,7 +185,8 @@ class TracerouteViewModel @Inject constructor(
         val current = _state.value
         val host = current.completedHost ?: return
         if (current.isBusy || current.isMeasuring || current.rounds >= MAX_ROUNDS) return
-        val addresses = current.hops.mapNotNull { it.ip }.distinct()
+        // A link-local IPv6 address needs its interface scope to be pinged, so it is not measured.
+        val addresses = current.hops.mapNotNull { it.ip }.filterNot(::isLinkLocalIpv6).distinct()
         if (addresses.isEmpty()) return
 
         _state.update { it.copy(isMeasuring = true) }
@@ -211,6 +213,7 @@ class TracerouteViewModel @Inject constructor(
                     state.copy(
                         hops = state.hops.map { hop ->
                             val address = hop.ip ?: return@map hop
+                            if (address !in samples) return@map hop
                             hop.copy(stats = (hop.stats ?: HopStats()).withSample(samples[address]))
                         },
                         rounds = state.rounds + 1,
