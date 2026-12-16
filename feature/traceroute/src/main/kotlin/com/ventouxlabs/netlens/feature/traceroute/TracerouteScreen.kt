@@ -61,6 +61,9 @@ import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
 import com.ventouxlabs.netlens.feature.traceroute.model.HopAnomaly
+import com.ventouxlabs.netlens.feature.traceroute.model.HopStats
+import com.ventouxlabs.netlens.feature.traceroute.model.MAX_ROUNDS
+import java.util.Locale
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
 
@@ -146,6 +149,7 @@ fun TracerouteScreen(
             onHostChange = viewModel::onHostChange,
             onStartTrace = viewModel::startTrace,
             onStopTrace = viewModel::stopTrace,
+            onMeasure = viewModel::measureHops,
             onNavigateToTool = onNavigateToTool,
             modifier = Modifier.padding(innerPadding),
         )
@@ -162,6 +166,7 @@ internal fun TracerouteContent(
     onStopTrace: () -> Unit,
     onNavigateToTool: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    onMeasure: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val maxRtt = state.hops.maxOfOrNull { it.rttMs.firstOrNull() ?: 0f } ?: 1f
@@ -210,7 +215,7 @@ internal fun TracerouteContent(
         ) {
             Button(
                 onClick = { onStartTrace(state.host) },
-                enabled = state.host.isNotBlank() && !state.isTracing,
+                enabled = state.host.isNotBlank() && !state.isTracing && !state.isMeasuring,
                 modifier = Modifier.weight(1f),
             ) {
                 Text(stringResource(R.string.traceroute_button_trace))
@@ -229,6 +234,37 @@ internal fun TracerouteContent(
         if (state.isTracing) {
             Spacer(modifier = Modifier.height(8.dp))
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        }
+
+        if (state.completedHost != null && state.hops.isNotEmpty() && !state.vpnAnswering) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = onMeasure,
+                enabled = !state.isBusy && !state.isMeasuring && state.rounds < MAX_ROUNDS,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.traceroute_button_measure))
+            }
+            if (state.isMeasuring) {
+                Spacer(modifier = Modifier.height(4.dp))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            if (state.isMeasuring || state.rounds > 0) {
+                Text(
+                    text = if (state.isMeasuring) {
+                        stringResource(R.string.traceroute_measure_progress, state.rounds + 1, MAX_ROUNDS)
+                    } else {
+                        stringResource(R.string.traceroute_measure_rounds, state.rounds, MAX_ROUNDS)
+                    },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.traceroute_measure_note),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         if (state.isGeoLoading) {
@@ -349,6 +385,7 @@ private fun HopRow(
                                     color = MaterialTheme.colorScheme.error,
                                 )
                             }
+                            hop.stats?.let { stats -> HopStatsText(stats) }
                             hop.location?.let { loc ->
                                 val locationText = listOfNotNull(
                                     loc.city.ifEmpty { null },
@@ -432,6 +469,33 @@ private fun HopRow(
             }
         }
     }
+}
+
+@Composable
+private fun HopStatsText(stats: HopStats) {
+    val style = MaterialTheme.typography.labelSmall
+    Text(
+        text = stringResource(R.string.traceroute_hop_stats, stats.sent, stats.received, stats.lossPercent),
+        style = style,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val min = stats.minMs
+    val avg = stats.avgMs
+    val max = stats.maxMs
+    Text(
+        text = if (min == null || avg == null || max == null) {
+            stringResource(R.string.traceroute_hop_stats_no_reply)
+        } else {
+            stringResource(
+                R.string.traceroute_hop_stats_times,
+                "%.1f".format(Locale.ROOT, min),
+                "%.1f".format(Locale.ROOT, avg),
+                "%.1f".format(Locale.ROOT, max),
+            )
+        },
+        style = style,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

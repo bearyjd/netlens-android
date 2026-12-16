@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.traceroute.model
 
+const val MAX_ROUNDS = 10
+
 data class TracerouteUiState(
     val host: String = "",
     val hops: List<TracerouteHop> = emptyList(),
@@ -14,4 +16,7 @@ data class TracerouteUiState(
     val completedHost: String? = null,
     /** True until a run has fully ended, including its lookups, checks and History write. */
     val isBusy: Boolean = false,
+    /** Measuring rounds finished for the trace on screen. */
+    val rounds: Int = 0,
+    val isMeasuring: Boolean = false,
 )

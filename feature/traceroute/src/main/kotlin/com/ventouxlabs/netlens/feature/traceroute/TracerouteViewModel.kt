@@ -16,10 +16,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
+import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.fakesPingReplies
@@ -27,10 +33,13 @@ import com.ventouxlabs.netlens.feature.traceroute.engine.AnomalyDetector
 import com.ventouxlabs.netlens.feature.traceroute.engine.HopGeolocator
 import com.ventouxlabs.netlens.feature.traceroute.engine.PingFailedException
 import com.ventouxlabs.netlens.feature.traceroute.engine.Tracer
+import com.ventouxlabs.netlens.feature.traceroute.model.HopStats
+import com.ventouxlabs.netlens.feature.traceroute.model.MAX_ROUNDS
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
@@ -89,6 +98,8 @@ class TracerouteViewModel @Inject constructor(
                 pingFailed = false,
                 vpnAnswering = false,
                 completedHost = null,
+                rounds = 0,
+                isMeasuring = false,
             )
         }
 
@@ -156,7 +167,54 @@ class TracerouteViewModel @Inject constructor(
 
     fun stopTrace() {
         traceJob?.cancel()
-        _state.update { it.copy(isTracing = false) }
+        _state.update { it.copy(isTracing = false, isMeasuring = false) }
+    }
+
+    /**
+     * One more round of statistics: each hop address found by the finished trace is pinged
+     * directly, once. The numbers time an echo to that router, not the trace's own probe, and a
+     * router may ignore or rate-limit pings. A VPN that comes up during the round discards it.
+     */
+    fun measureHops() {
+        val current = _state.value
+        val host = current.completedHost ?: return
+        if (current.isBusy || current.isMeasuring || current.rounds >= MAX_ROUNDS) return
+        val addresses = current.hops.mapNotNull { it.ip }.distinct()
+        if (addresses.isEmpty()) return
+
+        _state.update { it.copy(isMeasuring = true) }
+        val run = ++currentRun
+        traceJob = viewModelScope.launch {
+            try {
+                if (answeredByVpn(host)) {
+                    discardForVpn()
+                    return@launch
+                }
+                val samples = coroutineScope {
+                    val limit = Semaphore(MEASURE_PARALLELISM)
+                    addresses.map { address ->
+                        async { limit.withPermit { address to tracer.roundTrip(address) } }
+                    }.awaitAll().toMap()
+                }
+                // A VPN that came up meanwhile answers these pings itself.
+                if (answeredByVpn(host)) {
+                    discardForVpn()
+                    return@launch
+                }
+                if (run != currentRun) return@launch
+                _state.update { state ->
+                    state.copy(
+                        hops = state.hops.map { hop ->
+                            val address = hop.ip ?: return@map hop
+                            hop.copy(stats = (hop.stats ?: HopStats()).withSample(samples[address]))
+                        },
+                        rounds = state.rounds + 1,
+                    )
+                }
+            } finally {
+                if (run == currentRun) _state.update { it.copy(isMeasuring = false) }
+            }
+        }
     }
 
     /**
@@ -166,6 +224,11 @@ class TracerouteViewModel @Inject constructor(
     private suspend fun answeredByVpn(host: String): Boolean =
         interceptionDetector.isIntercepted(host) ||
             interceptionDetector.fakesPingReplies(host, tracer::replies)
+
+    private fun discardForVpn() {
+        showVpnAnswering()
+        _state.update { it.copy(completedHost = null, rounds = 0) }
+    }
 
     private fun showVpnAnswering() {
         _state.update { it.copy(isTracing = false, hops = emptyList(), vpnAnswering = true) }
@@ -233,13 +296,25 @@ class TracerouteViewModel @Inject constructor(
                     " ⚠ " + hop.anomalies.joinToString(", ") { it.name }
                 } else ""
                 val unreachable = if (hop.isUnreachable) "destination unreachable" else ""
-                sb.appendLine("${hop.hopNumber}  ${hop.ip ?: "*"}  $rtt$unreachable$loc$anomaly")
+                sb.appendLine("${hop.hopNumber}  ${DisplayText.flatten(hop.ip) ?: "*"}  $rtt$unreachable$loc$anomaly")
+                hop.stats?.let { sb.appendLine("    ${statsLine(it)}") }
             }
         }
         return sb.toString().trimEnd()
     }
 
+    private fun statsLine(stats: HopStats): String {
+        val times = if (stats.received == 0) {
+            "no reply"
+        } else {
+            "min/avg/max %.1f/%.1f/%.1f ms".format(Locale.ROOT, stats.minMs, stats.avgMs, stats.maxMs)
+        }
+        return "echo to this address: sent ${stats.sent}, received ${stats.received}, " +
+            "loss ${stats.lossPercent}%, $times"
+    }
+
     private companion object {
+        const val MEASURE_PARALLELISM = 4
         const val OPENED_TARGET = "opened_traceroute_target"
     }
 }

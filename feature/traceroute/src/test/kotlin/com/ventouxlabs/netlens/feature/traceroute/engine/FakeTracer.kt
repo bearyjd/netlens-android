@@ -20,6 +20,21 @@ class FakeTracer : Tracer {
     /** Addresses pinged outside a trace. */
     val pingedAddresses = mutableListOf<String>()
 
+    /** Round trips handed out per address, one per call; an address with none left gets no answer. */
+    val roundTrips = mutableMapOf<String, ArrayDeque<Float?>>()
+
+    /** Addresses pinged for statistics, in call order. */
+    val measuredAddresses = mutableListOf<String>()
+
+    /** Runs as each statistics ping starts. */
+    var onRoundTrip: () -> Unit = {}
+
+    override suspend fun roundTrip(address: String): Float? {
+        measuredAddresses.add(address)
+        onRoundTrip()
+        return roundTrips[address]?.removeFirstOrNull()
+    }
+
     override suspend fun replies(address: String): Boolean {
         pingedAddresses.add(address)
         return address in answering

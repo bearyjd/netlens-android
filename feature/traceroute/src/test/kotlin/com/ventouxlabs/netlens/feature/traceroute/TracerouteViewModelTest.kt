@@ -28,6 +28,7 @@ import com.ventouxlabs.netlens.feature.traceroute.engine.FakeTracer
 import com.ventouxlabs.netlens.feature.traceroute.engine.HopGeolocator
 import com.ventouxlabs.netlens.feature.traceroute.engine.PingFailedException
 import com.ventouxlabs.netlens.feature.traceroute.model.HopLocation
+import com.ventouxlabs.netlens.feature.traceroute.model.MAX_ROUNDS
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
 import kotlinx.coroutines.flow.Flow
@@ -524,6 +525,142 @@ class TracerouteViewModelTest {
 
         assertFalse(viewModel.state.value.vpnAnswering)
         assertEquals(1, viewModel.state.value.hops.size)
+    }
+
+    private val routerHop = TracerouteHop(hopNumber = 1, ip = "192.0.2.1")
+
+    private fun traced() {
+        fakeTracer.hops = listOf(routerHop, TracerouteHop(hopNumber = 2, isTimeout = true), arrival)
+        viewModel.startTrace("example.com")
+    }
+
+    @Test
+    fun `a round pings each hop address once and adds statistics`() = runTest {
+        traced()
+        fakeTracer.roundTrips["192.0.2.1"] = ArrayDeque(listOf(4f, null))
+        fakeTracer.roundTrips["93.184.216.34"] = ArrayDeque(listOf(20f, 30f))
+
+        viewModel.measureHops()
+        viewModel.measureHops()
+
+        val state = viewModel.state.value
+        assertEquals(2, state.rounds)
+        assertFalse(state.isMeasuring)
+        assertEquals(
+            setOf("192.0.2.1", "93.184.216.34"),
+            fakeTracer.measuredAddresses.toSet(),
+        )
+        assertEquals(4, fakeTracer.measuredAddresses.size)
+        val router = state.hops[0].stats!!
+        assertEquals(2, router.sent)
+        assertEquals(1, router.received)
+        assertEquals(50, router.lossPercent)
+        assertNull(state.hops[1].stats)
+        assertEquals(25f, state.hops[2].stats!!.avgMs)
+    }
+
+    @Test
+    fun `an address repeated in the path is pinged once per round`() = runTest {
+        fakeTracer.hops = listOf(routerHop, routerHop.copy(hopNumber = 2), arrival)
+        viewModel.startTrace("example.com")
+        fakeTracer.roundTrips["192.0.2.1"] = ArrayDeque(listOf(4f))
+
+        viewModel.measureHops()
+
+        assertEquals(1, fakeTracer.measuredAddresses.count { it == "192.0.2.1" })
+        assertEquals(1, viewModel.state.value.hops[0].stats!!.received)
+        assertEquals(1, viewModel.state.value.hops[1].stats!!.received)
+    }
+
+    @Test
+    fun `rounds stop at the limit`() = runTest {
+        traced()
+
+        repeat(MAX_ROUNDS + 3) { viewModel.measureHops() }
+
+        assertEquals(MAX_ROUNDS, viewModel.state.value.rounds)
+        assertEquals(MAX_ROUNDS * 2, fakeTracer.measuredAddresses.size)
+    }
+
+    @Test
+    fun `nothing is measured before a trace has finished`() = runTest {
+        viewModel.measureHops()
+
+        assertTrue(fakeTracer.measuredAddresses.isEmpty())
+        assertEquals(0, viewModel.state.value.rounds)
+    }
+
+    @Test
+    fun `a VPN that appears during a round discards the hops and the round`() = runTest {
+        traced()
+        fakeTracer.roundTrips["192.0.2.1"] = ArrayDeque(listOf(4f))
+        fakeTracer.onRoundTrip = { detector.intercepted = true }
+
+        viewModel.measureHops()
+
+        val state = viewModel.state.value
+        assertTrue(state.vpnAnswering)
+        assertTrue(state.hops.isEmpty())
+        assertEquals(0, state.rounds)
+        assertNull(state.completedHost)
+        assertFalse(state.isMeasuring)
+    }
+
+    @Test
+    fun `a VPN that is already up stops a round before any ping`() = runTest {
+        traced()
+        detector.intercepted = true
+
+        viewModel.measureHops()
+
+        assertTrue(fakeTracer.measuredAddresses.isEmpty())
+        assertTrue(viewModel.state.value.vpnAnswering)
+    }
+
+    @Test
+    fun `stopping ends a round without adding its statistics`() = runTest {
+        traced()
+        val gate = CompletableDeferred<Unit>()
+        detector.gate = gate
+
+        viewModel.measureHops()
+        assertTrue(viewModel.state.value.isMeasuring)
+        viewModel.stopTrace()
+        gate.complete(Unit)
+
+        assertFalse(viewModel.state.value.isMeasuring)
+        assertEquals(0, viewModel.state.value.rounds)
+        assertNull(viewModel.state.value.hops[0].stats)
+    }
+
+    @Test
+    fun `a new trace clears the statistics and rounds`() = runTest {
+        traced()
+        viewModel.measureHops()
+
+        viewModel.startTrace("example.com")
+
+        assertEquals(0, viewModel.state.value.rounds)
+        assertNull(viewModel.state.value.hops[0].stats)
+    }
+
+    @Test
+    fun `copied text carries the statistics and says they time the address`() = runTest {
+        traced()
+        fakeTracer.roundTrips["192.0.2.1"] = ArrayDeque(listOf(4f))
+        viewModel.measureHops()
+
+        val text = viewModel.buildExportText()
+
+        assertTrue(text.contains("echo to this address: sent 1, received 1, loss 0%, min/avg/max 4.0/4.0/4.0 ms"), text)
+    }
+
+    @Test
+    fun `a hop that never answers is exported as no reply`() = runTest {
+        traced()
+        viewModel.measureHops()
+
+        assertTrue(viewModel.buildExportText().contains("sent 1, received 0, loss 100%, no reply"))
     }
 }
 
