@@ -28,7 +28,7 @@ signed, released or submitted to another project. No change below has run on a p
 
 - **#286, ping gaps:** [decision 0091](../etat-major/decisions/0091-ping-gap-recovery-evidence.md)
   postponed it, but you then decided to ship it; the record is now adopted and the branch has master merged in; merged on the user's decision after review; see PR #286.
-- **Outage context:** needs a provider decision.
+- **Outage context:** dropped by the maintainer on December 16, 2026 (no suitable provider; see the feasibility spec).
 - **Phone checks:** #311 (Pixel Fold layout), #313 (ping output on a real device, measuring rounds),
   plus the unchanged list in the [December 14 handoff](overnight-2026-12-14.md).
 - **Release:** choosing the commit, signing, tag, F-Droid submission, the iperf license audit, the

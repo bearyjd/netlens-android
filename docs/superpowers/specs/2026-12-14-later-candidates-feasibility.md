@@ -1,6 +1,6 @@
 # Later candidates: outage context, progressive traceroute, DNS response details
 
-Status: richer DNS response details and progressive traceroute (as repeated per-hop statistics, #313) are implemented; outage context is a proposal. Written
+Status: richer DNS response details and progressive traceroute (as repeated per-hop statistics, #313) are implemented; outage context was dropped by the maintainer on December 16, 2026 and is kept below only as the record of why. Written
 December 14, 2026 against master at `b3e687b2`. Claims about NetLens come from reading that code,
 and the DNS section's "Before" describes it. Anything marked **unverified** was
 not run or not found in a primary source.
@@ -14,7 +14,7 @@ already receives, and needs no provider decision, new dependency, permission or 
 | --- | --- | --- |
 | Richer DNS response details | None | Implemented |
 | Progressive traceroute | None; hop geolocation stays with `ipwho.is` | Fix the parser problem below first |
-| Outage context | **Required** | Blocked; no provider checked here fits as is |
+| Outage context | **Required** | Dropped on December 16, 2026; no provider checked here fits as is |
 
 ## Traceroute parser problem (affects the shipped tool)
 
@@ -146,7 +146,7 @@ It can add evidence, but no report does not mean there is no outage.
 | Individual services' status pages | A different feature: it answers "is this service down", not "is my region down", and needs a list of services to maintain. |
 | Commercial crowdsourced outage services | Not evaluated. |
 
-**Decision needed from the maintainer:** drop it, or ask IODA or Cloudflare in writing whether a
+**Decision (December 16, 2026): dropped by the maintainer.** The options were to drop it, or ask IODA or Cloudflare in writing whether a
 free and paid AGPL app may query them, and under which credential. A user-supplied Radar token,
 like the AbuseIPDB key, avoids shipping a secret but not the licence question. A NetLens proxy
 would break the privacy policy's statement that no request goes through the developer.
