@@ -27,7 +27,7 @@ signed, released or submitted to another project. No change below has run on a p
 ## Not done
 
 - **#286, ping gaps:** [decision 0091](../etat-major/decisions/0091-ping-gap-recovery-evidence.md)
-  postponed it, but you then decided to ship it; the record is now adopted and the branch has master merged in; the PR still awaits CI and merge.
+  postponed it, but you then decided to ship it; the record is now adopted and the branch has master merged in; merged on the user's decision after review; see PR #286.
 - **Outage context:** needs a provider decision.
 - **Phone checks:** #311 (Pixel Fold layout), #313 (ping output on a real device, measuring rounds),
   plus the unchanged list in the [December 14 handoff](overnight-2026-12-14.md).
