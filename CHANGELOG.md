@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - Endpoint Monitor's detail screen no longer draws its back and check buttons under the status bar,
   and system Back returns to the list from it.
+- The private-address check now refuses `0.0.0.0` and `::`, which reach the phone itself.
 - HTTP Tester and Endpoint Monitor's "check now" no longer refuse a public address as private. The
   name lookup ran on the main thread, where Android does not allow it.
 - A `netlens://` link from another app can no longer fill a host or URL field with a misleading
