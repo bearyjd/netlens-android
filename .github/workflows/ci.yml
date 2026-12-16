@@ -25,7 +25,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       # Literal control characters in a source file make git and grep treat it as BINARY. The
       # file then silently disappears from grep, from `git diff` (shown as "Bin N -> M bytes"),
@@ -131,7 +131,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       # Both flavors, matching what release.yml actually builds at tag time: gplay pulls in
       # Play Billing and security-crypto that foss does not, so the two can diverge under R8.
