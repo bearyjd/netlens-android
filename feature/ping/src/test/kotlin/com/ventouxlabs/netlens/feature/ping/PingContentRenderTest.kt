@@ -9,6 +9,8 @@ import androidx.core.app.ActivityOptionsCompat
 import app.cash.paparazzi.Paparazzi
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
+import com.ventouxlabs.netlens.feature.ping.model.PingPause
+import com.ventouxlabs.netlens.feature.ping.model.TimeoutEvidence
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
 import com.ventouxlabs.netlens.feature.ping.model.PingSummary
 import com.ventouxlabs.netlens.feature.ping.model.PingUiState
@@ -53,6 +55,8 @@ class PingContentRenderTest {
                 onCountChanged = {},
                 onStartPing = { _, _ -> },
                 onStopPing = {},
+                onPausePing = {},
+                onResumePing = {},
                 onCopyResults = {},
             )
         }
@@ -132,6 +136,28 @@ class PingContentRenderTest {
     @Test
     fun `a run a VPN answered earlier renders`() {
         render(PingUiState(host = "192.168.1.250", results = listOf(reply(1, 2f)), vpnAnsweredDuringRun = true))
+    }
+
+    @Test
+    fun `a paused run with every kind of row renders`() {
+        render(
+            PingUiState(
+                host = "example.com",
+                results = listOf(
+                    reply(1, 21f),
+                    reply(2, null).copy(evidence = TimeoutEvidence.SEQUENCE_GAP),
+                    reply(3, 22f),
+                    reply(4, null).copy(evidence = TimeoutEvidence.SILENCE),
+                    reply(1, 23f).copy(segment = 1),
+                ),
+                pauses = listOf(PingPause(segment = 0, durationMs = 12_000), PingPause(segment = 1)),
+                isPinging = true,
+                isPaused = true,
+                mode = PingMode.CONTINUOUS,
+                totalSent = 5,
+                totalReceived = 3,
+            ),
+        )
     }
 
     @Test

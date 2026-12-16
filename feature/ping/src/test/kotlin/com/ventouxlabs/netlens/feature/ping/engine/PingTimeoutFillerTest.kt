@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.feature.ping.engine
 
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
+import com.ventouxlabs.netlens.feature.ping.model.TimeoutEvidence
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -152,5 +153,33 @@ class PingTimeoutFillerTest {
     fun `watchdog timeout continues after the last row, starting at 1 on silence`() {
         assertEquals(1, PingTimeoutFiller.nextWatchdogTimeout(emptyList()).sequenceNumber)
         assertEquals(6, PingTimeoutFiller.nextWatchdogTimeout(listOf(reply(5))).sequenceNumber)
+    }
+
+    // --- evidence -----------------------------------------------------------------------------
+
+    private fun silence(seq: Int) = PingTimeoutFiller.nextWatchdogTimeout(if (seq == 1) emptyList() else listOf(reply(seq - 1)))
+
+    @Test
+    fun `watchdog and completion rows claim only silence`() {
+        assertEquals(TimeoutEvidence.SILENCE, silence(1).evidence)
+        assertEquals(
+            listOf(TimeoutEvidence.SILENCE, TimeoutEvidence.SILENCE),
+            PingTimeoutFiller.completionFill(emptyList(), expectedCount = 2).results.map { it.evidence },
+        )
+    }
+
+    @Test
+    fun `a later silence does not confirm an earlier one`() {
+        val out = PingTimeoutFiller.reconcile(listOf(silence(1)), silence(2))
+
+        assertEquals(listOf(TimeoutEvidence.SILENCE, TimeoutEvidence.SILENCE), out.results.map { it.evidence })
+    }
+
+    @Test
+    fun `ping reporting a failure replaces the silence row without counting it again`() {
+        val out = PingTimeoutFiller.reconcile(listOf(silence(1)), timeout(1))
+
+        assertEquals(listOf(timeout(1)), out.results)
+        assertEquals(0, out.sentDelta)
     }
 }

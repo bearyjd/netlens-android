@@ -41,9 +41,9 @@ was signed, released or submitted to another project.
 ## Open, for you
 
 - **#286, ping gaps (0091).** Built and green, but
-  [the decision record](../etat-major/decisions/0091-ping-gap-recovery-evidence.md) says you
-  postponed the feature. I offered it as merely "proposed", which was wrong. It now conflicts with
-  master and needs CI again after the conflicts are resolved.
+  [the decision record](../etat-major/decisions/0091-ping-gap-recovery-evidence.md) said you
+  postponed the feature. I offered it as merely "proposed", which was wrong. On 2026-12-16 you
+  decided to ship it, the record is now adopted, and the branch was merged with master.
 
 ## Not done, and why
 

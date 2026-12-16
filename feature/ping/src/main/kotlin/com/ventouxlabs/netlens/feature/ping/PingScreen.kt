@@ -49,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -72,7 +73,11 @@ import com.ventouxlabs.netlens.core.ui.withTabularFigures
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
 import com.ventouxlabs.netlens.feature.ping.model.PingResult
 import com.ventouxlabs.netlens.feature.ping.model.PingSummary
+import com.ventouxlabs.netlens.feature.ping.model.PingTimelineEntry
 import com.ventouxlabs.netlens.feature.ping.model.PingUiState
+import com.ventouxlabs.netlens.feature.ping.model.Recovery
+import com.ventouxlabs.netlens.feature.ping.model.TimeoutEvidence
+import com.ventouxlabs.netlens.feature.ping.model.pingTimeline
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -164,6 +169,8 @@ fun PingScreen(
             onCountChanged = viewModel::onCountChanged,
             onStartPing = viewModel::startPing,
             onStopPing = viewModel::stopPing,
+            onPausePing = viewModel::pausePing,
+            onResumePing = viewModel::resumePing,
             onCopyResults = {
                 ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning))
             },
@@ -183,6 +190,8 @@ internal fun PingContent(
     onCountChanged: (Int) -> Unit,
     onStartPing: (String, Int) -> Unit,
     onStopPing: () -> Unit,
+    onPausePing: () -> Unit,
+    onResumePing: () -> Unit,
     onCopyResults: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -200,9 +209,11 @@ internal fun PingContent(
         onStartPing(pendingHost, pendingCount)
     }
 
-    LaunchedEffect(state.results.size) {
-        if (state.results.isNotEmpty()) {
-            listState.animateScrollToItem(state.results.lastIndex)
+    val timeline = remember(state.results, state.pauses) { pingTimeline(state.results, state.pauses) }
+
+    LaunchedEffect(timeline.size) {
+        if (timeline.isNotEmpty()) {
+            listState.animateScrollToItem(timeline.lastIndex)
         }
     }
 
@@ -274,23 +285,33 @@ internal fun PingContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Button(
-                onClick = {
-                    if (state.mode == PingMode.CONTINUOUS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-                            != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        pendingHost = state.host
-                        pendingCount = state.selectedCount
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else {
-                        onStartPing(state.host, state.selectedCount)
-                    }
-                },
-                enabled = state.host.isNotBlank() && !state.isPinging,
-                modifier = Modifier.weight(1f),
-            ) {
-                Text(stringResource(R.string.ping_button_start))
+            if (state.isPinging && state.mode == PingMode.CONTINUOUS) {
+                // Takes the Start button's place, which can do nothing while a run is going.
+                OutlinedButton(
+                    onClick = if (state.isPaused) onResumePing else onPausePing,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(if (state.isPaused) R.string.ping_button_resume else R.string.ping_button_pause))
+                }
+            } else {
+                Button(
+                    onClick = {
+                        if (state.mode == PingMode.CONTINUOUS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
+                                != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            pendingHost = state.host
+                            pendingCount = state.selectedCount
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            onStartPing(state.host, state.selectedCount)
+                        }
+                    },
+                    enabled = state.host.isNotBlank() && !state.isPinging,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.ping_button_start))
+                }
             }
 
             if (state.isPinging && state.mode == PingMode.CONTINUOUS) {
@@ -344,12 +365,10 @@ internal fun PingContent(
 
         if (state.results.isNotEmpty()) {
             Spacer(modifier = Modifier.height(16.dp))
+            // A pause is an empty slot, so what was measured before and after it is not adjacent.
+            val slots = timeline.map { (it as? PingTimelineEntry.Sample)?.result }
             LatencyBarChart(
-                results = if (state.mode == PingMode.CONTINUOUS) {
-                    state.results.takeLast(60)
-                } else {
-                    state.results
-                },
+                slots = if (state.mode == PingMode.CONTINUOUS) slots.takeLast(60) else slots,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(100.dp),
@@ -370,11 +389,35 @@ internal fun PingContent(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            items(state.results, key = { it.sequenceNumber }) { result ->
-                ResultRow(result = result)
+            items(
+                timeline,
+                key = { entry ->
+                    when (entry) {
+                        is PingTimelineEntry.Sample -> "sample:${entry.result.segment}:${entry.result.sequenceNumber}"
+                        is PingTimelineEntry.Unsampled -> "pause:${entry.pause.segment}"
+                    }
+                },
+            ) { entry ->
+                when (entry) {
+                    is PingTimelineEntry.Sample -> ResultRow(result = entry.result, recovery = entry.recovery)
+                    is PingTimelineEntry.Unsampled -> PauseRow(durationMs = entry.pause.durationMs)
+                }
             }
         }
     }
+}
+
+@StringRes
+internal fun timeoutLabel(evidence: TimeoutEvidence): Int = when (evidence) {
+    TimeoutEvidence.REPORTED -> R.string.ping_result_timeout
+    TimeoutEvidence.SEQUENCE_GAP -> R.string.ping_result_inferred_timeout
+    TimeoutEvidence.SILENCE -> R.string.ping_result_unconfirmed
+}
+
+@StringRes
+internal fun recoveryLabel(recovery: Recovery): Int = when (recovery) {
+    Recovery.AFTER_NO_REPLY -> R.string.ping_result_first_after_gap
+    Recovery.AFTER_PAUSE -> R.string.ping_result_first_after_pause
 }
 
 /** The warning to show about a VPN answering probes, if any. */
@@ -455,21 +498,22 @@ private fun formatElapsed(ms: Long): String {
 
 @Composable
 private fun LatencyBarChart(
-    results: List<PingResult>,
+    slots: List<PingResult?>,
     modifier: Modifier = Modifier,
 ) {
     val accentColor = MaterialTheme.colorScheme.primary
     val timeoutColor = MaterialTheme.colorScheme.error
 
     Canvas(modifier = modifier) {
-        val latencies = results.map { it.latencyMs }
-        val maxLatency = latencies.filterNotNull().maxOrNull() ?: return@Canvas
+        val maxLatency = slots.mapNotNull { it?.latencyMs }.maxOrNull() ?: return@Canvas
         if (maxLatency <= 0f) return@Canvas
 
-        val barWidth = size.width / latencies.size.coerceAtLeast(1)
+        val barWidth = size.width / slots.size.coerceAtLeast(1)
         val padding = 2.dp.toPx()
 
-        latencies.forEachIndexed { index, latency ->
+        slots.forEachIndexed { index, result ->
+            if (result == null) return@forEachIndexed
+            val latency = result.latencyMs
             val barHeight = if (latency != null) {
                 (latency / maxLatency) * size.height
             } else {
@@ -534,40 +578,62 @@ private fun SummaryCard(
 @Composable
 private fun ResultRow(
     result: PingResult,
+    recovery: Recovery?,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    val technical = MaterialTheme.typography.bodySmall.copy(fontFamily = MaterialTheme.typography.labelSmall.fontFamily)
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(
-            text = "seq=${result.sequenceNumber}",
-            style = MaterialTheme.typography.bodySmall.copy(fontFamily = MaterialTheme.typography.labelSmall.fontFamily),
-        )
-        if (result.isTimeout) {
+        recovery?.let {
             Text(
-                text = stringResource(R.string.ping_result_timeout),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = MaterialTheme.typography.labelSmall.fontFamily),
-                color = MaterialTheme.colorScheme.error,
+                text = stringResource(recoveryLabel(it)),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
             )
-        } else {
-            Row {
-                result.ttl?.let { ttl ->
-                    Text(
-                        text = "ttl=$ttl",
-                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = MaterialTheme.typography.labelSmall.fontFamily),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(text = "seq=${result.sequenceNumber}", style = technical)
+            if (result.isTimeout) {
                 Text(
-                    text = "%.1f ms".format(result.latencyMs ?: 0f),
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = MaterialTheme.typography.labelSmall.fontFamily),
-                    color = MaterialTheme.colorScheme.primary,
+                    text = stringResource(timeoutLabel(result.evidence)),
+                    style = technical,
+                    color = MaterialTheme.colorScheme.error,
                 )
+            } else {
+                Row {
+                    result.ttl?.let { ttl ->
+                        Text(text = "ttl=$ttl", style = technical, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(modifier = Modifier.width(12.dp))
+                    }
+                    Text(
+                        text = "%.1f ms".format(result.latencyMs ?: 0f),
+                        style = technical,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun PauseRow(durationMs: Long?, modifier: Modifier = Modifier) {
+    Text(
+        text = if (durationMs == null) {
+            stringResource(R.string.ping_unsampled_paused)
+        } else {
+            stringResource(R.string.ping_unsampled_ended, formatElapsed(durationMs))
+        },
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+    )
 }

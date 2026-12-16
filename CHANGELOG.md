@@ -25,6 +25,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   with an explicit outcome when a check was inconclusive or not attempted. Copy or share exactly the
   previewed text; sharing sends it as a `.csv` file. Like the text report, it excludes Wi-Fi names and
   IP addresses, and it runs no network check.
+- Ping tells apart the ways a reply can be missing: a timeout ping reported, a timeout inferred
+  because a later packet was answered, and silence where not even the send is confirmed. The first
+  reply after a gap is marked. None of these says the host was offline.
+- Continuous Ping can be paused and resumed. The pause is shown in the results, the chart and the
+  exported text as a time when nothing was sent.
 
 ### Changed
 - **Wi-Fi Analyzer scan freshness.** The network list shows when Android captured the results (or
