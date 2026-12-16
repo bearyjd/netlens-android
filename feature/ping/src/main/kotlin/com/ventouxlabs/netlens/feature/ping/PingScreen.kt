@@ -58,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -125,6 +126,7 @@ fun PingScreen(
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
     val exportVpnWarning = stringResource(R.string.ping_export_warning_vpn_answered)
+    val pausedTooLongNote = stringResource(R.string.ping_ended_paused_too_long)
 
     Scaffold(
         modifier = modifier,
@@ -153,11 +155,11 @@ fun PingScreen(
                         hasResults = state.results.isNotEmpty(),
                         isPro = isPro,
                         onCopy = {
-                            ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning))
+                            ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning, pausedTooLongNote))
                         },
                         copyContentDescription = stringResource(R.string.ping_cd_copy_results),
                         onShare = {
-                            val text = viewModel.buildExportText(exportVpnWarning)
+                            val text = viewModel.buildExportText(exportVpnWarning, pausedTooLongNote)
                             ResultExporter.shareAsText(context, "Ping Results", text)
                         },
                         shareContentDescription = stringResource(R.string.ping_cd_share),
@@ -176,7 +178,7 @@ fun PingScreen(
             onPausePing = viewModel::pausePing,
             onResumePing = viewModel::resumePing,
             onCopyResults = {
-                ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning))
+                ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning, pausedTooLongNote))
             },
             modifier = Modifier.padding(innerPadding),
         )
@@ -347,6 +349,14 @@ internal fun PingContent(
             )
         }
 
+        if (state.endedPausedTooLong) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.ping_ended_paused_too_long),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
         vpnWarning(state)?.let { warning ->
             Spacer(modifier = Modifier.height(8.dp))
             Card(
@@ -373,7 +383,12 @@ internal fun PingContent(
             val slots = timeline.map { (it as? PingTimelineEntry.Sample)?.result }
             val chartSlots = if (state.mode == PingMode.CONTINUOUS) slots.takeLast(60) else slots
             val chart = chartSummary(chartSlots)
-            val chartDescription = stringResource(R.string.ping_cd_chart, chart.samples, chart.timeouts, chart.pauses)
+            val chartDescription = stringResource(
+                R.string.ping_cd_chart,
+                pluralStringResource(R.plurals.ping_cd_chart_replies, chart.replies, chart.replies),
+                pluralStringResource(R.plurals.ping_cd_chart_timeouts, chart.timeouts, chart.timeouts),
+                pluralStringResource(R.plurals.ping_cd_chart_pauses, chart.pauses, chart.pauses),
+            )
             LatencyBarChart(
                 slots = chartSlots,
                 modifier = Modifier
@@ -504,11 +519,11 @@ private fun formatElapsed(ms: Long): String {
     return if (minutes > 0) "${minutes}m ${seconds}s" else "${seconds}s"
 }
 
-/** What the chart shows, for a screen reader: samples, timeouts among them, and pause gaps. */
-internal data class ChartSummary(val samples: Int, val timeouts: Int, val pauses: Int)
+/** What the chart shows, for a screen reader: replies received, timeouts, and pause gaps. Each slot counts once. */
+internal data class ChartSummary(val replies: Int, val timeouts: Int, val pauses: Int)
 
 internal fun chartSummary(slots: List<PingResult?>): ChartSummary = ChartSummary(
-    samples = slots.count { it != null },
+    replies = slots.count { it != null && !it.isTimeout },
     timeouts = slots.count { it?.isTimeout == true },
     pauses = slots.count { it == null },
 )

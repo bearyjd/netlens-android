@@ -267,9 +267,14 @@ class PingGapReplayTest {
     }
 
     @Test
-    fun `a long pause does not count toward the run's length cap`() = replay {
+    fun `paused time does not count toward the run's length cap`() = replay {
+        // Two pauses, each under the pause bound, that together outlast the cap.
         viewModel.pausePing()
-        now = 2 * 3_600_000L
+        now = 2_400_000
+        advanceTimeBy(1_001)
+        viewModel.resumePing()
+        viewModel.pausePing()
+        now += 2_400_000
         advanceTimeBy(1_001)
         assertTrue(viewModel.state.value.isPinging)
         assertEquals(0L, viewModel.state.value.elapsedMs)
@@ -287,11 +292,43 @@ class PingGapReplayTest {
         viewModel.pausePing()
         now = 600_000
         viewModel.resumePing()
-        now += 3_600_000
+        // Wall time is 600s over the cap, but only 1s of it is active time short of the cap.
+        now = 3_600_000 + 600_000 - 1_000
+        advanceTimeBy(1_001)
+        assertTrue(viewModel.state.value.isPinging)
 
+        now += 1_000
         advanceTimeBy(1_001)
 
         assertFalse(viewModel.state.value.isPinging)
+    }
+
+    @Test
+    fun `a pause just under the bound leaves the run paused`() = replay {
+        answer(1)
+        viewModel.pausePing()
+        now = PingViewModel.MAX_PAUSE_MS - 1
+        advanceTimeBy(1_001)
+
+        assertTrue(viewModel.state.value.isPinging)
+        assertTrue(viewModel.state.value.isPaused)
+        assertFalse(viewModel.state.value.endedPausedTooLong)
+    }
+
+    @Test
+    fun `a pause at the bound ends the run and saves it`() = replay {
+        answer(1)
+        viewModel.pausePing()
+        now = PingViewModel.MAX_PAUSE_MS
+        advanceTimeBy(1_001)
+
+        val state = viewModel.state.value
+        assertFalse(state.isPinging)
+        assertFalse(state.isPaused)
+        assertTrue(state.endedPausedTooLong)
+        assertEquals(PingViewModel.MAX_PAUSE_MS, state.pauses.single().durationMs)
+        assertEquals(1, saved.size)
+        assertTrue(viewModel.buildExportText("vpn", "ended paused").lines().contains("ended paused"))
     }
 
     @Test
@@ -312,9 +349,9 @@ class PingGapReplayTest {
     }
 
     @Test
-    fun `the chart summary counts samples, timeouts and pause gaps`() {
+    fun `the chart summary counts replies, timeouts and pause gaps`() {
         val slots = listOf(PingResult(1, latencyMs = 5f), PingResult(2, isTimeout = true), null, PingResult(1, latencyMs = 6f))
 
-        assertEquals(ChartSummary(samples = 3, timeouts = 1, pauses = 1), chartSummary(slots))
+        assertEquals(ChartSummary(replies = 2, timeouts = 1, pauses = 1), chartSummary(slots))
     }
 }

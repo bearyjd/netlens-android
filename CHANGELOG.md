@@ -47,8 +47,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Ping's pause handling is tighter. Pause lengths and the one-hour limit on a continuous run no
   longer follow the wall clock, and time spent paused no longer counts toward that limit. A pause
   under a second reads "under a second" instead of "0s". TalkBack announces a pause and describes
-  the latency chart, and the "inferred timeout" and "no reply seen" labels use the text font
-  instead of the monospace one.
+  the latency chart, and all three timeout labels ("timeout", "inferred timeout" and "no reply seen,
+  send not confirmed") use the text font instead of the monospace one. A continuous run left paused
+  for an hour now ends, is saved to History, and says it stayed paused.
 - Endpoint Monitor's detail screen no longer draws its back and check buttons under the status bar,
   and system Back returns to the list from it.
 - The private-address check now refuses `0.0.0.0` and `::`, which reach the phone itself.

@@ -12,6 +12,8 @@ data class PingUiState(
     val isPaused: Boolean = false,
     /** The pauses that fall within [results], oldest first. */
     val pauses: List<PingPause> = emptyList(),
+    /** The run ended because one pause lasted too long. */
+    val endedPausedTooLong: Boolean = false,
     val error: UiText? = null,
     val mode: PingMode = PingMode.FIXED,
     val totalSent: Int = 0,

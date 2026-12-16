@@ -169,6 +169,7 @@ class PingViewModel @Inject constructor(
                 results = emptyList(),
                 summary = null,
                 error = null,
+                endedPausedTooLong = false,
                 vpnAnswering = false,
                 vpnAnsweredDuringRun = false,
                 totalSent = 0,
@@ -483,6 +484,13 @@ class PingViewModel @Inject constructor(
                     pingJob?.cancel()
                     break
                 }
+                // Paused time is not in the cap above, so a run left paused needs a bound of its
+                // own. Ending it the same way stops the service and saves the History entry.
+                if (_state.value.isPaused && currentTimeMs() - pausedAt >= MAX_PAUSE_MS) {
+                    _state.update { it.copy(endedPausedTooLong = true) }
+                    pingJob?.cancel()
+                    break
+                }
                 delay(1000)
             }
         }
@@ -582,8 +590,8 @@ class PingViewModel @Inject constructor(
         )
     }
 
-    /** [vpnWarning] is included when a VPN answered probes during the run. */
-    fun buildExportText(vpnWarning: String): String {
+    /** [vpnWarning] is included when a VPN answered probes during the run; [pausedTooLongNote] when a pause ended it. */
+    fun buildExportText(vpnWarning: String, pausedTooLongNote: String = ""): String {
         val current = _state.value
         val sb = StringBuilder()
         sb.appendLine("Ping results for ${current.host}:")
@@ -594,6 +602,7 @@ class PingViewModel @Inject constructor(
             sb.appendLine("Mode: Continuous")
         }
         pingTimeline(current.results, current.pauses).forEach { sb.appendLine(exportLine(it)) }
+        if (current.endedPausedTooLong) sb.appendLine(pausedTooLongNote)
         current.summary?.let { s ->
             sb.appendLine("--- Statistics ---")
             if (current.mode == PingMode.CONTINUOUS) {
@@ -658,6 +667,9 @@ class PingViewModel @Inject constructor(
         private const val SELECTED_COUNT = "ping_selected_count"
         private const val ROLLING_BUFFER_SIZE = 100
         private const val MAX_CONTINUOUS_DURATION_MS = 3_600_000L
+
+        /** One pause may last this long before the run ends. */
+        internal const val MAX_PAUSE_MS = 3_600_000L
         private const val VPN_RECHECK_INTERVAL_MS = 30_000L
 
         /** Silence before the first synthetic timeout: 1s send interval + generous reply grace. */
