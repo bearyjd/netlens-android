@@ -187,7 +187,8 @@ class DeviceDiscoveryPipelineImpl @Inject constructor(
                 val parts = value.split(".")
                 if (parts.size != 4) return null
                 return parts.fold(0L) { acc, part ->
-                    val octet = part.takeIf { it.length in 1..3 && it.all(Char::isDigit) }?.toInt()
+                    // ASCII only: Char.isDigit accepts Unicode digits (e.g. Arabic-Indic) and toInt() parses them.
+                    val octet = part.takeIf { it.length in 1..3 && it.all { c -> c in '0'..'9' } }?.toInt()
                     if (octet == null || octet > 255) return null
                     (acc shl 8) or octet.toLong()
                 }
