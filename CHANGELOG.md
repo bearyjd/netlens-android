@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   original capture time. With nothing to show, a **Try again** button is offered. Refresh start and
   outcome are announced to TalkBack, and copied or shared text includes the capture time.
   Network names in that text are kept to one line, so a crafted name cannot add rows.
+- **SSDP discovery in the LAN scan is stricter.** It lists only devices that answer from inside the
+  IPv4 range being scanned; IPv6 and off-range responders no longer appear. A scan pass accepts at
+  most 128 distinct responders, so a flood of forged replies cannot grow the list. Replies from
+  outside the range do not count toward that limit.
 
 ### Fixed
 - Endpoint Monitor's detail screen no longer draws its back and check buttons under the status bar,
