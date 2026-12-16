@@ -563,6 +563,44 @@ class TracerouteViewModelTest {
     }
 
     @Test
+    fun `a link-local IPv6 hop is not pinged and keeps no statistics`() = runTest {
+        val linkLocal = TracerouteHop(hopNumber = 1, ip = "fe80::1")
+        fakeTracer.hops = listOf(linkLocal, arrival.copy(hopNumber = 2))
+        viewModel.startTrace("example.com")
+        fakeTracer.roundTrips["93.184.216.34"] = ArrayDeque(listOf(20f))
+
+        viewModel.measureHops()
+
+        assertEquals(listOf("93.184.216.34"), fakeTracer.measuredAddresses)
+        assertNull(viewModel.state.value.hops[0].stats)
+        assertEquals(1, viewModel.state.value.hops[1].stats!!.received)
+        assertEquals(1, viewModel.state.value.rounds)
+    }
+
+    @Test
+    fun `stopping during the verdict and save saves the run once and leaves a new run alone`() = runTest {
+        fakeTracer.hops = listOf(routerHop, arrival.copy(hopNumber = 2))
+        val write = CompletableDeferred<Unit>()
+        historyDao.gate = write
+        viewModel.startTrace("first.example")
+        // The first run is now inside its uncancellable save.
+
+        viewModel.stopTrace()
+        detector.gate = CompletableDeferred()
+        viewModel.startTrace("second.example")
+        write.complete(Unit)
+
+        assertEquals(listOf("first.example"), historyDao.inserted.map { it.host })
+        assertEquals(2, historyDao.inserted.single().hopCount)
+        assertTrue(historyDao.inserted.single().hopsJson.contains("192.0.2.1"))
+        val state = viewModel.state.value
+        assertTrue(state.isTracing)
+        assertTrue(state.hops.isEmpty())
+        assertNull(state.completedHost)
+        assertEquals(0, geolocator.lookups)
+    }
+
+    @Test
     fun `an address repeated in the path is pinged once per round`() = runTest {
         fakeTracer.hops = listOf(routerHop, routerHop.copy(hopNumber = 2), arrival)
         viewModel.startTrace("example.com")

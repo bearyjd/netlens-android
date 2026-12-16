@@ -8,6 +8,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import java.io.IOException
+import java.net.Inet4Address
+import java.net.InetAddress
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
 
@@ -20,9 +22,11 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
         // One trailing dot marks a fully qualified name; a number with one is not a name.
         val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
         // iputils prints the source as "1.2.3.4" or "name (1.2.3.4)", with a colon after it on
-        // Android and without one in newer releases.
+        // Android and without one in newer releases. The time is "time=12.5 ms", "time=12,5 ms" in
+        // a comma-decimal locale, or "time<1 ms" for a reply faster than the clock resolves.
+        // Group 2 is "=" or "<", group 3 the number.
         val REPLY_REGEX = Regex(
-            """^\d+ bytes from (.+?)\s+icmp_seq=\d+.*?time=(\d+(?:\.\d+)?)\s*ms""",
+            """^\d+ bytes from (.+?)\s+icmp_seq=\d+.*?time([=<])(\d+(?:[.,]\d+)?)\s*ms""",
             RegexOption.MULTILINE,
         )
         val EXCEEDED_REGEX = Regex(
@@ -42,6 +46,8 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
 
         /** The made-up reply reported in issue #236 took about 3 s. */
         const val REPLY_WAIT_SECONDS = 5
+        /** A reply faster than the clock resolves is counted as this, half of the "<1 ms" bound. */
+        const val FAST_REPLY_MS = 0.5f
         val PARENTHESISED_SOURCE = Regex("""\(([^()]*)\):?$""")
     }
 
@@ -90,7 +96,7 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
         // Loopback and the like answer from this phone, so they are never a hop.
         val parsed = parseIpLiteral(address) ?: return@withContext null
         if (parsed.isAnyLocalAddress || parsed.isLoopbackAddress || parsed.isMulticastAddress ||
-            address == "255.255.255.255"
+            isBroadcast(parsed)
         ) {
             return@withContext null
         }
@@ -109,12 +115,19 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
 
     /** The time of an echo reply in [output], null when there is none. */
     internal fun parseRoundTrip(output: String): Float? =
-        REPLY_REGEX.find(output)?.groupValues?.get(2)?.toFloatOrNull()
+        REPLY_REGEX.find(output)?.let(::replyTime)
+
+    private fun replyTime(match: MatchResult): Float? =
+        if (match.groupValues[2] == "<") FAST_REPLY_MS else match.groupValues[3].replace(',', '.').toFloatOrNull()
+
+    /** Compares the bytes, so "::ffff:255.255.255.255", which parses to the IPv4 address, counts too. */
+    private fun isBroadcast(address: InetAddress): Boolean =
+        address is Inet4Address && address.address.all { it == 0xFF.toByte() }
 
     private fun parseReply(ttl: Int, output: String): TracerouteHop? {
         val match = REPLY_REGEX.find(output) ?: return null
         val ip = sourceAddress(match.groupValues[1]) ?: return null
-        val rtt = match.groupValues[2].toFloatOrNull() ?: 0f
+        val rtt = replyTime(match) ?: 0f
         return TracerouteHop(hopNumber = ttl, ip = ip, rttMs = listOf(rtt))
     }
 

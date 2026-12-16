@@ -35,3 +35,12 @@ internal fun parseIpLiteral(
         null
     }
 }
+
+/**
+ * True for an IPv6 literal in fe80::/10. Such a hop's address is only meaningful with the
+ * interface it was heard on, which the trace does not keep, so pinging it by itself cannot work.
+ */
+internal fun isLinkLocalIpv6(text: String): Boolean {
+    val parsed = parseIpLiteral(text.substringBefore('%')) ?: return false
+    return parsed is java.net.Inet6Address && parsed.isLinkLocalAddress
+}

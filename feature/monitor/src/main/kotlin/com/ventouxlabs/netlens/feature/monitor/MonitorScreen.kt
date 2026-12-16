@@ -444,45 +444,45 @@ private fun EndpointDetailView(
             )
         },
     ) { innerPadding ->
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(innerPadding)
-            .padding(16.dp),
-    ) {
-        if (checks.isNotEmpty()) {
-            LatencyChart(
-                checks = checks,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(100.dp),
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(16.dp),
+        ) {
+            if (checks.isNotEmpty()) {
+                LatencyChart(
+                    checks = checks,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(100.dp),
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
-        Text(
-            text = stringResource(R.string.monitor_detail_check_history),
-            style = MaterialTheme.typography.titleSmall,
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-
-        if (checks.isEmpty()) {
             Text(
-                text = stringResource(R.string.monitor_detail_no_checks),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = stringResource(R.string.monitor_detail_check_history),
+                style = MaterialTheme.typography.titleSmall,
             )
-        } else {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                items(checks, key = { it.id }) { check ->
-                    CheckRow(check = check, thresholdMs = endpoint.latencyThresholdMs)
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (checks.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.monitor_detail_no_checks),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(checks, key = { it.id }) { check ->
+                        CheckRow(check = check, thresholdMs = endpoint.latencyThresholdMs)
+                    }
                 }
             }
         }
-    }
     }
 }
 

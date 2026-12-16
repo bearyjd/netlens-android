@@ -60,6 +60,7 @@ import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
+import com.ventouxlabs.netlens.feature.traceroute.engine.isLinkLocalIpv6
 import com.ventouxlabs.netlens.feature.traceroute.model.HopAnomaly
 import com.ventouxlabs.netlens.feature.traceroute.model.HopStats
 import com.ventouxlabs.netlens.feature.traceroute.model.MAX_ROUNDS
@@ -315,7 +316,7 @@ internal fun TracerouteContent(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items(state.hops, key = { it.hopNumber }) { hop ->
-                HopRow(hop = hop, maxRtt = maxRtt, onNavigateToTool = onNavigateToTool)
+                HopRow(hop = hop, maxRtt = maxRtt, measured = state.rounds > 0, onNavigateToTool = onNavigateToTool)
             }
         }
     }
@@ -326,6 +327,7 @@ internal fun TracerouteContent(
 private fun HopRow(
     hop: TracerouteHop,
     maxRtt: Float,
+    measured: Boolean,
     onNavigateToTool: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -386,6 +388,13 @@ private fun HopRow(
                                 )
                             }
                             hop.stats?.let { stats -> HopStatsText(stats) }
+                            if (measured && hop.stats == null && hop.ip?.let(::isLinkLocalIpv6) == true) {
+                                Text(
+                                    text = stringResource(R.string.traceroute_hop_not_measured),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             hop.location?.let { loc ->
                                 val locationText = listOfNotNull(
                                     loc.city.ifEmpty { null },
