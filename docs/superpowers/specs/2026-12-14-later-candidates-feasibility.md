@@ -1,6 +1,6 @@
 # Later candidates: outage context, progressive traceroute, DNS response details
 
-Status: richer DNS response details is implemented; the other two candidates are proposals. Written
+Status: richer DNS response details and progressive traceroute (as repeated per-hop statistics, #313) are implemented; outage context is a proposal. Written
 December 14, 2026 against master at `b3e687b2`. Claims about NetLens come from reading that code,
 and the DNS section's "Before" describes it. Anything marked **unverified** was
 not run or not found in a primary source.
