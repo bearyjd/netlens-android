@@ -114,4 +114,24 @@ class SsdpScannerTest {
 
         assertNull(device.friendlyName)
     }
+
+    @Test
+    fun `admitResponder accepts each IP once and stops at the cap`() {
+        val admitted = mutableSetOf<String>()
+
+        assertEquals(true, SsdpScannerImpl.admitResponder(admitted, "10.0.0.1", cap = 2))
+        assertEquals(false, SsdpScannerImpl.admitResponder(admitted, "10.0.0.1", cap = 2))
+        assertEquals(true, SsdpScannerImpl.admitResponder(admitted, "10.0.0.2", cap = 2))
+        assertEquals(false, SsdpScannerImpl.admitResponder(admitted, "10.0.0.3", cap = 2))
+        assertEquals(setOf("10.0.0.1", "10.0.0.2"), admitted)
+    }
+
+    @Test
+    fun `a flood of distinct forged sources is bounded by MAX_RESPONDERS`() {
+        val admitted = mutableSetOf<String>()
+
+        val accepted = (1..10_000).count { SsdpScannerImpl.admitResponder(admitted, "172.16.${it / 256}.${it % 256}") }
+
+        assertEquals(SsdpScannerImpl.MAX_RESPONDERS, accepted)
+    }
 }
