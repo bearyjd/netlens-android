@@ -59,6 +59,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -367,11 +371,15 @@ internal fun PingContent(
             Spacer(modifier = Modifier.height(16.dp))
             // A pause is an empty slot, so what was measured before and after it is not adjacent.
             val slots = timeline.map { (it as? PingTimelineEntry.Sample)?.result }
+            val chartSlots = if (state.mode == PingMode.CONTINUOUS) slots.takeLast(60) else slots
+            val chart = chartSummary(chartSlots)
+            val chartDescription = stringResource(R.string.ping_cd_chart, chart.samples, chart.timeouts, chart.pauses)
             LatencyBarChart(
-                slots = if (state.mode == PingMode.CONTINUOUS) slots.takeLast(60) else slots,
+                slots = chartSlots,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(100.dp),
+                    .height(100.dp)
+                    .semantics { contentDescription = chartDescription },
             )
         }
 
@@ -496,6 +504,15 @@ private fun formatElapsed(ms: Long): String {
     return if (minutes > 0) "${minutes}m ${seconds}s" else "${seconds}s"
 }
 
+/** What the chart shows, for a screen reader: samples, timeouts among them, and pause gaps. */
+internal data class ChartSummary(val samples: Int, val timeouts: Int, val pauses: Int)
+
+internal fun chartSummary(slots: List<PingResult?>): ChartSummary = ChartSummary(
+    samples = slots.count { it != null },
+    timeouts = slots.count { it?.isTimeout == true },
+    pauses = slots.count { it == null },
+)
+
 @Composable
 private fun LatencyBarChart(
     slots: List<PingResult?>,
@@ -602,7 +619,8 @@ private fun ResultRow(
             if (result.isTimeout) {
                 Text(
                     text = stringResource(timeoutLabel(result.evidence)),
-                    style = technical,
+                    // Prose, not a technical value: Inter, not the mono face.
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             } else {
@@ -625,14 +643,16 @@ private fun ResultRow(
 @Composable
 private fun PauseRow(durationMs: Long?, modifier: Modifier = Modifier) {
     Text(
-        text = if (durationMs == null) {
-            stringResource(R.string.ping_unsampled_paused)
-        } else {
-            stringResource(R.string.ping_unsampled_ended, formatElapsed(durationMs))
+        text = when {
+            durationMs == null -> stringResource(R.string.ping_unsampled_paused)
+            durationMs < 1000 -> stringResource(R.string.ping_unsampled_ended_brief)
+            else -> stringResource(R.string.ping_unsampled_ended, formatElapsed(durationMs))
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
+            // Announces the pause and, when its text changes, the resume, without taking focus.
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 6.dp),
     )
