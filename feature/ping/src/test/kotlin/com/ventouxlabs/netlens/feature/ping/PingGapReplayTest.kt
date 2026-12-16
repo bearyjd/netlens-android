@@ -133,7 +133,7 @@ class PingGapReplayTest {
     fun `every label the screen uses is different`() = runTest {
         val labels = TimeoutEvidence.entries.map(::timeoutLabel) +
             Recovery.entries.map(::recoveryLabel) +
-            R.string.ping_unsampled_paused + R.string.ping_unsampled_ended
+            R.string.ping_unsampled_paused + R.string.ping_unsampled_ended + R.string.ping_unsampled_ended_brief
 
         assertEquals(labels.size, labels.toSet().size)
     }
@@ -264,5 +264,94 @@ class PingGapReplayTest {
 
         assertTrue(viewModel.state.value.pauses.isEmpty())
         assertFalse(viewModel.state.value.isPaused)
+    }
+
+    @Test
+    fun `paused time does not count toward the run's length cap`() = replay {
+        // Two pauses, each under the pause bound, that together outlast the cap.
+        viewModel.pausePing()
+        now = 2_400_000
+        advanceTimeBy(1_001)
+        viewModel.resumePing()
+        viewModel.pausePing()
+        now += 2_400_000
+        advanceTimeBy(1_001)
+        assertTrue(viewModel.state.value.isPinging)
+        assertEquals(0L, viewModel.state.value.elapsedMs)
+
+        viewModel.resumePing()
+        now += 5_000
+        advanceTimeBy(1_001)
+
+        assertTrue(viewModel.state.value.isPinging)
+        assertEquals(5_000L, viewModel.state.value.elapsedMs)
+    }
+
+    @Test
+    fun `a run ends once its active time reaches the cap`() = replay {
+        viewModel.pausePing()
+        now = 600_000
+        viewModel.resumePing()
+        // Wall time is 600s over the cap, but only 1s of it is active time short of the cap.
+        now = 3_600_000 + 600_000 - 1_000
+        advanceTimeBy(1_001)
+        assertTrue(viewModel.state.value.isPinging)
+
+        now += 1_000
+        advanceTimeBy(1_001)
+
+        assertFalse(viewModel.state.value.isPinging)
+    }
+
+    @Test
+    fun `a pause just under the bound leaves the run paused`() = replay {
+        answer(1)
+        viewModel.pausePing()
+        now = PingViewModel.MAX_PAUSE_MS - 1
+        advanceTimeBy(1_001)
+
+        assertTrue(viewModel.state.value.isPinging)
+        assertTrue(viewModel.state.value.isPaused)
+        assertFalse(viewModel.state.value.endedPausedTooLong)
+    }
+
+    @Test
+    fun `a pause at the bound ends the run and saves it`() = replay {
+        answer(1)
+        viewModel.pausePing()
+        now = PingViewModel.MAX_PAUSE_MS
+        advanceTimeBy(1_001)
+
+        val state = viewModel.state.value
+        assertFalse(state.isPinging)
+        assertFalse(state.isPaused)
+        assertTrue(state.endedPausedTooLong)
+        assertEquals(PingViewModel.MAX_PAUSE_MS, state.pauses.single().durationMs)
+        assertEquals(1, saved.size)
+        assertTrue(viewModel.buildExportText("vpn", "ended paused").lines().contains("ended paused"))
+    }
+
+    @Test
+    fun `a pause under a second is exported as under one second`() = replay {
+        viewModel.pausePing()
+        now = 400
+        viewModel.resumePing()
+
+        assertTrue(viewModel.buildExportText("vpn").lines().contains("Paused for <1s, no pings sent"))
+    }
+
+    @Test
+    fun `the default clock is monotonic, not the wall clock`() = runTest {
+        val fresh = PingViewModel(pinger, history, service, SavedStateHandle(), interception)
+
+        // nanoTime has an arbitrary origin, far from the epoch the wall clock counts from.
+        assertTrue(kotlin.math.abs(fresh.currentTimeMs() - System.currentTimeMillis()) > 86_400_000L)
+    }
+
+    @Test
+    fun `the chart summary counts replies, timeouts and pause gaps`() {
+        val slots = listOf(PingResult(1, latencyMs = 5f), PingResult(2, isTimeout = true), null, PingResult(1, latencyMs = 6f))
+
+        assertEquals(ChartSummary(replies = 2, timeouts = 1, pauses = 1), chartSummary(slots))
     }
 }

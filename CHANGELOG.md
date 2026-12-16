@@ -44,6 +44,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   outside the range do not count toward that limit.
 
 ### Fixed
+- Ping's pause handling is tighter. Pause lengths and the one-hour limit on a continuous run no
+  longer follow the wall clock, and time spent paused no longer counts toward that limit. A pause
+  under a second reads "under a second" instead of "0s". TalkBack announces a pause and describes
+  the latency chart, and all three timeout labels ("timeout", "inferred timeout" and "no reply seen,
+  send not confirmed") use the text font instead of the monospace one. A continuous run left paused
+  for an hour now ends, is saved to History, and says it stayed paused.
 - Traceroute's measuring rounds no longer count a reply faster than one millisecond (`time<1 ms`)
   or one with a decimal comma as lost, which had overstated loss. A hop with a link-local IPv6
   address (`fe80::`) is no longer pinged, since it showed 100% loss, and says it was not measured.

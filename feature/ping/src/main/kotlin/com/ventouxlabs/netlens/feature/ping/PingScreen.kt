@@ -58,7 +58,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -121,6 +126,7 @@ fun PingScreen(
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
     val exportVpnWarning = stringResource(R.string.ping_export_warning_vpn_answered)
+    val pausedTooLongNote = stringResource(R.string.ping_ended_paused_too_long)
 
     Scaffold(
         modifier = modifier,
@@ -149,11 +155,11 @@ fun PingScreen(
                         hasResults = state.results.isNotEmpty(),
                         isPro = isPro,
                         onCopy = {
-                            ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning))
+                            ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning, pausedTooLongNote))
                         },
                         copyContentDescription = stringResource(R.string.ping_cd_copy_results),
                         onShare = {
-                            val text = viewModel.buildExportText(exportVpnWarning)
+                            val text = viewModel.buildExportText(exportVpnWarning, pausedTooLongNote)
                             ResultExporter.shareAsText(context, "Ping Results", text)
                         },
                         shareContentDescription = stringResource(R.string.ping_cd_share),
@@ -172,7 +178,7 @@ fun PingScreen(
             onPausePing = viewModel::pausePing,
             onResumePing = viewModel::resumePing,
             onCopyResults = {
-                ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning))
+                ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning, pausedTooLongNote))
             },
             modifier = Modifier.padding(innerPadding),
         )
@@ -343,6 +349,14 @@ internal fun PingContent(
             )
         }
 
+        if (state.endedPausedTooLong) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(R.string.ping_ended_paused_too_long),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
         vpnWarning(state)?.let { warning ->
             Spacer(modifier = Modifier.height(8.dp))
             Card(
@@ -367,11 +381,20 @@ internal fun PingContent(
             Spacer(modifier = Modifier.height(16.dp))
             // A pause is an empty slot, so what was measured before and after it is not adjacent.
             val slots = timeline.map { (it as? PingTimelineEntry.Sample)?.result }
+            val chartSlots = if (state.mode == PingMode.CONTINUOUS) slots.takeLast(60) else slots
+            val chart = chartSummary(chartSlots)
+            val chartDescription = stringResource(
+                R.string.ping_cd_chart,
+                pluralStringResource(R.plurals.ping_cd_chart_replies, chart.replies, chart.replies),
+                pluralStringResource(R.plurals.ping_cd_chart_timeouts, chart.timeouts, chart.timeouts),
+                pluralStringResource(R.plurals.ping_cd_chart_pauses, chart.pauses, chart.pauses),
+            )
             LatencyBarChart(
-                slots = if (state.mode == PingMode.CONTINUOUS) slots.takeLast(60) else slots,
+                slots = chartSlots,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(100.dp),
+                    .height(100.dp)
+                    .semantics { contentDescription = chartDescription },
             )
         }
 
@@ -496,6 +519,15 @@ private fun formatElapsed(ms: Long): String {
     return if (minutes > 0) "${minutes}m ${seconds}s" else "${seconds}s"
 }
 
+/** What the chart shows, for a screen reader: replies received, timeouts, and pause gaps. Each slot counts once. */
+internal data class ChartSummary(val replies: Int, val timeouts: Int, val pauses: Int)
+
+internal fun chartSummary(slots: List<PingResult?>): ChartSummary = ChartSummary(
+    replies = slots.count { it != null && !it.isTimeout },
+    timeouts = slots.count { it?.isTimeout == true },
+    pauses = slots.count { it == null },
+)
+
 @Composable
 private fun LatencyBarChart(
     slots: List<PingResult?>,
@@ -602,7 +634,8 @@ private fun ResultRow(
             if (result.isTimeout) {
                 Text(
                     text = stringResource(timeoutLabel(result.evidence)),
-                    style = technical,
+                    // Prose, not a technical value: Inter, not the mono face.
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
             } else {
@@ -625,14 +658,16 @@ private fun ResultRow(
 @Composable
 private fun PauseRow(durationMs: Long?, modifier: Modifier = Modifier) {
     Text(
-        text = if (durationMs == null) {
-            stringResource(R.string.ping_unsampled_paused)
-        } else {
-            stringResource(R.string.ping_unsampled_ended, formatElapsed(durationMs))
+        text = when {
+            durationMs == null -> stringResource(R.string.ping_unsampled_paused)
+            durationMs < 1000 -> stringResource(R.string.ping_unsampled_ended_brief)
+            else -> stringResource(R.string.ping_unsampled_ended, formatElapsed(durationMs))
         },
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
+            // Announces the pause and, when its text changes, the resume, without taking focus.
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 6.dp),
     )

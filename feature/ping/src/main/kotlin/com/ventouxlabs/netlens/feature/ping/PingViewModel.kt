@@ -76,8 +76,11 @@ class PingViewModel @Inject constructor(
     private var pauseToggles = MutableStateFlow(0)
     private var pausedAt = 0L
 
-    /** Replaced by tests. */
-    internal var currentTimeMs: () -> Long = System::currentTimeMillis
+    /** Paused time already closed in the current run; it does not count toward the run's length. */
+    private var pausedTotalMs = 0L
+
+    /** Monotonic, so a wall-clock change cannot shorten or stretch a pause. Replaced by tests. */
+    internal var currentTimeMs: () -> Long = { System.nanoTime() / 1_000_000 }
 
     private var cumulativeMinMs = Float.MAX_VALUE
     private var cumulativeMaxMs = 0f
@@ -166,6 +169,7 @@ class PingViewModel @Inject constructor(
                 results = emptyList(),
                 summary = null,
                 error = null,
+                endedPausedTooLong = false,
                 vpnAnswering = false,
                 vpnAnsweredDuringRun = false,
                 totalSent = 0,
@@ -181,7 +185,8 @@ class PingViewModel @Inject constructor(
             return
         }
 
-        startTime = System.currentTimeMillis()
+        startTime = currentTimeMs()
+        pausedTotalMs = 0
         val toggles = MutableStateFlow(0)
         pauseToggles = toggles
         // The screen passes its count selector regardless of mode; a continuous run has no
@@ -317,6 +322,7 @@ class PingViewModel @Inject constructor(
     private fun endPause() {
         if (!_state.value.isPaused) return
         val duration = (currentTimeMs() - pausedAt).coerceAtLeast(0)
+        pausedTotalMs += duration
         _state.update {
             it.copy(
                 isPaused = false,
@@ -462,12 +468,26 @@ class PingViewModel @Inject constructor(
         }
     }
 
+    /** Time the run has been sending: paused stretches, finished or still open, are left out. */
+    private fun activeElapsedMs(): Long {
+        val now = currentTimeMs()
+        val openPause = if (_state.value.isPaused) now - pausedAt else 0L
+        return (now - startTime - pausedTotalMs - openPause).coerceAtLeast(0)
+    }
+
     private fun startElapsedTimer() {
         elapsedJob = viewModelScope.launch {
             while (isActive) {
-                val elapsed = System.currentTimeMillis() - startTime
+                val elapsed = activeElapsedMs()
                 _state.update { it.copy(elapsedMs = elapsed) }
                 if (elapsed >= MAX_CONTINUOUS_DURATION_MS) {
+                    pingJob?.cancel()
+                    break
+                }
+                // Paused time is not in the cap above, so a run left paused needs a bound of its
+                // own. Ending it the same way stops the service and saves the History entry.
+                if (_state.value.isPaused && currentTimeMs() - pausedAt >= MAX_PAUSE_MS) {
+                    _state.update { it.copy(endedPausedTooLong = true) }
                     pingJob?.cancel()
                     break
                 }
@@ -570,8 +590,8 @@ class PingViewModel @Inject constructor(
         )
     }
 
-    /** [vpnWarning] is included when a VPN answered probes during the run. */
-    fun buildExportText(vpnWarning: String): String {
+    /** [vpnWarning] is included when a VPN answered probes during the run; [pausedTooLongNote] when a pause ended it. */
+    fun buildExportText(vpnWarning: String, pausedTooLongNote: String = ""): String {
         val current = _state.value
         val sb = StringBuilder()
         sb.appendLine("Ping results for ${current.host}:")
@@ -582,6 +602,7 @@ class PingViewModel @Inject constructor(
             sb.appendLine("Mode: Continuous")
         }
         pingTimeline(current.results, current.pauses).forEach { sb.appendLine(exportLine(it)) }
+        if (current.endedPausedTooLong) sb.appendLine(pausedTooLongNote)
         current.summary?.let { s ->
             sb.appendLine("--- Statistics ---")
             if (current.mode == PingMode.CONTINUOUS) {
@@ -607,7 +628,7 @@ class PingViewModel @Inject constructor(
 
     private fun exportLine(entry: PingTimelineEntry): String = when (entry) {
         is PingTimelineEntry.Unsampled -> {
-            val length = entry.pause.durationMs?.let { " for ${it / 1000}s" }.orEmpty()
+            val length = entry.pause.durationMs?.let { " for ${if (it < 1000) "<1s" else "${it / 1000}s"}" }.orEmpty()
             "Paused$length, no pings sent"
         }
         is PingTimelineEntry.Sample -> {
@@ -646,6 +667,9 @@ class PingViewModel @Inject constructor(
         private const val SELECTED_COUNT = "ping_selected_count"
         private const val ROLLING_BUFFER_SIZE = 100
         private const val MAX_CONTINUOUS_DURATION_MS = 3_600_000L
+
+        /** One pause may last this long before the run ends. */
+        internal const val MAX_PAUSE_MS = 3_600_000L
         private const val VPN_RECHECK_INTERVAL_MS = 30_000L
 
         /** Silence before the first synthetic timeout: 1s send interval + generous reply grace. */

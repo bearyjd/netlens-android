@@ -23,6 +23,21 @@
     <string name="ping_result_first_after_pause">First reply after the pause</string>
     <string name="ping_unsampled_paused">Paused. No pings are being sent.</string>
     <string name="ping_unsampled_ended">Paused for %1$s. No pings were sent.</string>
+    <string name="ping_unsampled_ended_brief">Paused for under a second. No pings were sent.</string>
+    <string name="ping_cd_chart">Latency chart: %1$s, %2$s, %3$s</string>
+    <plurals name="ping_cd_chart_replies">
+        <item quantity="one">%d reply</item>
+        <item quantity="other">%d replies</item>
+    </plurals>
+    <plurals name="ping_cd_chart_timeouts">
+        <item quantity="one">%d timeout</item>
+        <item quantity="other">%d timeouts</item>
+    </plurals>
+    <plurals name="ping_cd_chart_pauses">
+        <item quantity="one">%d pause</item>
+        <item quantity="other">%d pauses</item>
+    </plurals>
+    <string name="ping_ended_paused_too_long">The run ended because it stayed paused for an hour.</string>
     <string name="ping_button_pause">Pause</string>
     <string name="ping_button_resume">Resume</string>
     <string name="ping_error_invalid_host">Invalid host: must be a valid hostname or IPv4 address (IPv6 not supported)</string>
