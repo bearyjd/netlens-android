@@ -63,9 +63,9 @@ import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
 import com.ventouxlabs.netlens.feature.traceroute.model.HopAnomaly
 import com.ventouxlabs.netlens.feature.traceroute.model.HopStats
 import com.ventouxlabs.netlens.feature.traceroute.model.MAX_ROUNDS
-import java.util.Locale
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -473,7 +473,10 @@ private fun HopRow(
 
 @Composable
 private fun HopStatsText(stats: HopStats) {
-    val style = MaterialTheme.typography.labelSmall
+    // Same treatment as the hop address and RTT text: the numbers are technical values.
+    val style = MaterialTheme.typography.bodySmall.copy(
+        fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
+    )
     Text(
         text = stringResource(R.string.traceroute_hop_stats, stats.sent, stats.received, stats.lossPercent),
         style = style,

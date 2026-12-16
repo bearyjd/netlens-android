@@ -70,6 +70,9 @@ class TracerouteViewModel @Inject constructor(
     /** Fills in a saved target without running it. False while a trace is still being worked on. */
     fun openTarget(host: String): Boolean {
         if (_state.value.isBusy) return false
+        // A measuring round may still be running; it must not write into the fresh state.
+        traceJob?.cancel()
+        currentRun++
         _state.value = TracerouteUiState(host = host)
         rememberOpenedTarget()
         return true
@@ -167,7 +170,9 @@ class TracerouteViewModel @Inject constructor(
 
     fun stopTrace() {
         traceJob?.cancel()
-        _state.update { it.copy(isTracing = false, isMeasuring = false) }
+        // The cancelled run's own cleanup is skipped once it is no longer current.
+        currentRun++
+        _state.update { it.copy(isTracing = false, isBusy = false, isMeasuring = false) }
     }
 
     /**
@@ -187,7 +192,7 @@ class TracerouteViewModel @Inject constructor(
         traceJob = viewModelScope.launch {
             try {
                 if (answeredByVpn(host)) {
-                    discardForVpn()
+                    if (run == currentRun) discardForVpn()
                     return@launch
                 }
                 val samples = coroutineScope {
@@ -198,7 +203,7 @@ class TracerouteViewModel @Inject constructor(
                 }
                 // A VPN that came up meanwhile answers these pings itself.
                 if (answeredByVpn(host)) {
-                    discardForVpn()
+                    if (run == currentRun) discardForVpn()
                     return@launch
                 }
                 if (run != currentRun) return@launch
@@ -286,9 +291,10 @@ class TracerouteViewModel @Inject constructor(
             } else {
                 val rtt = hop.rttMs.firstOrNull()?.let { "%.1f ms".format(it) } ?: ""
                 val loc = hop.location?.let { l ->
+                    // ipwho.is answers are hostile text: no line breaks or control characters.
                     val parts = listOfNotNull(
-                        l.city.ifEmpty { null },
-                        l.country.ifEmpty { null },
+                        DisplayText.flatten(l.city),
+                        DisplayText.flatten(l.country),
                     )
                     if (parts.isNotEmpty()) " [${parts.joinToString(", ")}]" else ""
                 } ?: ""

@@ -87,7 +87,13 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
     }
 
     override suspend fun roundTrip(address: String): Float? = withContext(Dispatchers.IO) {
-        if (parseIpLiteral(address) == null) return@withContext null
+        // Loopback and the like answer from this phone, so they are never a hop.
+        val parsed = parseIpLiteral(address) ?: return@withContext null
+        if (parsed.isAnyLocalAddress || parsed.isLoopbackAddress || parsed.isMulticastAddress ||
+            address == "255.255.255.255"
+        ) {
+            return@withContext null
+        }
         try {
             parseRoundTrip(runPing(listOf("ping", "-n", "-c", "1", "-W", "2", "--", address)))
         } catch (_: IOException) {

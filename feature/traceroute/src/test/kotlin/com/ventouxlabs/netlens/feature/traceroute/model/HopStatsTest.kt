@@ -45,4 +45,19 @@ class HopStatsTest {
         assertNull(stats.avgMs)
         assertNull(stats.maxMs)
     }
+
+    @Test
+    fun `loss is rounded down, so one lost probe of three is 33 percent`() {
+        val stats = listOf(10f, null, 30f).fold(HopStats()) { s, rtt -> s.withSample(rtt) }
+
+        assertEquals(33, stats.lossPercent)
+    }
+
+    @Test
+    fun `the minimum follows descending samples`() {
+        val stats = listOf(30f, 20f, 10f).fold(HopStats()) { s, rtt -> s.withSample(rtt) }
+
+        assertEquals(10f, stats.minMs)
+        assertEquals(30f, stats.maxMs)
+    }
 }

@@ -29,9 +29,21 @@ class FakeTracer : Tracer {
     /** Runs as each statistics ping starts. */
     var onRoundTrip: () -> Unit = {}
 
+    /** Set to hold every statistics ping open until it is completed. */
+    var roundTripGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    /** Statistics pings that were cancelled while waiting on [roundTripGate]. */
+    var cancelledRoundTrips = 0
+
     override suspend fun roundTrip(address: String): Float? {
         measuredAddresses.add(address)
         onRoundTrip()
+        try {
+            roundTripGate?.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            cancelledRoundTrips++
+            throw e
+        }
         return roundTrips[address]?.removeFirstOrNull()
     }
 

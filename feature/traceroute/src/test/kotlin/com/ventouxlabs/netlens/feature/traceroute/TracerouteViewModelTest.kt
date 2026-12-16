@@ -6,6 +6,8 @@ import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -21,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
+import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.UNUSED_IPV4_HOSTS
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import kotlinx.coroutines.CompletableDeferred
@@ -662,6 +665,126 @@ class TracerouteViewModelTest {
 
         assertTrue(viewModel.buildExportText().contains("sent 1, received 0, loss 100%, no reply"))
     }
+
+    @Test
+    fun `opening a target during a round leaves the fresh state alone`() = runTest {
+        traced()
+        val gate = CompletableDeferred<Unit>()
+        fakeTracer.roundTripGate = gate
+        viewModel.measureHops()
+        assertTrue(viewModel.state.value.isMeasuring)
+
+        assertTrue(viewModel.openTarget("other.example"))
+        gate.complete(Unit)
+
+        assertEquals(TracerouteUiState(host = "other.example"), viewModel.state.value)
+        assertTrue(fakeTracer.cancelledRoundTrips > 0)
+    }
+
+    @Test
+    fun `a second round cannot start while one is running`() = runTest {
+        traced()
+        val gate = CompletableDeferred<Unit>()
+        fakeTracer.roundTripGate = gate
+
+        viewModel.measureHops()
+        viewModel.measureHops()
+        gate.complete(Unit)
+
+        assertEquals(2, fakeTracer.measuredAddresses.size)
+        assertEquals(1, viewModel.state.value.rounds)
+        assertEquals(1, viewModel.state.value.hops[0].stats!!.sent)
+    }
+
+    @Test
+    fun `stopping cancels pings that are in flight`() = runTest {
+        traced()
+        val gate = CompletableDeferred<Unit>()
+        fakeTracer.roundTripGate = gate
+        viewModel.measureHops()
+        assertEquals(2, fakeTracer.measuredAddresses.size)
+
+        viewModel.stopTrace()
+        gate.complete(Unit)
+
+        assertEquals(2, fakeTracer.cancelledRoundTrips)
+        assertEquals(0, viewModel.state.value.rounds)
+        assertFalse(viewModel.state.value.isMeasuring)
+        assertNull(viewModel.state.value.hops[0].stats)
+    }
+
+    @Test
+    fun `a round replaced by a new trace adds nothing to it`() = runTest {
+        val stubborn = StubbornDetector()
+        val vm = TracerouteViewModel(fakeTracer, historyDao, geolocator, stubborn, SavedStateHandle())
+        fakeTracer.hops = listOf(routerHop, arrival)
+        vm.startTrace("example.com")
+        val release = CompletableDeferred<Unit>()
+        // The second check of the round is held, and ignores cancellation.
+        fakeTracer.onRoundTrip = { stubborn.holdNext = release }
+        vm.measureHops()
+        assertTrue(vm.state.value.isMeasuring)
+
+        vm.startTrace("example.com")
+        release.complete(Unit)
+
+        val state = vm.state.value
+        assertEquals(0, state.rounds)
+        assertEquals(2, state.hops.size)
+        assertTrue(state.hops.all { it.stats == null })
+        assertFalse(state.isMeasuring)
+    }
+
+    @Test
+    fun `a replaced round that sees a VPN does not discard the newer trace`() = runTest {
+        val stubborn = StubbornDetector()
+        val vm = TracerouteViewModel(fakeTracer, historyDao, geolocator, stubborn, SavedStateHandle())
+        fakeTracer.hops = listOf(routerHop, arrival)
+        vm.startTrace("example.com")
+        val release = CompletableDeferred<Unit>()
+        fakeTracer.onRoundTrip = { stubborn.holdNext = release }
+        vm.measureHops()
+
+        vm.startTrace("example.com")
+        stubborn.intercepted = true
+        release.complete(Unit)
+
+        val state = vm.state.value
+        assertFalse(state.vpnAnswering)
+        assertEquals(2, state.hops.size)
+        assertEquals("example.com", state.completedHost)
+    }
+
+    @Test
+    fun `copied text flattens a hostile location`() = runTest {
+        fakeTracer.hops = listOf(routerHop)
+        geolocator.locations = mapOf(
+            "192.0.2.1" to HopLocation(city = "Paris\n9  9.9.9.9  1.0 ms", country = "Fr\u0007ance\r\n"),
+        )
+        viewModel.startTrace("example.com")
+
+        val text = viewModel.buildExportText()
+
+        assertEquals(2, text.lines().size, text)
+        assertTrue(text.contains("[Paris 9 9.9.9.9 1.0 ms, Fr ance]"), text)
+    }
+}
+
+/** A detector whose next check, when armed, waits for [holdNext] and ignores cancellation. */
+private class StubbornDetector : ProbeInterceptionDetector {
+    var intercepted = false
+    var holdNext: CompletableDeferred<Unit>? = null
+
+    override suspend fun isIntercepted(host: String): Boolean {
+        val hold = holdNext
+        holdNext = null
+        if (hold != null) withContext(NonCancellable) { hold.await() }
+        return intercepted
+    }
+
+    override suspend fun routesThroughVpn(host: String): Boolean = false
+
+    override suspend fun staysOnThePhone(address: String): Boolean = false
 }
 
 /** Awaits the first emitted traceroute state satisfying [predicate]. */
@@ -676,11 +799,12 @@ private suspend fun TurbineTestContext<TracerouteUiState>.awaitStateWhere(
 private class FakeHopGeolocator : HopGeolocator {
     var lookups = 0
     var gate: CompletableDeferred<Unit>? = null
+    var locations: Map<String, HopLocation> = emptyMap()
 
     override suspend fun lookupAll(ips: List<String?>): Map<String, HopLocation> {
         lookups++
         gate?.await()
-        return emptyMap()
+        return locations
     }
 }
 
