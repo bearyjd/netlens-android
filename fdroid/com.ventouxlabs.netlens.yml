@@ -8,6 +8,8 @@ AntiFeatures:
       (Traceroute hop geolocation), api.abuseipdb.com (IP reputation lookup, requires
       the user's own API key) and speed.cloudflare.com (Speed Test) are contacted
       when the user opens the tool; the widget refreshes on a schedule once added.
+      Connection Diagnosis contacts www.google.com:443 (DNS lookup and TLS handshake, no
+      HTTP request) only when the user taps Run endpoint check.
       DNS Lookup defaults to Google Public DNS (8.8.8.8), the widget measures latency
       over a TCP connection to 8.8.8.8:53, and the latency monitor defaults to 1.1.1.1.\n"
 Categories:
