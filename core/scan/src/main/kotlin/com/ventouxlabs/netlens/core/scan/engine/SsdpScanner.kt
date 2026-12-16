@@ -2,6 +2,7 @@ package com.ventouxlabs.netlens.core.scan.engine
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withTimeoutOrNull
@@ -19,13 +20,22 @@ import com.ventouxlabs.netlens.core.scan.model.SsdpDevice
 
 interface SsdpScanner {
     fun discover(timeoutMs: Long = 3000): Flow<SsdpDevice>
+
+    /**
+     * Like [discover], but a responder whose IP fails [accept] is dropped. The real scanner applies
+     * [accept] before its responder cap so off-network senders cannot use up the cap.
+     */
+    fun discoverWhere(timeoutMs: Long = 3000, accept: (String) -> Boolean): Flow<SsdpDevice> =
+        discover(timeoutMs).filter { accept(it.ip) }
 }
 
 @Singleton
 class SsdpScannerImpl @Inject constructor() : SsdpScanner {
 
-    override fun discover(timeoutMs: Long): Flow<SsdpDevice> = flow {
-        val responses = sendMSearch(timeoutMs)
+    override fun discover(timeoutMs: Long): Flow<SsdpDevice> = discoverWhere(timeoutMs) { true }
+
+    override fun discoverWhere(timeoutMs: Long, accept: (String) -> Boolean): Flow<SsdpDevice> = flow {
+        val responses = sendMSearch(timeoutMs, accept)
         val seen = mutableSetOf<String>()
         for ((ip, locationUrl) in responses) {
             if (!seen.add(ip)) continue
@@ -36,7 +46,7 @@ class SsdpScannerImpl @Inject constructor() : SsdpScanner {
         }
     }.flowOn(Dispatchers.IO)
 
-    private fun sendMSearch(timeoutMs: Long): List<Pair<String, String?>> {
+    private fun sendMSearch(timeoutMs: Long, accept: (String) -> Boolean): List<Pair<String, String?>> {
         val results = mutableListOf<Pair<String, String?>>()
         try {
             DatagramSocket().use { socket ->
@@ -56,6 +66,8 @@ class SsdpScannerImpl @Inject constructor() : SsdpScanner {
                         socket.receive(response)
                         val body = String(response.data, 0, response.length)
                         val ip = response.address.hostAddress ?: continue
+                        // Off-network senders must not count toward the cap, or a forger could starve real devices.
+                        if (!accept(ip)) continue
                         // Unauthenticated UDP: bound how many distinct responders one scan accepts.
                         if (!admitResponder(admitted, ip)) continue
                         val location = parseLocation(body)

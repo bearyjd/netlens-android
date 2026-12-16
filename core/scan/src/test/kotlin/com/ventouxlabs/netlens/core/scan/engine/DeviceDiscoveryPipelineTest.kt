@@ -197,6 +197,16 @@ class DeviceDiscoveryPipelineTest {
         assertFalse(inSubnet("fe80::1", "192.168.1.0", 24))
         assertFalse(inSubnet("192.168.1.999", "192.168.1.0", 24))
         assertFalse(inSubnet("host.local", "192.168.1.0", 24))
+        // IPv4-mapped / embedded IPv6 forms of an in-subnet address are not IPv4 literals and are rejected.
+        assertFalse(inSubnet("::ffff:192.168.1.5", "192.168.1.0", 24))
+        assertFalse(inSubnet("0:0:0:0:0:ffff:c0a8:0105", "192.168.1.0", 24))
+        assertFalse(inSubnet("192.168.1.5%wlan0", "192.168.1.0", 24))
+        assertFalse(inSubnet("192.168.1.5/24", "192.168.1.0", 24))
+        assertFalse(inSubnet("192.168.1", "192.168.1.0", 24))
+        assertFalse(inSubnet(" 192.168.1.5", "192.168.1.0", 24))
+        assertFalse(inSubnet("192.168.1.5", "192.168.1.0", 33))
+        assertFalse(inSubnet("192.168.1.5", "192.168.1.0", -1))
+        assertTrue(inSubnet("8.8.8.8", "192.168.1.0", 0))
     }
 
     // --- enrichment ----------------------------------------------------------------------------

@@ -100,9 +100,10 @@ class DeviceDiscoveryPipelineImpl @Inject constructor(
                     .collect { device -> merge(device) }
             }
             launch {
-                ssdpScanner.discover()
+                // A responder outside the scanned subnet is never a device on this LAN (forged or stray reply).
+                ssdpScanner.discoverWhere { isInSubnet(it, subnet, prefixLength) }
                     .catch { e -> Log.d(LOG_TAG, "SSDP discovery failed: ${e.message}") }
-                    // A responder outside the scanned subnet is never a device on this LAN (forged or stray reply).
+                    // Defense in depth for scanners that do not apply the predicate themselves.
                     .filter { isInSubnet(it.ip, subnet, prefixLength) }
                     .collect { ssdpDevice -> merge(ssdpDevice.toLanDevice()) }
             }
