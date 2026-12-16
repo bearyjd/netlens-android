@@ -188,6 +188,24 @@ class DeviceDiscoveryPipelineTest {
     }
 
     @Test
+    fun `the pipeline drops an off-subnet responder even when the scanner ignores the predicate`() = runTest {
+        val ignoresPredicate = object : SsdpScanner {
+            override fun discover(timeoutMs: Long): Flow<SsdpDevice> = flow {
+                emit(SsdpDevice(ip = "192.168.1.9", friendlyName = "Lamp"))
+                emit(SsdpDevice(ip = "10.66.0.7", friendlyName = "Forged"))
+            }
+
+            // A scanner that does not honour [accept]: only the pipeline's own filter can drop the forged one.
+            override fun discoverWhere(timeoutMs: Long, accept: (String) -> Boolean): Flow<SsdpDevice> =
+                discover(timeoutMs)
+        }
+
+        val devices = events(DiscoveryMode.Standard, pipeline(ssdpScanner = ignoresPredicate)).finished()
+
+        assertEquals(listOf("192.168.1.9"), devices.map { it.ip })
+    }
+
+    @Test
     fun `isInSubnet matches only IPv4 literals inside the prefix`() {
         val inSubnet = { ip: String, net: String, prefix: Int -> DeviceDiscoveryPipelineImpl.isInSubnet(ip, net, prefix) }
         assertTrue(inSubnet("192.168.1.200", "192.168.1.0", 24))
