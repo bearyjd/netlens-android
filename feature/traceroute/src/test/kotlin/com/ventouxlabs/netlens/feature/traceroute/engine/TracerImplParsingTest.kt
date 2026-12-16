@@ -4,6 +4,7 @@ import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -167,5 +168,43 @@ class TracerImplParsingTest {
             listOf("ping", "-n", "-c", "1", "-t", "1", "-W", "2", "--", "example.com"),
             commands.single(),
         )
+    }
+
+    @Test
+    fun `a round trip is the time of the echo reply`() = runTest {
+        val commands = mutableListOf<List<String>>()
+        val tracer = TracerImpl {
+            commands.add(it)
+            output("64 bytes from 203.0.113.7: icmp_seq=1 ttl=57 time=12.5 ms")
+        }
+
+        assertEquals(12.5f, tracer.roundTrip("203.0.113.7"))
+        assertEquals(listOf("ping", "-n", "-c", "1", "-W", "2", "--", "203.0.113.7"), commands.single())
+    }
+
+    @Test
+    fun `no echo reply is no round trip`() = runTest {
+        val tracer = TracerImpl { output("") }
+
+        assertNull(tracer.roundTrip("203.0.113.7"))
+    }
+
+    @Test
+    fun `a failing ping is no round trip`() = runTest {
+        val tracer = TracerImpl { throw IOException("no process") }
+
+        assertNull(tracer.roundTrip("203.0.113.7"))
+    }
+
+    @Test
+    fun `only an address literal is ever pinged for statistics`() = runTest {
+        var calls = 0
+        val tracer = TracerImpl { calls++; output("64 bytes from 203.0.113.7: icmp_seq=1 ttl=57 time=1.0 ms") }
+
+        listOf("router.example.net", "-c", "203.0.113.7; id", "203.0.113.7 -s 9", "").forEach {
+            assertNull(tracer.roundTrip(it), it)
+        }
+        assertEquals(0, calls)
+        assertEquals(1.0f, tracer.roundTrip("2001:db8::7"))
     }
 }

@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Hop statistics in Traceroute.** After a trace finishes, **Measure hops** pings each hop address
+  once per round, up to 10 rounds, and shows sent, received, loss and the fastest, average and
+  slowest time per hop; Copy and Share include them. These time an echo to the router itself, not
+  the trace's own probe, and routers often ignore or rate-limit pings, so loss at one hop with none
+  further on is not loss on the path. A VPN that comes up during a round discards the trace. No
+  new service is used and hop locations still come from ipwho.is, once per address. Not yet tried on
+  a phone.
 - **More detail in DNS Lookup.** Each record type now says what the server replied: records, no
   record of that type, a name or alias target that does not exist (NXDOMAIN), an error code such as
   SERVFAIL, no response in time, or a failed query. Other records in the answer, such as the CNAME chain behind an address, are listed.

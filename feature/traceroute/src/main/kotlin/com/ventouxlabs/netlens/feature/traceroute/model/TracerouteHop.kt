@@ -10,4 +10,6 @@ data class TracerouteHop(
     val isUnreachable: Boolean = false,
     val location: HopLocation? = null,
     val anomalies: List<HopAnomaly> = emptyList(),
+    /** Pings of this hop's own address from the measuring rounds, null before the first round. */
+    val stats: HopStats? = null,
 )

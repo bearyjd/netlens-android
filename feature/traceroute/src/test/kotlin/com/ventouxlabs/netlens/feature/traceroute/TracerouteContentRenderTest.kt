@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.feature.traceroute
 
 import app.cash.paparazzi.Paparazzi
+import com.ventouxlabs.netlens.feature.traceroute.model.HopStats
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
 import org.junit.Rule
@@ -89,5 +90,22 @@ class TracerouteContentRenderTest {
     @Test
     fun `an error renders`() {
         render(TracerouteUiState(host = "nope.invalid", error = "Unknown host"))
+    }
+
+    @Test
+    fun `measured hops render with their statistics`() {
+        val answered = HopStats().withSample(4f).withSample(null)
+        val silent = HopStats().withSample(null)
+        render(
+            TracerouteUiState(
+                host = "example.com",
+                hops = listOf(
+                    hop(1, "192.168.1.1", listOf(1.2f)).copy(stats = answered),
+                    hop(2, "203.0.113.7", emptyList()).copy(stats = silent),
+                ),
+                completedHost = "example.com",
+                rounds = 1,
+            ),
+        )
     }
 }

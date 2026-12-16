@@ -86,11 +86,30 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
         }
     }
 
+    override suspend fun roundTrip(address: String): Float? = withContext(Dispatchers.IO) {
+        // Loopback and the like answer from this phone, so they are never a hop.
+        val parsed = parseIpLiteral(address) ?: return@withContext null
+        if (parsed.isAnyLocalAddress || parsed.isLoopbackAddress || parsed.isMulticastAddress ||
+            address == "255.255.255.255"
+        ) {
+            return@withContext null
+        }
+        try {
+            parseRoundTrip(runPing(listOf("ping", "-n", "-c", "1", "-W", "2", "--", address)))
+        } catch (_: IOException) {
+            null
+        }
+    }
+
     private fun parseUnreachable(ttl: Int, output: String): TracerouteHop? {
         val match = UNREACHABLE_REGEX.find(output) ?: return null
         val ip = sourceAddress(match.groupValues[1])
         return TracerouteHop(hopNumber = ttl, ip = ip, isTimeout = ip == null, isUnreachable = ip != null)
     }
+
+    /** The time of an echo reply in [output], null when there is none. */
+    internal fun parseRoundTrip(output: String): Float? =
+        REPLY_REGEX.find(output)?.groupValues?.get(2)?.toFloatOrNull()
 
     private fun parseReply(ttl: Int, output: String): TracerouteHop? {
         val match = REPLY_REGEX.find(output) ?: return null
