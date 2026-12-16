@@ -8,6 +8,8 @@ AntiFeatures:
       (Traceroute hop geolocation), api.abuseipdb.com (IP reputation lookup, requires
       the user's own API key) and speed.cloudflare.com (Speed Test) are contacted
       when the user opens the tool; the widget refreshes on a schedule once added.
+      WHOIS lookups contact whois.iana.org and the registry WHOIS server it refers to,
+      only when the user runs a lookup.
       Connection Diagnosis contacts www.google.com:443 (DNS lookup and TLS handshake, no
       HTTP request) only when the user taps Run endpoint check.
       DNS Lookup defaults to Google Public DNS (8.8.8.8), the widget measures latency

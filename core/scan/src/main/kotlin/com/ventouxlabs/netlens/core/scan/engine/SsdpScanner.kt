@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.core.scan.engine
 
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
@@ -60,13 +61,20 @@ class SsdpScannerImpl @Inject constructor() : SsdpScanner {
                 val buffer = ByteArray(2048)
                 val deadline = System.currentTimeMillis() + timeoutMs
                 val admitted = mutableSetOf<String>()
+                var capLogged = false
                 while (System.currentTimeMillis() < deadline) {
                     try {
                         val response = DatagramPacket(buffer, buffer.size)
                         socket.receive(response)
                         val body = String(response.data, 0, response.length)
                         val ip = response.address.hostAddress ?: continue
-                        if (!admitDatagram(admitted, ip, accept)) continue
+                        if (!admitDatagram(admitted, ip, accept)) {
+                            if (!capLogged && admitted.size >= MAX_RESPONDERS && ip !in admitted && accept(ip)) {
+                                capLogged = true
+                                Log.d(LOG_TAG, "SSDP responder cap ($MAX_RESPONDERS) reached; dropping further responders")
+                            }
+                            continue
+                        }
                         val location = parseLocation(body)
                         results.add(ip to location)
                     } catch (_: java.net.SocketTimeoutException) {
@@ -100,6 +108,7 @@ class SsdpScannerImpl @Inject constructor() : SsdpScanner {
     companion object {
         private const val MULTICAST_ADDRESS = "239.255.255.250"
         private const val SSDP_PORT = 1900
+        private const val LOG_TAG = "SsdpScanner"
         private const val DESCRIPTION_TIMEOUT_MS = 2000L
 
         /** Most distinct responders one discovery pass accepts; a forged-source flood cannot grow the list or the fetch time past this. */
