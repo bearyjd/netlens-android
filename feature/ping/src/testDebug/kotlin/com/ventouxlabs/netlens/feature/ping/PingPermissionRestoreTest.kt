@@ -59,6 +59,8 @@ class PingPermissionRestoreTest {
                     onCountChanged = {},
                     onStartPing = { host, count -> started += host to count },
                     onStopPing = {},
+                    onPausePing = {},
+                    onResumePing = {},
                     onCopyResults = {},
                 )
             }

@@ -1,8 +1,8 @@
 ---
 id: 0091
 question: Should NetLens label inferred timeouts, unsampled gaps and recovery in the Ping view?
-status: postponed
-decided_on: 2026-12-11
+status: adopted
+decided_on: 2026-12-16
 decided_by: human
 chosen: Postpone feature 0091 until its research is reviewed and the user-need evidence is stronger.
 alternatives:
@@ -14,6 +14,10 @@ rationale: Evidence is thin and partly unchecked. Revisit after the open items b
 evidence: [research:0091#f1, research:0091#f2]
 features: [feature:netlens/0091]
 ---
+
+Update 2026-12-16: the user decided to ship this feature despite the thin evidence listed under
+"Open before revisiting". The 2026-12-11 postponement above is superseded; the open items remain
+unresolved and are kept for the record.
 
 Open before revisiting:
 
