@@ -98,10 +98,22 @@ class TracerImplTest {
         val commands = mutableListOf<List<String>>()
         val tracer = recordingTracer(commands)
 
-        listOf("127.0.0.1", "127.1.2.3", "0.0.0.0", "224.0.0.1", "239.255.255.250", "255.255.255.255", "::1", "::", "ff02::1")
+        listOf("127.0.0.1", "127.1.2.3", "0.0.0.0", "224.0.0.1", "239.255.255.250", "255.255.255.255", "::ffff:255.255.255.255", "::1", "::", "ff02::1")
             .forEach { assertNull(tracer.roundTrip(it), it) }
 
         assertTrue(commands.isEmpty(), commands.toString())
+    }
+
+    @Test
+    fun `a reply under one millisecond or with a decimal comma is a round trip`() = runTest {
+        fun tracer(time: String) = TracerImpl {
+            "PING 1.2.3.4 (1.2.3.4) 56(84) bytes of data.\n64 bytes from 1.2.3.4: icmp_seq=1 ttl=57 time$time ms\n"
+        }
+
+        assertEquals(0.5f, tracer("<1").roundTrip("1.2.3.4"))
+        assertEquals(12.5f, tracer("=12,5").roundTrip("1.2.3.4"))
+        assertEquals(12.5f, tracer("=12.5").roundTrip("1.2.3.4"))
+        assertTrue(tracer("<1").replies("example.com"))
     }
 
     @Test

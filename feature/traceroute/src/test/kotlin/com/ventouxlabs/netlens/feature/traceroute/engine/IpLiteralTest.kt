@@ -38,4 +38,12 @@ class IpLiteralTest {
         assertEquals(null, parse(text))
         assertEquals(emptyList<String>(), resolved)
     }
+
+    @org.junit.jupiter.api.Test
+    fun `only fe80 addresses are link-local IPv6`() {
+        listOf("fe80::1", "fe80::1%wlan0", "febf::1").forEach { org.junit.jupiter.api.Assertions.assertTrue(isLinkLocalIpv6(it), it) }
+        listOf("2001:db8::1", "fec0::1", "169.254.1.1", "example.com").forEach {
+            org.junit.jupiter.api.Assertions.assertFalse(isLinkLocalIpv6(it), it)
+        }
+    }
 }
