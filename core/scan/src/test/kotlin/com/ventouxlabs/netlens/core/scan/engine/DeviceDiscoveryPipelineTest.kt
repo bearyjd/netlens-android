@@ -227,6 +227,16 @@ class DeviceDiscoveryPipelineTest {
         assertTrue(inSubnet("8.8.8.8", "192.168.1.0", 0))
     }
 
+    @Test
+    fun `isInSubnet rejects non-ASCII digits and anything that is not four octets`() {
+        // Arabic-Indic one-nine-two: Char.isDigit and String.toInt() both accept it, so it must be refused explicitly.
+        assertFalse(DeviceDiscoveryPipelineImpl.isInSubnet("\u0661\u0669\u0662.168.1.5", "192.168.1.0", 24))
+        assertFalse(DeviceDiscoveryPipelineImpl.isInSubnet("192.168.1.5", "\u0661\u0669\u0662.168.1.0", 24))
+        // Three parts on either side is not an IPv4 literal, even when the two strings match.
+        assertFalse(DeviceDiscoveryPipelineImpl.isInSubnet("192.168.1", "192.168.1", 24))
+        assertFalse(DeviceDiscoveryPipelineImpl.isInSubnet("192.168.1.5.6", "192.168.1.0", 24))
+    }
+
     // --- enrichment ----------------------------------------------------------------------------
 
     @Test
