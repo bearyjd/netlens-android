@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.NetworkWifi
@@ -48,15 +50,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
+import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.feature.wifi.model.ConnectedWifiInfo
@@ -75,6 +80,9 @@ fun WifiScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val surveyState by surveyViewModel.state.collectAsStateWithLifecycle()
+
+    val view = LocalView.current
+    RefreshAnnouncer(state, view::announceForAccessibility)
 
     // Sampling follows the screen, not the ViewModel: viewModelScope survives backgrounding, so
     // without this the survey keeps polling the radio while the user is in another app.
@@ -125,20 +133,25 @@ fun WifiScreen(
                         WifiTab.NETWORKS -> state.networks.isNotEmpty()
                         WifiTab.SURVEY -> surveyState.points.isNotEmpty()
                     }
-                    val exportTitle = when (state.selectedTab) {
-                        WifiTab.NETWORKS -> "WiFi Analyzer"
-                        WifiTab.SURVEY -> "WiFi Survey"
-                    }
+                    val exportTitle = stringResource(
+                        when (state.selectedTab) {
+                            WifiTab.NETWORKS -> R.string.wifi_title
+                            WifiTab.SURVEY -> R.string.wifi_export_survey_title
+                        },
+                    )
+                    val shareSubject = stringResource(R.string.wifi_export_share_subject, exportTitle)
+                    val networkLabels = wifiExportLabels()
+                    val surveyLabels = surveyExportLabels()
                     val buildExport: () -> String = when (state.selectedTab) {
-                        WifiTab.NETWORKS -> viewModel::buildExportText
-                        WifiTab.SURVEY -> surveyViewModel::buildExportText
+                        WifiTab.NETWORKS -> ({ viewModel.buildExportText(networkLabels) })
+                        WifiTab.SURVEY -> ({ surveyViewModel.buildExportText(surveyLabels) })
                     }
                     ResultActions(
                         hasResults = exportable,
                         isPro = isPro,
                         onCopy = { ResultExporter.copyToClipboard(context, exportTitle, buildExport()) },
                         copyContentDescription = stringResource(R.string.wifi_cd_copy_results),
-                        onShare = { ResultExporter.shareAsText(context, "$exportTitle Results", buildExport()) },
+                        onShare = { ResultExporter.shareAsText(context, shareSubject, buildExport()) },
                         shareContentDescription = stringResource(R.string.wifi_cd_share),
                     )
                 },
@@ -197,6 +210,7 @@ fun WifiScreen(
                             filteredNetworks = filteredNetworks,
                             onBandSelected = viewModel::onBandSelected,
                             isPro = isPro,
+                            onRetry = viewModel::startScan,
                         )
                     }
                     WifiTab.SURVEY -> WifiSurveyTab(
@@ -261,11 +275,12 @@ private fun PermissionRationale(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun WifiContent(
+internal fun WifiContent(
     state: WifiUiState,
     filteredNetworks: List<WifiNetwork>,
     onBandSelected: (WifiBand) -> Unit,
     isPro: Boolean,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -275,14 +290,10 @@ private fun WifiContent(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
 
-        state.error?.let { error ->
-            Text(
-                text = error,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-        }
+        ScanStatus(
+            state = state,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
 
         state.connectedInfo?.let { info ->
             ConnectedInfoCard(
@@ -321,25 +332,17 @@ private fun WifiContent(
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SuggestionChip(
-                    onClick = {},
-                    label = { Text("${filteredNetworks.size}") },
-                )
-                state.lastScanTimestamp?.let { ts ->
-                    val elapsed = formatElapsed(System.currentTimeMillis() - ts)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.wifi_last_scanned, elapsed),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
+            SuggestionChip(
+                onClick = {},
+                label = { Text("${filteredNetworks.size}") },
+            )
         }
 
         if (filteredNetworks.isEmpty() && !state.isScanning) {
-            EmptyState()
+            EmptyState(
+                hasNetworks = state.networks.isNotEmpty(),
+                onRetry = onRetry,
+            )
         } else {
             LazyColumn(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
@@ -361,23 +364,41 @@ private fun WifiContent(
 }
 
 @Composable
-private fun EmptyState() {
+private fun EmptyState(
+    hasNetworks: Boolean,
+    onRetry: () -> Unit,
+) {
     Box(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // Scrolls because the status lines and connected card can leave very little height.
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 32.dp),
+        ) {
             Text(
-                text = stringResource(R.string.wifi_no_networks),
+                text = stringResource(
+                    if (hasNetworks) R.string.wifi_no_networks_on_band else R.string.wifi_no_networks,
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = stringResource(R.string.wifi_no_networks_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (!hasNetworks) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(R.string.wifi_no_networks_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(onClick = onRetry) {
+                    Text(stringResource(R.string.wifi_try_again))
+                }
+            }
         }
     }
 }
@@ -402,7 +423,7 @@ private fun ConnectedInfoCard(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = info.ssid,
+                    text = displaySsid(info.ssid),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -514,7 +535,7 @@ private fun NetworkCard(
             Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = network.ssid.ifEmpty { stringResource(R.string.wifi_hidden_ssid) },
+                    text = displaySsid(network.ssid),
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -535,20 +556,16 @@ private fun NetworkCard(
     }
 }
 
+/** SSIDs are chosen by whoever runs the access point; a hidden or invisible one is named as such. */
+@Composable
+private fun displaySsid(ssid: String): String =
+    DisplayText.flatten(ssid) ?: stringResource(R.string.wifi_hidden_ssid)
+
 @Composable
 private fun signalColor(level: Int): androidx.compose.ui.graphics.Color {
     return when {
         level >= -50 -> MaterialTheme.colorScheme.primary
         level >= -70 -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.error
-    }
-}
-
-private fun formatElapsed(ms: Long): String {
-    val totalSeconds = ms / 1000
-    return when {
-        totalSeconds < 60 -> "${totalSeconds}s"
-        totalSeconds < 3600 -> "${totalSeconds / 60}m"
-        else -> "${totalSeconds / 3600}h"
     }
 }

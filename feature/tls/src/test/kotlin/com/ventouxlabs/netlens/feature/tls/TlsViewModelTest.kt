@@ -42,7 +42,7 @@ class TlsViewModelTest {
 
     @Test
     fun `a result is cleared for a saved target only when no inspection is running`() = runTest {
-        fakeInspector.result = TlsInspectResult("example.com", 8443, "TLSv1.3", "cipher", emptyList())
+        fakeInspector.result = TlsInspectResult("example.com", 8443, "TLSv1.3", "cipher", emptyList(), namesHost = true)
         fakeInspector.enableSuspend()
         viewModel.inspect("example.com", 8443)
 
@@ -51,6 +51,18 @@ class TlsViewModelTest {
 
         fakeInspector.resume()
         assertTrue(viewModel.clearResult())
+        assertEquals(TlsUiState.Idle, viewModel.uiState.value)
+    }
+
+    @Test
+    fun `reset drops a running inspection so its result cannot land under a new address`() = runTest {
+        fakeInspector.result = TlsInspectResult("example.com", 443, "TLSv1.3", "cipher", emptyList(), namesHost = true)
+        fakeInspector.enableSuspend()
+        viewModel.inspect("example.com")
+
+        viewModel.reset()
+        fakeInspector.resume()
+
         assertEquals(TlsUiState.Idle, viewModel.uiState.value)
     }
 
@@ -78,7 +90,7 @@ class TlsViewModelTest {
             port = 443,
             protocol = "TLSv1.3",
             cipherSuite = "TLS_AES_256_GCM_SHA384",
-            certificates = listOf(cert),
+            certificates = listOf(cert), namesHost = true
         )
         fakeInspector.result = expectedResult
 
@@ -96,7 +108,7 @@ class TlsViewModelTest {
             port = 443,
             protocol = "TLSv1.3",
             cipherSuite = "TLS_AES_256_GCM_SHA384",
-            certificates = emptyList(),
+            certificates = emptyList(), namesHost = true
         )
         fakeInspector.result = expectedResult
         fakeInspector.enableSuspend()
@@ -139,7 +151,7 @@ class TlsViewModelTest {
             port = 8443,
             protocol = "TLSv1.3",
             cipherSuite = "TLS_AES_256_GCM_SHA384",
-            certificates = emptyList(),
+            certificates = emptyList(), namesHost = true
         )
         fakeInspector.result = expectedResult
 
@@ -166,7 +178,7 @@ class TlsViewModelTest {
             port = 443,
             protocol = "TLSv1.3",
             cipherSuite = "TLS_AES_256_GCM_SHA384",
-            certificates = listOf(cert),
+            certificates = listOf(cert), namesHost = true
         )
         fakeInspector.result = result
         viewModel.inspect("example.com")
@@ -183,6 +195,20 @@ class TlsViewModelTest {
     }
 
     @Test
+    fun `a certificate for another name is warned about and not recorded as valid`() = runTest {
+        val cert = TlsCertInfo("other.example", "CA", "1", "2025-01-01", "2027-01-01", "SHA256withRSA", false, 365)
+        val history = FakeTlsHistoryDao()
+        val model = TlsViewModel(fakeInspector, history)
+        fakeInspector.result =
+            TlsInspectResult("example.com", 443, "TLSv1.3", "cipher", listOf(cert), namesHost = false)
+
+        model.inspect("example.com")
+
+        assertTrue(model.buildExportText().contains("Warning: the certificate is not for example.com"))
+        assertFalse(history.inserted.single().isValid)
+    }
+
+    @Test
     fun `buildExportText returns empty when not Success`() = runTest {
         val text = viewModel.buildExportText()
         assertEquals("", text)
@@ -193,7 +219,10 @@ private class FakeTlsHistoryDao : TlsHistoryDao {
     override fun getRecent(limit: Int): Flow<List<TlsHistoryEntry>> = flowOf(emptyList())
     override fun search(query: String, limit: Int): Flow<List<TlsHistoryEntry>> = flowOf(emptyList())
     override suspend fun getById(id: Long): TlsHistoryEntry? = null
-    override suspend fun insert(entry: TlsHistoryEntry) {}
+    val inserted = mutableListOf<TlsHistoryEntry>()
+    override suspend fun insert(entry: TlsHistoryEntry) {
+        inserted.add(entry)
+    }
     override suspend fun deleteById(id: Long) {}
     override suspend fun deleteOlderThan(before: Long) {}
     override suspend fun deleteAll() {}

@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.OnNewLinkedValue
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
 import androidx.compose.ui.text.input.KeyboardType
@@ -59,6 +60,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.feature.tls.model.TlsCertInfo
 import com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult
 import com.ventouxlabs.netlens.feature.tls.model.TlsUiState
+
+/** WHOIS refuses the trailing dot of a fully qualified name, which TLS Inspector accepts. */
+internal fun whoisTarget(host: String): String = host.trim().removeSuffix(".")
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -76,6 +80,11 @@ fun TlsScreen(
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
     var host by rememberSaveable { mutableStateOf(initialHost ?: "") }
     var portText by rememberSaveable { mutableStateOf("443") }
+    OnNewLinkedValue(initialHost) { linked ->
+        host = linked
+        portText = "443"
+        viewModel.reset()
+    }
     val saved by savedTargetsViewModel.state.collectAsStateWithLifecycle()
     var showSaved by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showSaved) {
@@ -224,7 +233,7 @@ fun TlsScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     AssistChip(
-                        onClick = { onNavigateToTool("whois", host.trim()) },
+                        onClick = { onNavigateToTool("whois", whoisTarget(host)) },
                         label = { Text(stringResource(R.string.tls_action_whois)) },
                     )
                     AssistChip(
@@ -240,6 +249,23 @@ fun TlsScreen(
 
 @Composable
 private fun ResultContent(result: TlsInspectResult) {
+    if (!result.namesHost) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.errorContainer,
+            ),
+        ) {
+            Text(
+                text = stringResource(R.string.tls_name_mismatch, result.host),
+                color = MaterialTheme.colorScheme.onErrorContainer,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(

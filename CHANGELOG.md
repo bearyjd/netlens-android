@@ -8,13 +8,76 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Hop statistics in Traceroute.** After a trace finishes, **Measure hops** pings each hop address
+  once per round, up to 10 rounds, and shows sent, received, loss and the fastest, average and
+  slowest time per hop; Copy and Share include them. These time an echo to the router itself, not
+  the trace's own probe, and routers often ignore or rate-limit pings, so loss at one hop with none
+  further on is not loss on the path. A VPN that comes up during a round discards the trace. No
+  new service is used and hop locations still come from ipwho.is, once per address. Not yet tried on
+  a phone.
+- **More detail in DNS Lookup.** Each record type now says what the server replied: records, no
+  record of that type, a name or alias target that does not exist (NXDOMAIN), an error code such as
+  SERVFAIL, no response in time, or a failed query. Other records in the answer, such as the CNAME chain behind an address, are listed.
+  **Show details** gives the server, the header flags and the authority section, and Copy and Share
+  include them. A record type that times out no longer discards the others. History still saves only
+  records of the types you asked for, and lists only the types that were answered. NetLens does not validate DNSSEC.
+- **CSV option for Connection Diagnosis reports.** **Preview CSV** shows one row per reported check,
+  with an explicit outcome when a check was inconclusive or not attempted. Copy or share exactly the
+  previewed text; sharing sends it as a `.csv` file. Like the text report, it excludes Wi-Fi names and
+  IP addresses, and it runs no network check.
 - Ping tells apart the ways a reply can be missing: a timeout ping reported, a timeout inferred
   because a later packet was answered, and silence where not even the send is confirmed. The first
   reply after a gap is marked. None of these says the host was offline.
 - Continuous Ping can be paused and resumed. The pause is shown in the results, the chart and the
   exported text as a time when nothing was sent.
 
+### Changed
+- **Wi-Fi Analyzer scan freshness.** The network list shows when Android captured the results (or
+  that the time is unknown) and says in text whether a refresh is running, succeeded or failed.
+  After a failed or unanswered refresh, results are labelled as earlier results and keep their
+  original capture time. With nothing to show, a **Try again** button is offered. Refresh start and
+  outcome are announced to TalkBack, and copied or shared text includes the capture time.
+  Network names in that text are kept to one line, so a crafted name cannot add rows.
+- **SSDP discovery in the LAN scan is stricter.** It lists only devices that answer from inside the
+  IPv4 range being scanned; IPv6 and off-range responders no longer appear. A scan pass accepts at
+  most 128 distinct responders, so a flood of forged replies cannot grow the list. Replies from
+  outside the range do not count toward that limit.
+
 ### Fixed
+- Endpoint Monitor's detail screen no longer draws its back and check buttons under the status bar,
+  and system Back returns to the list from it.
+- The private-address check now refuses `0.0.0.0` and `::`, which reach the phone itself.
+- HTTP Tester and Endpoint Monitor's "check now" no longer refuse a public address as private. The
+  name lookup ran on the main thread, where Android does not allow it.
+- A `netlens://` link from another app can no longer fill a host or URL field with a misleading
+  address, such as `http://192.168.1.1@evil.example`, and a malformed link no longer crashes the app.
+- A `netlens://` link now fills in TLS Inspector and HTTP Tester when that screen is already open.
+- The home-screen widget cleans the provider, network number and country text from the public IP
+  lookup before showing it.
+- History shows a saved mDNS scan as a list of services with their type and address, instead of
+  fragments of the stored data.
+- TLS Inspector checks that the certificate is for the name you entered. If it is not, the chain
+  is still shown with a warning, which Copy and Share include, and History does not record it as
+  valid. Before, only the chain was checked. Not yet tried on a phone.
+- The home-screen widget cleans the Wi-Fi network name before showing it, so a crafted name cannot
+  break a line or reorder text.
+- History shows a saved traceroute's hops as numbered lines with the address, and the time
+  where one was measured, instead of fragments of the stored data.
+- Wi-Fi Analyzer cleans network names on screen, in the network list, connected network, channel
+  graph and coverage survey, so a crafted name cannot break a line or reorder text. Spot names in a
+  shared or copied survey are kept to one line. A long name cut short on the channel graph no
+  longer splits a character in two, and neither does a long survey or spot name cut short when it is
+  saved; an emoji built from several characters can still be shortened.
+- **Open-source notices** now include the NetBSD Foundation notice from the iperf source, which
+  iperf's own license file does not carry.
+- Text from servers and devices has control, bidirectional-override and invisible characters
+  removed before it is shown, copied or shared in more places: TLS certificate names, WHOIS records
+  and reverse DNS names, HTTP headers and bodies, mDNS names and TXT records, IP and hop location
+  details, DNS leak resolver names, the mobile operator name, the Wi-Fi Audit network name, error
+  messages in several tools, saved device names, and saved History, Network Log and Monitor entries.
+  WHOIS records and HTTP bodies keep their line breaks, so copied or shared HTTP bodies can differ
+  from the bytes received. The home screen widget's provider and country names are not covered.
+  Not yet tried on a phone.
 - Ping no longer crashes when the address contains a space, for example one a keyboard inserts after
   a dot ([#250](https://github.com/bearyjd/netlens-android/issues/250)). The same crash in the home
   screen's Latency Monitor is fixed too. Ping, Traceroute, Port Scanner, TLS Inspector and Latency
@@ -23,6 +86,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Ping has a second check for a VPN that makes up replies (#236). When the target goes through a VPN,
   it also pings two reserved addresses that no device can hold. If both reply, Ping warns that replies
   may be fake and does not save the run. Not yet tried against RethinkDNS on a device.
+- Ping, Traceroute, Port Scanner and TLS Inspector accept a fully qualified name that ends in a dot,
+  such as `nas.local.`. Latency Monitor accepts it too. TLS Inspector looks the name up as typed and
+  asks the server for it without the dot. Its WHOIS button passes the name without the dot.
+- The home screen's Latency Monitor now shows an error when it refuses the host or cannot start the
+  ping, and when the ping stops without a reply, as it does for a name that does not resolve. These
+  errors no longer include the system's own message.
+- The Latency Monitor's settings keep the typed host and alert threshold when the screen is rotated.
+- A continuous ping started from the notification permission prompt keeps its host if the screen is
+  rotated while the prompt is open.
+- Traceroute reads each hop's address from the output of Android's `ping` correctly. It now stops at
+  the destination instead of probing on to hop 30, and shows numeric addresses, so hop locations can
+  be found. A finished trace is now kept in History even if you leave or start another while
+  locations are still loading. `ping` no longer looks up router names, and only a public IP address is ever sent to the
+  location lookup. Not yet tried on a phone.
+- Traceroute shows an error for a name that cannot be looked up, or when `ping` cannot send the first probe,
+  instead of 30 rows of timeouts.
+- Traceroute stops at a reply saying the destination network, host, port or protocol is
+  unreachable, or that the packet was filtered, and shows which address sent it. It used to ignore the reply and probe on to
+  hop 30.
+- Traceroute has Ping's second check for a VPN that makes up replies (#236): when the target goes
+  through a VPN, it also pings two reserved addresses that no device can hold. If both reply, no
+  trace is shown or saved. Under a VPN that does not answer them, the trace starts a few seconds
+  later than before. None of these Traceroute changes has been tried on a phone.
 
 ## [1.8.0] - 2026-12-14
 

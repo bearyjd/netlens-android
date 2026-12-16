@@ -73,7 +73,7 @@ class HistoryViewModel @Inject constructor(
         viewModelScope.launch {
             val data = historyRepository.getEntry(item.toolFilter.name, item.id)
             _detailState.value = if (data != null) {
-                HistoryDetailState.Loaded(item, data)
+                HistoryDetailState.Loaded(item, data.flattened())
             } else {
                 HistoryDetailState.Error("Entry no longer exists")
             }
@@ -209,7 +209,8 @@ class HistoryViewModel @Inject constructor(
         }
 
         results.tlsInspections.mapTo(items) { entry ->
-            val validity = if (entry.isValid) "Valid" else "Expired"
+            // The saved flag covers both an expired certificate and one for another name.
+            val validity = if (entry.isValid) "Valid" else "Not valid"
             HistoryItem(
                 id = entry.id,
                 toolName = "TLS",
@@ -285,6 +286,6 @@ class HistoryViewModel @Inject constructor(
             )
         }
 
-        return items.sortedByDescending { it.timestamp }.take(100)
+        return items.sortedByDescending { it.timestamp }.take(100).map { it.flattened() }
     }
 }

@@ -174,6 +174,69 @@ class DeviceDiscoveryPipelineTest {
         assertTrue(device.model!!.length <= MAX_MODEL_LENGTH)
     }
 
+    @Test
+    fun `an SSDP responder outside the scanned subnet is dropped and never reaches the results`() = runTest {
+        ssdp.devices = listOf(
+            SsdpDevice(ip = "192.168.1.9", friendlyName = "Lamp"),
+            SsdpDevice(ip = "10.66.0.7", friendlyName = "Forged"),
+            SsdpDevice(ip = "192.168.2.9", friendlyName = "Next subnet"),
+        )
+
+        val devices = events(DiscoveryMode.Standard).finished()
+
+        assertEquals(listOf("192.168.1.9"), devices.map { it.ip })
+    }
+
+    @Test
+    fun `the pipeline drops an off-subnet responder even when the scanner ignores the predicate`() = runTest {
+        val ignoresPredicate = object : SsdpScanner {
+            override fun discover(timeoutMs: Long): Flow<SsdpDevice> = flow {
+                emit(SsdpDevice(ip = "192.168.1.9", friendlyName = "Lamp"))
+                emit(SsdpDevice(ip = "10.66.0.7", friendlyName = "Forged"))
+            }
+
+            // A scanner that does not honour [accept]: only the pipeline's own filter can drop the forged one.
+            override fun discoverWhere(timeoutMs: Long, accept: (String) -> Boolean): Flow<SsdpDevice> =
+                discover(timeoutMs)
+        }
+
+        val devices = events(DiscoveryMode.Standard, pipeline(ssdpScanner = ignoresPredicate)).finished()
+
+        assertEquals(listOf("192.168.1.9"), devices.map { it.ip })
+    }
+
+    @Test
+    fun `isInSubnet matches only IPv4 literals inside the prefix`() {
+        val inSubnet = { ip: String, net: String, prefix: Int -> DeviceDiscoveryPipelineImpl.isInSubnet(ip, net, prefix) }
+        assertTrue(inSubnet("192.168.1.200", "192.168.1.0", 24))
+        assertTrue(inSubnet("192.168.1.200", "192.168.1.37", 24))
+        assertFalse(inSubnet("192.168.2.1", "192.168.1.0", 24))
+        assertTrue(inSubnet("192.168.2.1", "192.168.0.0", 16))
+        assertFalse(inSubnet("fe80::1", "192.168.1.0", 24))
+        assertFalse(inSubnet("192.168.1.999", "192.168.1.0", 24))
+        assertFalse(inSubnet("host.local", "192.168.1.0", 24))
+        // IPv4-mapped / embedded IPv6 forms of an in-subnet address are not IPv4 literals and are rejected.
+        assertFalse(inSubnet("::ffff:192.168.1.5", "192.168.1.0", 24))
+        assertFalse(inSubnet("0:0:0:0:0:ffff:c0a8:0105", "192.168.1.0", 24))
+        assertFalse(inSubnet("192.168.1.5%wlan0", "192.168.1.0", 24))
+        assertFalse(inSubnet("192.168.1.5/24", "192.168.1.0", 24))
+        assertFalse(inSubnet("192.168.1", "192.168.1.0", 24))
+        assertFalse(inSubnet(" 192.168.1.5", "192.168.1.0", 24))
+        assertFalse(inSubnet("192.168.1.5", "192.168.1.0", 33))
+        assertFalse(inSubnet("192.168.1.5", "192.168.1.0", -1))
+        assertTrue(inSubnet("8.8.8.8", "192.168.1.0", 0))
+    }
+
+    @Test
+    fun `isInSubnet rejects non-ASCII digits and anything that is not four octets`() {
+        // Arabic-Indic one-nine-two: Char.isDigit and String.toInt() both accept it, so it must be refused explicitly.
+        assertFalse(DeviceDiscoveryPipelineImpl.isInSubnet("\u0661\u0669\u0662.168.1.5", "192.168.1.0", 24))
+        assertFalse(DeviceDiscoveryPipelineImpl.isInSubnet("192.168.1.5", "\u0661\u0669\u0662.168.1.0", 24))
+        // Three parts on either side is not an IPv4 literal, even when the two strings match.
+        assertFalse(DeviceDiscoveryPipelineImpl.isInSubnet("192.168.1", "192.168.1", 24))
+        assertFalse(DeviceDiscoveryPipelineImpl.isInSubnet("192.168.1.5.6", "192.168.1.0", 24))
+    }
+
     // --- enrichment ----------------------------------------------------------------------------
 
     @Test

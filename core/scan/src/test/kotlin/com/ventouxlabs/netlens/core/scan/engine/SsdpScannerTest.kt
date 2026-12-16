@@ -114,4 +114,70 @@ class SsdpScannerTest {
 
         assertNull(device.friendlyName)
     }
+
+    @Test
+    fun `admitResponder accepts each IP once and stops at the cap`() {
+        val admitted = mutableSetOf<String>()
+
+        assertEquals(true, SsdpScannerImpl.admitResponder(admitted, "10.0.0.1", cap = 2))
+        assertEquals(false, SsdpScannerImpl.admitResponder(admitted, "10.0.0.1", cap = 2))
+        assertEquals(true, SsdpScannerImpl.admitResponder(admitted, "10.0.0.2", cap = 2))
+        assertEquals(false, SsdpScannerImpl.admitResponder(admitted, "10.0.0.3", cap = 2))
+        assertEquals(setOf("10.0.0.1", "10.0.0.2"), admitted)
+    }
+
+    @Test
+    fun `a flood of distinct forged sources is bounded by MAX_RESPONDERS`() {
+        val admitted = mutableSetOf<String>()
+
+        val accepted = (1..10_000).count { SsdpScannerImpl.admitResponder(admitted, "172.16.${it / 256}.${it % 256}") }
+
+        assertEquals(SsdpScannerImpl.MAX_RESPONDERS, accepted)
+    }
+
+    @Test
+    fun `off-subnet senders do not consume the responder cap`() {
+        val admitted = mutableSetOf<String>()
+        val inSubnet = { ip: String -> ip.startsWith("192.168.1.") }
+        // Forged off-subnet flood arrives first, well past the cap.
+        repeat(10) { assertEquals(false, SsdpScannerImpl.admitDatagram(admitted, "10.9.9.$it", inSubnet, cap = 2)) }
+        assertEquals(true, admitted.isEmpty())
+        // Real on-subnet devices are still admitted up to the cap.
+        assertEquals(true, SsdpScannerImpl.admitDatagram(admitted, "192.168.1.5", inSubnet, cap = 2))
+        assertEquals(true, SsdpScannerImpl.admitDatagram(admitted, "192.168.1.6", inSubnet, cap = 2))
+        assertEquals(false, SsdpScannerImpl.admitDatagram(admitted, "192.168.1.7", inSubnet, cap = 2))
+    }
+
+    @Test
+    fun `description fetch does not follow a redirect`() {
+        val target = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        val redirector = java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))
+        val server = Thread {
+            try {
+                redirector.accept().use { c ->
+                    val r = c.getInputStream().bufferedReader()
+                    while (r.readLine()?.isNotEmpty() == true) { /* drain request headers */ }
+                    c.getOutputStream().write(
+                        ("HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:${target.localPort}/secret\r\n" +
+                            "Content-Length: 0\r\nConnection: close\r\n\r\n").toByteArray(),
+                    )
+                }
+            } catch (_: Exception) {
+            }
+        }.apply { isDaemon = true; start() }
+        try {
+            val conn = SsdpScannerImpl.openDescriptionConnection("http://127.0.0.1:${redirector.localPort}/desc.xml")
+            assertEquals(false, conn.instanceFollowRedirects)
+            assertEquals(302, conn.responseCode)
+            conn.disconnect()
+            server.join(2000)
+            // A followed redirect would have connected to the target; nothing is waiting in its backlog.
+            target.soTimeout = 300
+            val followed = try { target.accept().close(); true } catch (_: java.net.SocketTimeoutException) { false }
+            assertEquals(false, followed)
+        } finally {
+            redirector.close()
+            target.close()
+        }
+    }
 }

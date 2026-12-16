@@ -15,6 +15,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -99,8 +100,11 @@ class DeviceDiscoveryPipelineImpl @Inject constructor(
                     .collect { device -> merge(device) }
             }
             launch {
-                ssdpScanner.discover()
+                // A responder outside the scanned subnet is never a device on this LAN (forged or stray reply).
+                ssdpScanner.discoverWhere { isInSubnet(it, subnet, prefixLength) }
                     .catch { e -> Log.d(LOG_TAG, "SSDP discovery failed: ${e.message}") }
+                    // Defense in depth for scanners that do not apply the predicate themselves.
+                    .filter { isInSubnet(it.ip, subnet, prefixLength) }
                     .collect { ssdpDevice -> merge(ssdpDevice.toLanDevice()) }
             }
         }
@@ -174,7 +178,26 @@ class DeviceDiscoveryPipelineImpl @Inject constructor(
         )
     }
 
-    private companion object {
-        const val LOG_TAG = "LanScan"
+    internal companion object {
+        private const val LOG_TAG = "LanScan"
+
+        /** True when [ip] is an IPv4 literal inside [subnet]/[prefixLength]; anything else (IPv6, hostnames, junk) is outside. */
+        internal fun isInSubnet(ip: String, subnet: String, prefixLength: Int): Boolean {
+            fun toLong(value: String): Long? {
+                val parts = value.split(".")
+                if (parts.size != 4) return null
+                return parts.fold(0L) { acc, part ->
+                    // ASCII only: Char.isDigit accepts Unicode digits (e.g. Arabic-Indic) and toInt() parses them.
+                    val octet = part.takeIf { it.length in 1..3 && it.all { c -> c in '0'..'9' } }?.toInt()
+                    if (octet == null || octet > 255) return null
+                    (acc shl 8) or octet.toLong()
+                }
+            }
+            if (prefixLength !in 0..32) return false
+            val addr = toLong(ip) ?: return false
+            val net = toLong(subnet) ?: return false
+            val mask = if (prefixLength == 0) 0L else (0xFFFFFFFFL shl (32 - prefixLength)) and 0xFFFFFFFFL
+            return (addr and mask) == (net and mask)
+        }
     }
 }

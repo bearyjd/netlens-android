@@ -24,6 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ventouxlabs.netlens.core.data.model.HistoryDetailData
 import com.ventouxlabs.netlens.core.data.model.measuredLatencyMs
+import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.feature.history.model.HistoryItem
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -143,7 +144,7 @@ private fun PingDetail(entry: com.ventouxlabs.netlens.core.data.model.PingHistor
 @Composable
 private fun LanScanDetail(entry: com.ventouxlabs.netlens.core.data.model.LanScanHistoryEntry) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        entry.ssid?.let { DetailRow("SSID", it) }
+        DisplayText.flatten(entry.ssid)?.let { DetailRow("SSID", it) }
         entry.subnet?.let { DetailRow("Subnet", it) }
         DetailRow("Devices Found", entry.deviceCount.toString())
         if (entry.devicesJson.isNotBlank() && entry.devicesJson != "[]") {
@@ -256,23 +257,21 @@ private fun TracerouteDetail(entry: com.ventouxlabs.netlens.core.data.model.Trac
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         DetailRow("Host", entry.host)
         DetailRow("Hops", entry.hopCount.toString())
-        if (entry.hopsJson.isNotBlank() && entry.hopsJson != "[]") {
+        val hops = savedHops(entry.hopsJson)
+        if (hops.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             Text(
                 "Hop Details",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            val hops = try {
-                kotlinx.serialization.json.Json.decodeFromString<List<String>>(entry.hopsJson)
-            } catch (_: Exception) {
-                entry.hopsJson.removeSurrounding("[", "]")
-                    .split(",")
-                    .map { it.trim().removeSurrounding("\"") }
-            }
-            hops.forEachIndexed { index, hop ->
+            hops.forEach { hop ->
                 Text(
-                    "${index + 1}. $hop",
+                    if (hop.rttMs == null) {
+                        stringResource(R.string.history_detail_hop, hop.number, hop.address)
+                    } else {
+                        stringResource(R.string.history_detail_hop_rtt, hop.number, hop.address, hop.rttMs)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
                 )
@@ -308,26 +307,24 @@ private fun HttpTestDetail(entry: com.ventouxlabs.netlens.core.data.model.HttpTe
 private fun MdnsDetail(entry: com.ventouxlabs.netlens.core.data.model.MdnsHistoryEntry) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         DetailRow("Services Found", entry.serviceCount.toString())
-        if (entry.servicesJson.isNotBlank() && entry.servicesJson != "[]") {
+        val services = savedServices(entry.servicesJson)
+        if (services.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
             Text(
                 "Services",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
-            val services = try {
-                kotlinx.serialization.json.Json.decodeFromString<List<String>>(entry.servicesJson)
-            } catch (_: Exception) {
-                entry.servicesJson.removeSurrounding("[", "]")
-                    .split(",")
-                    .map { it.trim().removeSurrounding("\"") }
-            }
             services.forEach { service ->
-                Text(
-                    service,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
-                )
+                Column {
+                    Text(service.name, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        service.detail,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }

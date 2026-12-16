@@ -1,13 +1,104 @@
 # Unreleased review handoff — December 7, 2026
 
-The latest tagged release is **v1.7.0 (27)**. Its tag includes saved Ping and DNS targets.
-Saved Traceroute and TLS targets and saved-scan evidence (schema v21) merged after that tag.
-LAN comparison, alert history (schema v22), swipe-to-scan, Connection Diagnosis and Wi-Fi survey
-comparison merged in #251 on December 12. The review table below is the order the work was
-reviewed in. See the [changelog](../../CHANGELOG.md#unreleased) for user-facing notes and the
+**Status on December 14, 2026: v1.8.0 (28) is a release candidate. It is not tagged and not
+published.** The latest tag and GitHub release are **v1.7.0 (27)**. #277 set the version to 1.8.0
+and dated the [changelog](../../CHANGELOG.md#180---2026-12-14) section.
+
+## Before tagging: choose the commit
+
+These merged to master after #277:
+
+| PR | Change | Changelog |
+| --- | --- | --- |
+| #279 | Records the unattended LAN throughput device checks | none (docs) |
+| #278 | LAN Throughput in the store description and privacy policy | none (docs and store copy) |
+| #280 | F-Droid iperf srclib override, reproducible native build, NDK pin on `:app` | none (build) |
+| #283 | Fixes the Ping and Latency Monitor crash on a space in the address (#250) | Unreleased |
+| #285 | Second VPN check for made-up ping replies (Refs #236, still open; not tried against RethinkDNS) | Unreleased |
+| #282 | Wi-Fi Analyzer scan freshness | Unreleased |
+| #281 | CSV option for Connection Diagnosis reports | Unreleased |
+| #284 | Tests for the iperf notices and LAN throughput, plus a CI step | none (tests) |
+| #287, #288 | Release-candidate notes and the later-candidates spec | none (docs) |
+| #290 | DNS response details | Unreleased |
+| #289 | Traceroute reads hop addresses correctly and stops at the destination | Unreleased |
+| #292 | CI check that loads the iperf library under 16 KB page-size emulation | none (CI) |
+| #293 | Cleans Wi-Fi names in Wi-Fi Analyzer and the survey export | Unreleased |
+| #294 | iperf license audit; adds the NetBSD notice to Open-source notices | Unreleased |
+| #295 | Trailing-dot host names, Latency Monitor error, host kept across rotation | Unreleased |
+| #296 | Traceroute errors and unreachable replies, and the made-up ping reply check | Unreleased |
+| #297 | History shows saved traceroute hops | Unreleased |
+| #298 | Cleans the Wi-Fi name in the home-screen widget | Unreleased |
+| #299 | Latency Monitor says why a ping failed, and keeps the dialog's input on rotation | Unreleased |
+| #300 | Trailing-dot names in TLS Inspector and at the length limit; survey names not split mid-character | Unreleased |
+| #301 | Cleans text from servers and devices before display, copy and share | Unreleased |
+| #302 | TLS Inspector warns when the certificate is not for the inspected name | Unreleased |
+| #304 | History shows saved mDNS scans as services | Unreleased |
+| #305 | Cleans the public IP lookup's provider and country text in the widget | Unreleased |
+
+A `v1.8.0` tag on current master would ship every change marked Unreleased above while the changelog and the
+store note call them unreleased. The maintainer has to choose one of these; neither is chosen:
+
+| Choice | What it takes | Trade-off |
+| --- | --- | --- |
+| Include them: tag master | Move the Unreleased entries into `[1.8.0]`; rewrite `fastlane/metadata/android/en-US/changelogs/28.txt` within 500 characters (it is 423 now); in the [privacy policy](../PRIVACY_POLICY.md), change "after version 1.8.0" (CSV and the Traceroute VPN check) and "after version 1.7.0" (Ping VPN check) to "from version 1.8.0" | Ships all of them, the crash fix among them, none checked on a phone |
+| Leave them out: tag `92ceb5b2`, the merge of #280 | Changelog and store note stay as they are (Unreleased is empty at that commit, version 1.8.0 (28), CI passed). On master, change the policy's "after version 1.7.0" (Ping VPN check) to "after version 1.8.0", since 1.8.0 would not send those pings | Keeps the #250 crash in 1.8.0, has none of the other changes (the NetBSD notice among them), and lacks the #284 tests. The rest waits for a later version code |
+
+Whatever is tagged must contain #280, which the proposed F-Droid build entry depends on. That rules
+out #277's own merge (`47f3af74`). CHANGELOG.md also has no `[1.8.0]` comparison link yet, and its
+`[Unreleased]` link still starts at v1.7.0.
+
+## Remaining release steps
+
+None of these is done.
+
+1. Make the choice above and confirm CI is green on that commit.
+2. Check the channel disclosures against the chosen commit, as [RELEASING.md](../RELEASING.md) asks:
+   store description, F-Droid `NonFreeNet` text (it does not list `www.google.com`, which Connection
+   Diagnosis contacts on request) and the Play Data safety form. The store description does not
+   mention Connection Diagnosis.
+3. Make a signed local build and run `python3 tools/check_release_notes.py --tag v1.8.0`
+   (see [RELEASING.md](../RELEASING.md)).
+4. The maintainer confirms the signing certificate SHA-256 of the signed APK. The F-Droid recipe
+   allows `8fdfc928f8f04c6fbca94d4712a599570b5262b71897f4f576f090aa086ae2b4`.
+5. Tag `v1.8.0` and push the tag. This runs the Release workflow, which publishes the GitHub release
+   and then uploads to Google Play **production** automatically.
+6. Put the output of `git rev-list -n 1 v1.8.0` in place of `REPLACE_WITH_THE_V1.8.0_TAG_COMMIT` in
+   [`fdroid/com.ventouxlabs.netlens.yml`](../../fdroid/com.ventouxlabs.netlens.yml).
+7. Submit the [F-Droid merge request](../fdroid-mr-1.8.0.md) to fdroiddata. **Not submitted.**
+   Without it the automatic F-Droid build of 1.8.0 is expected to fail.
+8. Verify F-Droid: the build and its reproducibility against the published FOSS APK, then the
+   package listing.
+
+## Open checks and work
+
+None of these has been decided as blocking 1.8.0 or deferred; the maintainer decides before tagging.
+
+- **LAN throughput release gates:** the Android local-network permission matrix. The
+  [license audit](../iperf-license-audit.md) is done (#294); it leaves the `timer.c` credit line and
+  the NDK startup-object notices for the maintainer to judge.
+- **LAN throughput:** loading on a 16 KB-page phone (only the x86_64 library has loaded, under
+  emulation) and Wi-Fi loss through the app. See the
+  [feasibility spec](../superpowers/specs/2026-12-07-lan-throughput-feasibility.md#unattended-device-checks-december-14).
+- **Phone checks for later merges:** Wi-Fi scan freshness (#282,
+  [task 0105](../etat-major/tasks/netlens/0105-verify-refresh-feedback-on-a-phone.md)), the CSV share
+  and layout (#281), the address-field crash fix and URL keyboard (#283), and the VPN ping check
+  against RethinkDNS (#285). Also the DNS details view with Copy and Share (#290), and one LAN
+  Throughput run on a build that contains #280. A full trace on a phone (#289, #296),
+  including an unknown host; the Wi-Fi screens (#293); a trailing-dot name, the Latency Monitor
+  error and rotation at the permission prompt (#295); a saved trace in History (#297); and the
+  placed widget (#298).
+- **Phone check for #302:** the name matching is Android's own and no test here runs it. A normal
+  site must show no warning, and `wrong.host.badssl.com` must show one.
+- **Phone checks for #299, #300 and #301:** the Latency Monitor with an unresolvable name and across
+  rotation; WHOIS from a trailing-dot TLS result; and copy and share from the tools #301 lists.
+- **PR #286** (Ping gap and recovery labels, feature 0091) is open and deliberately unmerged: the
+  [decision record](../etat-major/decisions/0091-ping-gap-recovery-evidence.md) says postponed.
+
+The review table below is the order the 1.8.0 feature work was reviewed in. Saved Ping and DNS
+targets shipped in v1.7.0. Saved Traceroute and TLS targets and saved-scan evidence (schema v21)
+merged after that tag; LAN comparison, alert history (schema v22), swipe-to-scan, Connection
+Diagnosis and Wi-Fi survey comparison merged in #251. See the
 [roadmap](../backlog/competitive-feature-roadmap.md#release-readiness) for planned work.
-The unreleased changes have no assigned release number or date, and the phone checks listed
-under Device verification are the remaining gate before tagging.
 
 ## Suggested review order
 
@@ -22,7 +113,8 @@ under Device verification are the remaining gate before tagging.
 The existing worktree also contains local Paseo, Claude, and Trail configuration edits. Review
 and stage paths deliberately; don't sweep them into product changes. The
 [iPerf3 feasibility note](../superpowers/specs/2026-12-07-lan-throughput-feasibility.md)
-is a prototype proposal, not a shipped feature.
+records the LAN Throughput spike and device checks; the feature
+is in the 1.8.0 candidate and has not shipped.
 
 ## Local verification
 

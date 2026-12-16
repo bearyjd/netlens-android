@@ -2,6 +2,10 @@
 
 Package: `com.ventouxlabs.netlens`
 
+Release status: v1.8.0 is a release candidate, not tagged or published
+([what remains](../handoffs/unreleased-review-2026-12-07.md#remaining-release-steps)). The latest
+release is v1.7.0.
+
 ## Module Graph
 
 ```
@@ -16,7 +20,7 @@ app (single Activity)
 │                        spots a VPN that answers probes itself, ask it before trusting unbound probes;
 │                        both its answers describe unbound traffic)
 ├── core:iperf          (LAN throughput engine used by feature:lanthroughput: libiperf 3.22.1 is fetched
-│                        at build time, SHA-256 verified and patched with a per-socket hook, then built
+│                        at build time and SHA-256 verified, or taken from -Piperf.srcDir for F-Droid, and patched with a per-socket hook, then built
 │                        with a JNI bridge for arm64-v8a and x86_64. LanTargetPolicy admits only a
 │                        numeric RFC 1918 host on the Wi-Fi link's own subnet and refuses under a
 │                        VPN; ThroughputEngine runs one test at a time and cancel waits for the

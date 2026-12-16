@@ -24,6 +24,7 @@ import com.ventouxlabs.netlens.feature.netlog.model.NetLogUiState
 import org.json.JSONArray
 import org.json.JSONObject
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -49,7 +50,13 @@ class NetLogViewModel @Inject constructor(
                     limit = MAX_DISPLAYED_EVENTS,
                 )
             }
-            .onEach { events -> _state.update { it.copy(events = events) } }
+            .onEach { events ->
+                // Older entries can hold a Wi-Fi name or a reverse DNS name as it was received.
+                val safe = events.map { event ->
+                    event.copy(networkDetails = DisplayText.flatten(event.networkDetails).orEmpty())
+                }
+                _state.update { it.copy(events = safe) }
+            }
             .catch { e -> _state.update { it.copy(error = UiText.of(e.message, R.string.netlog_error_load_failed)) } }
             .launchIn(viewModelScope)
     }

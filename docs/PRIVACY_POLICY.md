@@ -51,7 +51,11 @@ kept until you delete them there or uninstall the app.
 
 Exports may include details from the selected result. The Connection Diagnosis
 report (from version 1.8.0) includes only the previewed check results and omits
-Wi-Fi names and IP addresses.
+Wi-Fi names and IP addresses. Its CSV option (after version 1.8.0) carries the
+same results; sharing it first writes the previewed text to a file in the app's
+private cache so the app you choose can read it. Closing the preview writes no
+file. Shared files stay in the cache until you clear it, Android reclaims the
+space, or you uninstall the app.
 
 Uninstalling the app deletes this data. NetLens has no server component and
 no account system, so there is nothing for the developer to retain after
@@ -91,6 +95,13 @@ settings), it also fetches your public IP from ipinfo.io. DNS Lookup uses
   lookup via the app's default network and attempts a TLS handshake with Google.
   It does not request a web page or upload the report. The separate **Check
   connection** action reads Android's network state without sending a probe.
+
+Some tools check for a VPN that answers probes itself by connecting over TCP to
+addresses reserved for documentation, which no device holds. After version 1.7.0,
+when your target's traffic goes into a VPN, Ping may also ping `198.51.100.254`
+and `203.0.113.254` for the same reason, when a run starts, again before it is
+saved, and periodically during a continuous run. Traceroute does the same after
+version 1.8.0, before a trace starts and again when it has finished.
 
 LAN Throughput (from version 1.8.0) contacts no third party. A test sends
 generated data between your phone and the iPerf3 server you enter, which must be

@@ -45,21 +45,9 @@ internal fun endpointSection(result: DefaultNetworkProbeResult, text: (Int) -> S
         DefaultNetworkProbeResult.NetworkChanged -> listOf(DiagnosisLine(null, text(R.string.diagnosis_changed)))
         DefaultNetworkProbeResult.Unavailable -> listOf(DiagnosisLine(null, text(R.string.diagnosis_endpoint_unavailable)))
         is DefaultNetworkProbeResult.Checked -> {
-            val dns = when (result.dns) {
-                EndpointDns.RESOLVED -> R.string.diagnosis_dns_resolved
-                EndpointDns.UNRESOLVED -> R.string.diagnosis_dns_unresolved
-                EndpointDns.TIMED_OUT -> R.string.diagnosis_dns_timeout
-            }
-            val tls = when (result.tls) {
-                EndpointTls.CONNECTED -> R.string.diagnosis_tls_connected
-                EndpointTls.FAILED -> R.string.diagnosis_tls_failed
-                EndpointTls.SKIPPED_DNS -> R.string.diagnosis_tls_skipped_dns
-                EndpointTls.SKIPPED_ADDRESS -> R.string.diagnosis_tls_skipped_address
-                EndpointTls.SKIPPED_PROXY -> R.string.diagnosis_tls_skipped_proxy
-            }
             listOf(
-                DiagnosisLine(text(R.string.diagnosis_dns_label), text(dns)),
-                DiagnosisLine(text(R.string.diagnosis_tls_label), text(tls)),
+                DiagnosisLine(text(R.string.diagnosis_dns_label), text(result.dns.message())),
+                DiagnosisLine(text(R.string.diagnosis_tls_label), text(result.tls.message())),
                 DiagnosisLine(null, text(R.string.diagnosis_endpoint_limits)),
             )
         }
@@ -89,7 +77,21 @@ internal fun diagnosisReport(
     }.trimEnd()
 }
 
-private fun EvidenceTransport.label(): Int = when (this) {
+internal fun EndpointDns.message(): Int = when (this) {
+    EndpointDns.RESOLVED -> R.string.diagnosis_dns_resolved
+    EndpointDns.UNRESOLVED -> R.string.diagnosis_dns_unresolved
+    EndpointDns.TIMED_OUT -> R.string.diagnosis_dns_timeout
+}
+
+internal fun EndpointTls.message(): Int = when (this) {
+    EndpointTls.CONNECTED -> R.string.diagnosis_tls_connected
+    EndpointTls.FAILED -> R.string.diagnosis_tls_failed
+    EndpointTls.SKIPPED_DNS -> R.string.diagnosis_tls_skipped_dns
+    EndpointTls.SKIPPED_ADDRESS -> R.string.diagnosis_tls_skipped_address
+    EndpointTls.SKIPPED_PROXY -> R.string.diagnosis_tls_skipped_proxy
+}
+
+internal fun EvidenceTransport.label(): Int = when (this) {
     EvidenceTransport.WIFI -> R.string.diagnosis_wifi
     EvidenceTransport.CELLULAR -> R.string.diagnosis_cellular
     EvidenceTransport.ETHERNET -> R.string.diagnosis_ethernet

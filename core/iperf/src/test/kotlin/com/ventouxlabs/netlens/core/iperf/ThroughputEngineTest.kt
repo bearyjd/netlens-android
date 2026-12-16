@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.util.concurrent.CountDownLatch
@@ -121,11 +122,27 @@ class ThroughputEngineTest {
         job.cancel()
         withTimeout(5_000) { job.join() }
 
-        val next = ThroughputEngine({ wifi }, FixedNative(okRaw), Dispatchers.IO)
-        assertFalse(next.measure(request) is ThroughputResult.Busy)
-        // The same engine instance is free again too.
-        val again = async(Dispatchers.Default) { engine.measure(request.copy(host = "10.9.9.9")) }
-        assertEquals(ThroughputResult.Refused(RefusalReason.NOT_ON_WIFI_SUBNET), again.await())
+        // The same instance, with a request the policy allows: a refusal would not reach the guard.
+        // BlockingNative stays released after its cancel, so this run returns at once.
+        assertTrue(engine.measure(request) is ThroughputResult.Finished)
+    }
+
+    @Test
+    fun `a native session that throws does not leave the engine Busy`() = runBlocking {
+        val native = object : IperfNative {
+            override val isAvailable = true
+            var runs = 0
+            override fun run(host: String, port: Int, seconds: Int, reverse: Boolean, netHandle: Long, connectTimeoutMs: Int): String {
+                if (runs++ == 0) throw IllegalStateException("native failure")
+                return okRaw
+            }
+            override fun cancel() = Unit
+        }
+        val engine = ThroughputEngine({ wifi }, native, Dispatchers.IO)
+
+        assertThrows(IllegalStateException::class.java) { runBlocking { engine.measure(request) } }
+
+        assertTrue(engine.measure(request) is ThroughputResult.Finished)
     }
 
     @Test

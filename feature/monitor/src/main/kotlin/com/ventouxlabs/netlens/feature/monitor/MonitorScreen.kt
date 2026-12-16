@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.monitor
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -389,6 +390,7 @@ private fun AddEndpointDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EndpointDetailView(
     endpoint: MonitoredEndpoint,
@@ -398,46 +400,56 @@ private fun EndpointDetailView(
     onCheckNow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The detail is state inside this screen, so without this Back would leave the monitor.
+    BackHandler(onBack = onBack)
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = endpoint.label,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = endpoint.url,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = MaterialTheme.typography.labelSmall.fontFamily),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
+                    }
+                },
+                actions = {
+                    if (isChecking) {
+                        CircularProgressIndicator(modifier = Modifier.padding(end = 12.dp).size(24.dp))
+                    } else {
+                        IconButton(onClick = onCheckNow) {
+                            Icon(
+                                Icons.Default.Refresh,
+                                contentDescription = stringResource(R.string.monitor_cd_check_now),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
+            .padding(innerPadding)
             .padding(16.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_back))
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = endpoint.label,
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    text = endpoint.url,
-                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = MaterialTheme.typography.labelSmall.fontFamily),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (isChecking) {
-                CircularProgressIndicator(modifier = Modifier.size(24.dp))
-            } else {
-                IconButton(onClick = onCheckNow) {
-                    Icon(
-                        Icons.Default.Refresh,
-                        contentDescription = stringResource(R.string.monitor_cd_check_now),
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
         if (checks.isNotEmpty()) {
             LatencyChart(
                 checks = checks,
@@ -470,6 +482,7 @@ private fun EndpointDetailView(
                 }
             }
         }
+    }
     }
 }
 

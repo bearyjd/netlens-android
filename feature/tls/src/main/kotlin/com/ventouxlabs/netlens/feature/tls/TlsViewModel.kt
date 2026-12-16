@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +14,8 @@ import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
 import com.ventouxlabs.netlens.feature.tls.engine.TlsInspector
 import com.ventouxlabs.netlens.feature.tls.model.TlsUiState
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult
 
 @HiltViewModel
 class TlsViewModel @Inject constructor(
@@ -23,12 +26,15 @@ class TlsViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<TlsUiState>(TlsUiState.Idle)
     val uiState: StateFlow<TlsUiState> = _uiState.asStateFlow()
 
+    private var inspection: Job? = null
+
     fun buildExportText(): String {
         val sb = StringBuilder()
         val current = _uiState.value
         if (current is TlsUiState.Success) {
             val r = current.result
             sb.appendLine("TLS Inspector for ${r.host}:${r.port}:")
+            if (!r.namesHost) sb.appendLine("Warning: the certificate is not for ${r.host}")
             sb.appendLine("Protocol: ${r.protocol}")
             sb.appendLine("Cipher: ${r.cipherSuite}")
             r.certificates.forEachIndexed { i, cert ->
@@ -50,24 +56,47 @@ class TlsViewModel @Inject constructor(
         return true
     }
 
+    /** Drops the result and any running inspection, for when the address changes under the screen. */
+    fun reset() {
+        inspection?.cancel()
+        _uiState.value = TlsUiState.Idle
+    }
+
     fun inspect(host: String, port: Int = 443) {
-        viewModelScope.launch {
+        inspection?.cancel()
+        inspection = viewModelScope.launch {
             _uiState.value = TlsUiState.Loading
             try {
-                val result = inspector.inspect(host, port)
+                val result = inspector.inspect(host, port).flattened()
                 _uiState.value = TlsUiState.Success(result)
                 saveToHistory(result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // A handshake failure can quote the certificate it rejected.
                 _uiState.value = TlsUiState.Error(
-                    e.localizedMessage ?: "TLS inspection failed",
+                    DisplayText.flatten(e.localizedMessage) ?: "TLS inspection failed",
                 )
             }
         }
     }
 
-    private suspend fun saveToHistory(result: com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult) {
+    /** The server writes its own certificate, so its names are flattened before any use. */
+    private fun TlsInspectResult.flattened() = copy(
+        protocol = clean(protocol),
+        cipherSuite = clean(cipherSuite),
+        certificates = certificates.map { cert ->
+            cert.copy(
+                subjectCN = clean(cert.subjectCN),
+                issuerCN = clean(cert.issuerCN),
+                signatureAlgorithm = clean(cert.signatureAlgorithm),
+            )
+        },
+    )
+
+    private fun clean(value: String): String = DisplayText.flatten(value).orEmpty()
+
+    private suspend fun saveToHistory(result: TlsInspectResult) {
         val cert = result.certificates.firstOrNull() ?: return
         tlsHistoryDao.insert(
             TlsHistoryEntry(
@@ -77,7 +106,7 @@ class TlsViewModel @Inject constructor(
                 subject = cert.subjectCN,
                 expiresAt = cert.notAfter,
                 protocol = result.protocol,
-                isValid = !cert.isExpired,
+                isValid = !cert.isExpired && result.namesHost,
             ),
         )
     }

@@ -108,7 +108,7 @@ fun HistoryScreen(
                 onDismiss = viewModel::dismissDetail,
                 onRerun = {
                     viewModel.dismissDetail()
-                    onNavigateToTool(detail.item.toolRoute, detail.item.primaryLabel)
+                    onNavigateToTool(detail.item.toolRoute, detail.item.rerunQuery)
                 },
             )
         }

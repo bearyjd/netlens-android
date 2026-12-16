@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.ui.home.latency
 
+import com.ventouxlabs.netlens.core.ui.UiText
+
 data class LatencyMonitorState(
     val isEnabled: Boolean = false,
     val isRunning: Boolean = false,
@@ -9,7 +11,7 @@ data class LatencyMonitorState(
     val alertThresholdMs: Int = DEFAULT_THRESHOLD_MS,
     val isExpanded: Boolean = true,
     val isConfiguring: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     /** A VPN answers probes itself, so no latency is recorded. */
     val vpnAnswering: Boolean = false,
 ) {

@@ -25,7 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.ventouxlabs.netlens.R
 import com.ventouxlabs.netlens.core.ui.LocalStatusColors
 import com.ventouxlabs.netlens.core.ui.Spacing
+import com.ventouxlabs.netlens.core.ui.resolve
 import com.ventouxlabs.netlens.core.ui.withTabularFigures
 import com.ventouxlabs.netlens.ui.theme.MonoFontFamily
 
@@ -69,6 +70,15 @@ fun LatencyDetailCard(
                     text = stringResource(R.string.latency_vpn_answering),
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalStatusColors.current.warn,
+                )
+                Spacer(modifier = Modifier.height(Spacing.sm))
+            }
+
+            state.error?.let { error ->
+                Text(
+                    text = error.resolve(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
                 Spacer(modifier = Modifier.height(Spacing.sm))
             }
@@ -178,8 +188,8 @@ private fun ConfigDialog(
     onDismiss: () -> Unit,
     onSave: (host: String, thresholdMs: Int) -> Unit,
 ) {
-    var host by remember { mutableStateOf(initialHost) }
-    var thresholdSlider by remember {
+    var host by rememberSaveable { mutableStateOf(initialHost) }
+    var thresholdSlider by rememberSaveable {
         mutableFloatStateOf(initialThresholdMs.toFloat().coerceIn(50f, 1000f))
     }
 

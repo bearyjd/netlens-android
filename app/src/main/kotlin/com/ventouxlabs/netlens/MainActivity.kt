@@ -31,7 +31,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        pendingRoute = intent?.resolveDeepLinkRoute()
+        // A recreated activity restores its own screens, and re-following the launch link would
+        // overwrite what was typed there since.
+        if (savedInstanceState == null) pendingRoute = intent?.resolveDeepLinkRoute()
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalProStatus provides proStatus) {

@@ -2,9 +2,11 @@ package com.ventouxlabs.netlens.ui.home.latency
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ventouxlabs.netlens.R
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -77,16 +79,33 @@ class LatencyMonitorViewModel @Inject constructor(
                     checkInterception(host)
                 }
             }
+            var replied = false
             pinger.pingContinuous(host)
                 .catch { e ->
                     if (e is CancellationException) throw e
-                    _state.update { it.copy(error = e.message ?: "Ping failed", isRunning = false) }
+                    // Neither message is for display: the engine's and the system's are raw English.
+                    val error = if (e is IllegalArgumentException) {
+                        R.string.latency_error_invalid_host
+                    } else {
+                        R.string.latency_error_failed
+                    }
+                    _state.update { it.copy(error = UiText.Resource(error), isRunning = false) }
                 }
-                .onCompletion {
+                .onCompletion { cause ->
                     rechecks.cancel()
-                    _state.update { it.copy(isRunning = false) }
+                    _state.update {
+                        // A continuous ping that ends by itself has given up: an unresolvable name
+                        // or an unreachable network exits without an exception. Not on cancellation.
+                        val error = if (cause == null && !replied) {
+                            it.error ?: UiText.Resource(R.string.latency_error_no_reply)
+                        } else {
+                            it.error
+                        }
+                        it.copy(isRunning = false, error = error)
+                    }
                 }
                 .collect { result ->
+                    if (!result.isTimeout) replied = true
                     val point = LatencyDataPoint(
                         timestampMs = System.currentTimeMillis(),
                         latencyMs = if (result.isTimeout) null else result.latencyMs,

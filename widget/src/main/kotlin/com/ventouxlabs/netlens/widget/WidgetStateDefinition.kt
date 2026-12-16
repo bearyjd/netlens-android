@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.widget
 
+import com.ventouxlabs.netlens.core.network.DisplayText
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
@@ -88,15 +89,18 @@ fun Preferences.toWidgetState(): WidgetState = WidgetState(
     topIssue = this[WidgetStateDefinition.TOP_ISSUE].orEmpty(),
     topIssueId = this[WidgetStateDefinition.TOP_ISSUE_ID].orEmpty(),
     isConnected = this[WidgetStateDefinition.IS_CONNECTED] ?: false,
-    ssid = this[WidgetStateDefinition.SSID],
+    // Chosen by whoever runs the access point. Cleaned on read, which also covers a stored name.
+    // A name with nothing printable still means Wi-Fi: null here is drawn as mobile data.
+    ssid = this[WidgetStateDefinition.SSID]?.let { DisplayText.flatten(it) ?: "Wi-Fi" },
     encryptionType = this[WidgetStateDefinition.ENCRYPTION_TYPE].orEmpty(),
     isEncryptionSecure = this[WidgetStateDefinition.IS_ENCRYPTION_SECURE] ?: true,
     publicIp = this[WidgetStateDefinition.PUBLIC_IP].orEmpty(),
     countryFlag = this[WidgetStateDefinition.COUNTRY_FLAG].orEmpty(),
-    countryName = this[WidgetStateDefinition.COUNTRY_NAME].orEmpty(),
-    countryCode = this[WidgetStateDefinition.COUNTRY_CODE].orEmpty(),
-    ispName = this[WidgetStateDefinition.ISP_NAME].orEmpty(),
-    asnName = this[WidgetStateDefinition.ASN_NAME].orEmpty(),
+    // These four come from the public IP lookup's reply, so they are cleaned on read too.
+    countryName = DisplayText.flatten(this[WidgetStateDefinition.COUNTRY_NAME]).orEmpty(),
+    countryCode = DisplayText.flatten(this[WidgetStateDefinition.COUNTRY_CODE]).orEmpty(),
+    ispName = DisplayText.flatten(this[WidgetStateDefinition.ISP_NAME]).orEmpty(),
+    asnName = DisplayText.flatten(this[WidgetStateDefinition.ASN_NAME]).orEmpty(),
     speedMbps = this[WidgetStateDefinition.SPEED_MBPS] ?: -1f,
     speedLabel = this[WidgetStateDefinition.SPEED_LABEL].orEmpty(),
     speedTimestamp = this[WidgetStateDefinition.SPEED_TIMESTAMP] ?: 0L,

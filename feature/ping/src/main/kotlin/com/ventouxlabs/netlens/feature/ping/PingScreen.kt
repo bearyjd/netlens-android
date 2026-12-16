@@ -49,7 +49,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -199,8 +198,9 @@ internal fun PingContent(
     val countOptions = listOf(4, 8, 16)
     val listState = rememberLazyListState()
 
-    var pendingHost by remember { mutableStateOf("") }
-    var pendingCount by remember { mutableIntStateOf(0) }
+    // Saveable: a rotation while the permission dialog is open recreates the screen before the answer.
+    var pendingHost by rememberSaveable { mutableStateOf("") }
+    var pendingCount by rememberSaveable { mutableIntStateOf(0) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),

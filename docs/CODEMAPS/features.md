@@ -36,10 +36,18 @@ Pro-gating: share-export buttons gated via `LocalProStatus.current`.
 | feature:widgetsettings | WidgetSettingsScreen | Tools | no | — |
 | feature:lanthroughput | LanThroughputScreen | Connectivity | no | LanThroughputHistoryDao (completed runs only) |
 
-**Unreleased:** Connection Diagnosis uses the default-network evidence reader and optional endpoint
+**Release status:** v1.8.0 is a release candidate, not tagged or published
+([what remains](../handoffs/unreleased-review-2026-12-07.md#remaining-release-steps)).
+
+**Since v1.7.0:** Connection Diagnosis uses the default-network evidence reader and optional endpoint
 probe from `core:network`, with no History storage. LAN Scan compares saved inventories and adds a
 swipe-to-scan suggestion; Devices reads local alert history from `KnownDeviceDao`. Wi-Fi Coverage
 compares completed sessions from `WifiSurveyDao` without changing either survey.
+
+**DNS Lookup:** `DnsResolver` returns one `DnsTypeResult` per requested type: a `Response` (response
+code, flags, server, elapsed time, answer and authority records) or a `TransportError`.
+`DnsResponseMapper` is the pure dnsjava `Message` mapper; it flattens server text and caps each
+section. History keeps only answered records of the requested type, as `TYPE: value` strings.
 
 ## Pro-Gating Patterns
 

@@ -122,6 +122,15 @@ class SsdpLocationUrlTest {
         assertFalse(safe("http://[fd00::2]/desc.xml", "fd00::1"))
     }
 
+    @Test
+    fun `IPv4-mapped IPv6 forms of loopback and link-local are rejected even when they match the responder`() {
+        assertFalse(safe("http://[::ffff:127.0.0.1]/desc.xml", "::ffff:127.0.0.1"))
+        assertFalse(safe("http://[::ffff:7f00:1]/desc.xml", "::ffff:7f00:1"))
+        assertFalse(safe("http://[::ffff:169.254.1.1]/desc.xml", "::ffff:169.254.1.1"))
+        // A mapped form that is not the responder is a cross-host target.
+        assertFalse(safe("http://[::ffff:192.168.1.60]/desc.xml", "192.168.1.50"))
+    }
+
     private fun safe(url: String, responderIp: String) =
         SsdpScannerImpl.isSafeLocationUrl(url, responderIp)
 }

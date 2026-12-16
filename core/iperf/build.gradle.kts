@@ -5,6 +5,7 @@ import javax.inject.Inject
 
 plugins {
     id("netlens.android.library")
+    id("netlens.android.robolectric")
 }
 
 // ESnet iperf, fetched at build time from the pinned release and verified by SHA-256, or taken from a
@@ -82,9 +83,10 @@ val fetchIperfSource by tasks.registering(FetchIperfSource::class) {
 }
 
 // iperf's BSD-style licenses require its notices to ship with the binary. This writes one asset from the
-// same source tree that gets compiled: the upstream LICENSE verbatim plus the license header of dscp.c, which the upstream
-// LICENSE does not cover. It fails the build if an expected notice is missing, so an upstream change
-// cannot silently drop one.
+// same source tree that gets compiled: the upstream LICENSE verbatim, plus two notices the upstream LICENSE
+// does not carry: the license header of dscp.c and the NetBSD notice inside iperf_util.c. It fails the build
+// if an expected notice is missing, so an upstream change cannot silently drop one.
+// docs/iperf-license-audit.md records the per-file audit; redo it when iperfVersion changes.
 abstract class GenerateIperfNotices : DefaultTask() {
     @get:InputDirectory abstract val sourceDir: DirectoryProperty
     @get:Input abstract val version: Property<String>
@@ -95,12 +97,19 @@ abstract class GenerateIperfNotices : DefaultTask() {
         val root = sourceDir.get().asFile
         val license = root.resolve("LICENSE").readText()
         val dscp = root.resolve("src/dscp.c").readText().substringBefore("#include").trim()
+        // The NetBSD getline() fallback is preprocessed out while iperf_config.h defines HAVE_GETLINE. Its
+        // notice ships anyway, so a regenerated config cannot compile the code in without it.
+        val netbsd = Regex("""/\*-\s*\* Copyright \(c\) [^\n]*The NetBSD Foundation.*?\*/""", RegexOption.DOT_MATCHES_ALL)
+            .find(root.resolve("src/iperf_util.c").readText())?.value.orEmpty()
         val licenseMarkers = listOf(
             "Lawrence Berkeley National Laboratory", "Dave Gamble", "Russ Cox", "Lucent Technologies",
             "Eric Jackson", "The Regents of the University of California", "University of Illinois",
         )
         licenseMarkers.forEach { check(license.contains(it)) { "iperf LICENSE no longer mentions '$it'; audit the notices" } }
         check(dscp.contains("Markus Friedl") && dscp.contains("Damien Miller")) { "dscp.c header changed; audit the notices" }
+        check(netbsd.contains("Christos Zoulas") && netbsd.contains("Redistributions in binary form")) {
+            "iperf_util.c NetBSD notice changed; audit the notices"
+        }
 
         val out = outputDir.get().asFile.also { it.mkdirs() }
         out.resolve("open_source_notices_iperf.txt").writeText(
@@ -115,6 +124,10 @@ abstract class GenerateIperfNotices : DefaultTask() {
                 appendLine("==== src/dscp.c (verbatim header; not covered by the LICENSE file above) ====")
                 appendLine()
                 appendLine(dscp)
+                appendLine()
+                appendLine("==== src/iperf_util.c (verbatim NetBSD notice; not covered by the LICENSE file above) ====")
+                appendLine()
+                appendLine(netbsd)
             },
         )
     }
@@ -135,6 +148,7 @@ android {
     ndkVersion = property("netlens.ndkVersion").toString()
 
     defaultConfig {
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild {
             cmake {
@@ -172,4 +186,8 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.3")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher:1.11.3")
+
+    // Instrumented tests are JUnit 4: AndroidJUnitRunner does not run JUnit 5.
+    androidTestImplementation(libs.junit4)
+    androidTestImplementation(libs.androidx.test.runner)
 }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.data.dao.HttpTesterHistoryDao
 import com.ventouxlabs.netlens.core.data.model.HttpTesterHistoryEntry
@@ -15,6 +16,7 @@ import com.ventouxlabs.netlens.feature.httptester.model.HttpRequestConfig
 import com.ventouxlabs.netlens.feature.httptester.model.HttpResponseResult
 import com.ventouxlabs.netlens.feature.httptester.model.HttpTesterUiState
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
 
 @HiltViewModel
 class HttpTesterViewModel @Inject constructor(
@@ -24,6 +26,8 @@ class HttpTesterViewModel @Inject constructor(
 
     private val _state = MutableStateFlow<HttpTesterUiState>(HttpTesterUiState.Idle)
     val state: StateFlow<HttpTesterUiState> = _state.asStateFlow()
+
+    private var request: Job? = null
 
     fun buildExportText(): String {
         val sb = StringBuilder()
@@ -42,10 +46,17 @@ class HttpTesterViewModel @Inject constructor(
         return sb.toString().trimEnd()
     }
 
+    /** Drops the response and stops waiting for one, for when the URL changes under the screen. */
+    fun reset() {
+        request?.cancel()
+        _state.value = HttpTesterUiState.Idle
+    }
+
     fun sendRequest(config: HttpRequestConfig) {
+        request?.cancel()
         _state.value = HttpTesterUiState.Loading
 
-        viewModelScope.launch {
+        request = viewModelScope.launch {
             try {
                 val result = httpRequester.execute(config)
                 _state.value = HttpTesterUiState.Success(
@@ -57,10 +68,11 @@ class HttpTesterViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IllegalArgumentException) {
-                _state.value = HttpTesterUiState.Error(e.message ?: "Invalid request")
+                _state.value = HttpTesterUiState.Error(DisplayText.flatten(e.message) ?: "Invalid request")
             } catch (e: Exception) {
+                // A parse failure can quote the line the server sent.
                 _state.value = HttpTesterUiState.Error(
-                    e.message ?: "Request failed",
+                    DisplayText.flatten(e.message) ?: "Request failed",
                 )
             }
         }
@@ -73,7 +85,7 @@ class HttpTesterViewModel @Inject constructor(
                 method = config.method.name,
                 statusCode = result.statusCode,
                 durationMs = result.latencyMs,
-                responseSize = result.contentLength ?: result.body.length.toLong(),
+                responseSize = result.contentLength ?: result.receivedChars.toLong(),
             ),
         )
     }

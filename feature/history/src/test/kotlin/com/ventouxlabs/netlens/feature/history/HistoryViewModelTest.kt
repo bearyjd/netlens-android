@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.history
 
+import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.DnsHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.HistoryDetailData
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
@@ -51,6 +52,38 @@ class HistoryViewModelTest {
 
     private fun dns(id: Long, query: String, timestamp: Long) =
         DnsHistoryEntry(id = id, timestamp = timestamp, query = query, recordType = "A", resultsJson = "[]")
+
+    @Test
+    fun `a cleaned label leaves what Re-run sends as it was saved`() = runTest {
+        // More combining marks than a shown label keeps, as a long Thai or Devanagari name has.
+        val saved = "a\u0301".repeat(40) + ".example"
+        repo.recent.value = CombinedHistoryResults(dnsLookups = listOf(dns(1, saved, 1)))
+
+        val item = HistoryViewModel(repo).state.value.items.single()
+
+        assertTrue(item.primaryLabel != saved)
+        assertEquals(saved, item.rerunQuery)
+    }
+
+    @Test
+    fun `a certificate saved as not valid is not called expired`() = runTest {
+        val entry = TlsHistoryEntry(
+            id = 1,
+            timestamp = 1,
+            host = "example.com",
+            port = 443,
+            issuer = "CA",
+            subject = "other.example",
+            expiresAt = "2030-01-01",
+            protocol = "TLSv1.3",
+            isValid = false,
+        )
+        repo.recent.value = CombinedHistoryResults(tlsInspections = listOf(entry))
+
+        val item = HistoryViewModel(repo).state.value.items.single()
+
+        assertEquals("Not valid · CA", item.secondarySummary)
+    }
 
     @Test
     fun `history loads on construction and stops loading`() = runTest {

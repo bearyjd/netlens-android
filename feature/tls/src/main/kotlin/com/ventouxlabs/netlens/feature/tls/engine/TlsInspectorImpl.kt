@@ -4,6 +4,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.feature.tls.model.TlsCertInfo
 import com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.security.cert.X509Certificate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -11,16 +14,29 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import javax.net.ssl.HostnameVerifier
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLSession
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.SSLSocketFactory
 
-class TlsInspectorImpl @Inject constructor() : TlsInspector {
+class TlsInspectorImpl internal constructor(
+    // The platform's HTTPS name matching. A raw SSLSocket checks the chain but never the name.
+    private val verifier: HostnameVerifier = HttpsURLConnection.getDefaultHostnameVerifier(),
+    private val resolve: (String) -> InetAddress,
+) : TlsInspector {
+
+    @Inject
+    constructor() : this(resolve = InetAddress::getByName)
 
     private companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
+        const val MAX_HOST_LENGTH = 253
+
+        // One trailing dot marks a fully qualified name; a number with one is not a name.
         val HOST_PATTERN = Regex(
-            "^(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*" +
-                "[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?$",
+            "^(?![0-9.]*\\.$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*" +
+                "[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?$",
         )
         private val DATE_PATTERN = "yyyy-MM-dd HH:mm:ss z"
 
@@ -37,10 +53,7 @@ class TlsInspectorImpl @Inject constructor() : TlsInspector {
             try {
                 socket = factory.createSocket() as SSLSocket
                 socket.soTimeout = CONNECT_TIMEOUT_MS
-                socket.connect(
-                    java.net.InetSocketAddress(host, port),
-                    CONNECT_TIMEOUT_MS,
-                )
+                socket.connect(socketAddress(host, port), CONNECT_TIMEOUT_MS)
                 socket.startHandshake()
 
                 val session = socket.session
@@ -58,16 +71,45 @@ class TlsInspectorImpl @Inject constructor() : TlsInspector {
                     protocol = protocol,
                     cipherSuite = cipherSuite,
                     certificates = certificates,
+                    namesHost = namesHost(host, session),
                 )
             } finally {
                 socket?.close()
             }
         }
 
+    /**
+     * Whether the server's certificate is for [host]. A mismatch is reported, not thrown, so that
+     * the chain can still be inspected.
+     */
+    internal fun namesHost(host: String, session: SSLSession): Boolean =
+        verifier.verify(host.removeSuffix("."), session)
+
+    /**
+     * The TLS layer takes the server name from the address it connects to, and a name sent to the
+     * server carries no trailing dot (RFC 6066). So a dotted name is looked up as written, which
+     * keeps the resolver from appending a search domain, and handed to the socket without the dot.
+     * The JDK trims such a dot itself; Conscrypt, the provider on Android, sends no server name.
+     */
+    internal fun socketAddress(host: String, port: Int): InetSocketAddress {
+        val serverName = host.removeSuffix(".")
+        if (serverName == host) return InetSocketAddress(host, port)
+        return InetSocketAddress(renamed(resolve(host), serverName), port)
+    }
+
+    /** A link-local IPv6 address cannot be connected to without its zone, so the zone is kept. */
+    private fun renamed(address: InetAddress, name: String): InetAddress =
+        if (address is Inet6Address && address.scopeId != 0) {
+            Inet6Address.getByAddress(name, address.address, address.scopeId)
+        } else {
+            InetAddress.getByAddress(name, address.address)
+        }
+
     private fun validateHost(host: String) {
         require(
             host.isNotBlank() &&
-                host.length <= 253 &&
+                // The dot is not part of the name, so it does not count against the limit.
+                host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
                 !host.startsWith("-") &&
                 HOST_PATTERN.matches(host),
         ) {

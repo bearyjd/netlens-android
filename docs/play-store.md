@@ -26,7 +26,9 @@ text below is a snapshot. Keep them in sync.
 - **Short description** (`short_description.txt`, max 80 chars):
   > Network diagnostics toolkit: ping, traceroute, DNS, LAN scan, port scan & more
 - **Full description** (`full_description.txt`): see the file — feature-grouped,
-  no package references, ready as-is.
+  no package references, ready as-is. From 1.8.0 it lists Connection Diagnosis and says its
+  optional endpoint check contacts `www.google.com` only when the user runs it, matching the
+  [privacy policy](PRIVACY_POLICY.md). Do not paste it into a listing for v1.7.0 or earlier.
 - **What's new**: use the changelog for the versionCode you are uploading —
   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`. Keep the note within
   [500 Unicode characters](https://support.google.com/googleplay/android-developer/answer/9859348).

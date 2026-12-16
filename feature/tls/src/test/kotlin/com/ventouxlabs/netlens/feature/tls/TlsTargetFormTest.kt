@@ -22,7 +22,7 @@ class TlsTargetFormTest {
 
     @Test
     fun `save offers the inspected host and port`() {
-        val result = TlsInspectResult("a.example", 8443, "TLSv1.3", "cipher", emptyList())
+        val result = TlsInspectResult("a.example", 8443, "TLSv1.3", "cipher", emptyList(), namesHost = true)
 
         assertEquals(TlsTargetOptions("a.example", 8443), result.toTargetOptions())
     }

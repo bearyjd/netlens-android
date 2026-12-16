@@ -24,7 +24,8 @@ import com.ventouxlabs.netlens.feature.dns.engine.FakeDnsResolver
 import com.ventouxlabs.netlens.feature.dns.model.DnsError
 import com.ventouxlabs.netlens.feature.dns.model.DnsLookupUiState
 import com.ventouxlabs.netlens.feature.dns.model.DnsRecordType
-import com.ventouxlabs.netlens.feature.dns.model.DnsResult
+import com.ventouxlabs.netlens.feature.dns.model.DnsRecord
+import com.ventouxlabs.netlens.feature.dns.model.DnsTypeResult
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DnsLookupViewModelTest {
@@ -32,15 +33,26 @@ class DnsLookupViewModelTest {
     private lateinit var fakeDnsResolver: FakeDnsResolver
     private lateinit var viewModel: DnsLookupViewModel
 
+    private val inserted = mutableListOf<DnsHistoryEntry>()
+
     private val fakeDnsHistoryDao = object : DnsHistoryDao {
         override fun getRecent(limit: Int): Flow<List<DnsHistoryEntry>> = flowOf(emptyList())
         override fun search(searchQuery: String, limit: Int): Flow<List<DnsHistoryEntry>> = flowOf(emptyList())
         override suspend fun getById(id: Long): DnsHistoryEntry? = null
-        override suspend fun insert(entry: DnsHistoryEntry) {}
+        override suspend fun insert(entry: DnsHistoryEntry) {
+            inserted.add(entry)
+        }
         override suspend fun deleteById(id: Long) {}
         override suspend fun deleteOlderThan(before: Long) {}
         override suspend fun deleteAll() {}
     }
+
+    private fun record(type: String, value: String) = DnsRecord(type, "example.com.", value, 3600)
+
+    private fun response(type: DnsRecordType, vararg answers: DnsRecord, rcode: String = "NOERROR") =
+        DnsTypeResult.Response(type, "8.8.8.8", 12, rcode, answers = answers.toList())
+
+    private fun fakeText(text: DnsText) = "string ${text.id} ${text.args}"
 
     @BeforeEach
     fun setUp() {
@@ -96,7 +108,7 @@ class DnsLookupViewModelTest {
             val state = awaitItem()
             assertEquals("", state.domain)
             assertEquals(setOf(DnsRecordType.A, DnsRecordType.AAAA), state.selectedTypes)
-            assertEquals(emptyList<DnsResult>(), state.results)
+            assertEquals(emptyList<DnsTypeResult>(), state.results)
             assertFalse(state.isLoading)
             assertNull(state.error)
         }
@@ -160,7 +172,7 @@ class DnsLookupViewModelTest {
     @Test
     fun `lookup with success shows results`() = runTest {
         val expectedResults = listOf(
-            DnsResult(DnsRecordType.A, "example.com", "93.184.216.34", 3600),
+            response(DnsRecordType.A, record("A", "93.184.216.34")),
         )
         fakeDnsResolver.result = Result.success(expectedResults)
         viewModel.onDomainChanged("example.com")
@@ -189,7 +201,7 @@ class DnsLookupViewModelTest {
             val finalState = awaitItem()
             assertFalse(finalState.isLoading)
             assertEquals(DnsError.LookupFailed("Network error"), finalState.error)
-            assertEquals(emptyList<DnsResult>(), finalState.results)
+            assertEquals(emptyList<DnsTypeResult>(), finalState.results)
         }
     }
 
@@ -214,7 +226,7 @@ class DnsLookupViewModelTest {
         viewModel.lookup() // first lookup fails
 
         val successResults = listOf(
-            DnsResult(DnsRecordType.A, "example.com", "93.184.216.34", 3600),
+            response(DnsRecordType.A, record("A", "93.184.216.34")),
         )
         fakeDnsResolver.result = Result.success(successResults)
 
@@ -229,21 +241,112 @@ class DnsLookupViewModelTest {
     }
 
     @Test
+    fun `history keeps only answered records of the requested type`() = runTest {
+        fakeDnsResolver.result = Result.success(
+            listOf(
+                response(DnsRecordType.A, record("CNAME", "edge.example.net."), record("A", "192.0.2.1")),
+                response(DnsRecordType.MX, rcode = "SERVFAIL"),
+                DnsTypeResult.TransportError(DnsRecordType.AAAA, "8.8.8.8", 10_000, "Timed out", timedOut = true),
+            ),
+        )
+        viewModel.onDomainChanged("example.com")
+        viewModel.onTypeToggled(DnsRecordType.MX)
+        viewModel.lookup()
+        testScheduler.runCurrent()
+
+        assertEquals("A", inserted.single().recordType)
+        assertEquals("""["A: 192.0.2.1"]""", inserted.single().resultsJson)
+        assertEquals(3, viewModel.state.value.results.size)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun `history keeps records past the display cap`() = runTest {
+        fakeDnsResolver.result = Result.success(
+            listOf(
+                response(DnsRecordType.A, record("A", "192.0.2.1"))
+                    .copy(omittedAnswers = 1, requestedValues = listOf("192.0.2.1", "192.0.2.2")),
+            ),
+        )
+        viewModel.onDomainChanged("example.com")
+        viewModel.lookup()
+        testScheduler.runCurrent()
+
+        assertEquals("""["A: 192.0.2.1","A: 192.0.2.2"]""", inserted.single().resultsJson)
+    }
+
+    @Test
+    fun `expanded details are not carried into another lookup`() = runTest {
+        viewModel.onDomainChanged("example.com")
+        viewModel.lookup()
+        testScheduler.runCurrent()
+        viewModel.onDetailsToggled(DnsRecordType.A)
+        assertEquals(setOf(DnsRecordType.A), viewModel.state.value.expandedTypes)
+
+        viewModel.lookup()
+        testScheduler.runCurrent()
+        assertTrue(viewModel.state.value.expandedTypes.isEmpty())
+
+        viewModel.onDetailsToggled(DnsRecordType.A)
+        assertTrue(viewModel.openQuery(DnsQueryOptions("saved.example", setOf("A"))))
+        assertTrue(viewModel.state.value.expandedTypes.isEmpty())
+    }
+
+    @Test
+    fun `a lookup nothing answered is shown but not saved`() = runTest {
+        fakeDnsResolver.result = Result.success(
+            listOf(
+                response(DnsRecordType.A, rcode = "SERVFAIL"),
+                DnsTypeResult.TransportError(DnsRecordType.AAAA, "8.8.8.8", 10_000, "Timed out", timedOut = true),
+            ),
+        )
+        viewModel.onDomainChanged("example.com")
+        viewModel.lookup()
+        testScheduler.runCurrent()
+
+        assertTrue(inserted.isEmpty())
+        assertNull(viewModel.state.value.resultQuery)
+        assertEquals(2, viewModel.state.value.results.size)
+        val text = viewModel.buildExportText(::fakeText)
+        assertTrue(text.contains("--- AAAA Records ---"))
+        assertTrue(text.contains("Timed out"))
+    }
+
+    @Test
+    fun `buildExportText labels other types and includes the authority section`() = runTest {
+        fakeDnsResolver.result = Result.success(
+            listOf(
+                response(DnsRecordType.A, record("CNAME", "edge.example.net."))
+                    .copy(authority = listOf(record("SOA", "ns.example.net.")), omittedAnswers = 3),
+            ),
+        )
+        viewModel.onDomainChanged("example.com")
+        viewModel.lookup()
+        testScheduler.runCurrent()
+
+        val text = viewModel.buildExportText(::fakeText)
+        assertTrue(text.contains("example.com.  CNAME  edge.example.net.  TTL=3600"))
+        assertTrue(text.contains("example.com.  SOA  ns.example.net.  TTL=3600"))
+        assertTrue(text.contains(fakeText(DnsText(R.string.dns_records_omitted, listOf(3)))))
+        assertTrue(text.contains(fakeText(DnsText(R.string.dns_detail_server, listOf("8.8.8.8")))))
+    }
+
+    @Test
     fun `buildExportText formats grouped results`() = runTest {
         val results = listOf(
-            DnsResult(DnsRecordType.A, "example.com", "93.184.216.34", 3600),
-            DnsResult(DnsRecordType.AAAA, "example.com", "2606:2800:220:1::248", 3600),
+            response(DnsRecordType.A, record("A", "93.184.216.34")),
+            response(DnsRecordType.AAAA, record("AAAA", "2606:2800:220:1::248")),
         )
         fakeDnsResolver.result = Result.success(results)
         viewModel.onDomainChanged("example.com")
         viewModel.lookup()
 
-        val text = viewModel.buildExportText()
+        val text = viewModel.buildExportText(::fakeText)
         assertTrue(text.contains("DNS Lookup for example.com:"))
         assertTrue(text.contains("--- A Records ---"))
-        assertTrue(text.contains("example.com  93.184.216.34  TTL=3600"))
+        assertTrue(text.contains("example.com.  93.184.216.34  TTL=3600"))
         assertTrue(text.contains("--- AAAA Records ---"))
-        assertTrue(text.contains("example.com  2606:2800:220:1::248  TTL=3600"))
+        assertTrue(text.contains("example.com.  2606:2800:220:1::248  TTL=3600"))
     }
 
     @Test
@@ -252,7 +355,7 @@ class DnsLookupViewModelTest {
         viewModel.onDomainChanged("empty.example.com")
         viewModel.lookup()
 
-        val text = viewModel.buildExportText()
+        val text = viewModel.buildExportText(::fakeText)
         assertTrue(text.contains("DNS Lookup for empty.example.com:"))
         assertFalse(text.contains("---"))
     }
@@ -260,7 +363,7 @@ class DnsLookupViewModelTest {
     @Test
     fun `lookup trims domain whitespace`() = runTest {
         val expectedResults = listOf(
-            DnsResult(DnsRecordType.A, "example.com", "93.184.216.34", 3600),
+            response(DnsRecordType.A, record("A", "93.184.216.34")),
         )
         fakeDnsResolver.result = Result.success(expectedResults)
         viewModel.onDomainChanged("  example.com  ")

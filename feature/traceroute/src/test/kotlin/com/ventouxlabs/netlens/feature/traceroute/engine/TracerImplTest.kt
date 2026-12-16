@@ -1,13 +1,44 @@
 package com.ventouxlabs.netlens.feature.traceroute.engine
 
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class TracerImplTest {
 
     private val tracer = TracerImpl()
+
+    // No hops are asked for, so these check the host and start no ping process.
+    @Test
+    fun `a fully qualified name with one trailing dot is accepted`() = runTest {
+        tracer.trace("localhost.", maxHops = 0).toList()
+    }
+
+    @Test
+    fun `the length limit does not count the trailing dot`() = runTest {
+        val label = "a".repeat(63)
+        val longest = "$label.$label.$label.${"a".repeat(61)}"
+
+        tracer.trace("$longest.", maxHops = 0).toList()
+        listOf("${longest}a", "${longest}a.").forEach {
+            assertThrows<IllegalArgumentException> { tracer.trace(it, maxHops = 0).toList() }
+        }
+    }
+
+    @Test
+    fun `a trailing dot admits nothing else`() = runTest {
+        listOf(
+            ".", "..", "nas.local..", "nas..local.", ".nas.local.", "nas-.local.", "-nas.local.",
+            "nas_1.local.", "nas.local. ", "nas.local.\n", "nas.local./x", "8.8.8.8.", "127.1.", "123.",
+        ).forEach {
+            assertThrows<IllegalArgumentException>(it) { tracer.trace(it, maxHops = 0).toList() }
+        }
+    }
 
     @Test
     fun `blank host throws IllegalArgumentException`() = runTest {
@@ -45,4 +76,46 @@ class TracerImplTest {
         }
     }
 
+
+    private fun recordingTracer(commands: MutableList<List<String>>, output: String = REPLY) =
+        TracerImpl { command ->
+            commands.add(command)
+            output
+        }
+
+    @Test
+    fun `a round trip pings a public address`() = runTest {
+        val commands = mutableListOf<List<String>>()
+
+        val rtt = recordingTracer(commands).roundTrip("1.2.3.4")
+
+        assertEquals(12.5f, rtt)
+        assertEquals(1, commands.size)
+    }
+
+    @Test
+    fun `loopback, unspecified, multicast and broadcast addresses are never pinged`() = runTest {
+        val commands = mutableListOf<List<String>>()
+        val tracer = recordingTracer(commands)
+
+        listOf("127.0.0.1", "127.1.2.3", "0.0.0.0", "224.0.0.1", "239.255.255.250", "255.255.255.255", "::1", "::", "ff02::1")
+            .forEach { assertNull(tracer.roundTrip(it), it) }
+
+        assertTrue(commands.isEmpty(), commands.toString())
+    }
+
+    @Test
+    fun `text that is not a plain address never reaches ping`() = runTest {
+        val commands = mutableListOf<List<String>>()
+        val tracer = recordingTracer(commands)
+
+        listOf("-f", "1.2.3.4\n-c 99", "example.com", "").forEach { assertNull(tracer.roundTrip(it), it) }
+
+        assertTrue(commands.isEmpty(), commands.toString())
+    }
+
+    private companion object {
+        const val REPLY = "PING 1.2.3.4 (1.2.3.4) 56(84) bytes of data.\n" +
+            "64 bytes from 1.2.3.4: icmp_seq=1 ttl=57 time=12.5 ms\n"
+    }
 }

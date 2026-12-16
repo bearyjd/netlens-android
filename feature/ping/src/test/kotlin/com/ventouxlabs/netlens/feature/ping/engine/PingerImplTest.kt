@@ -2,12 +2,40 @@ package com.ventouxlabs.netlens.feature.ping.engine
 
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 
 class PingerImplTest {
 
     private val pinger = PingerImpl()
+
+    @Test
+    fun `a fully qualified name with one trailing dot is accepted`() {
+        listOf("nas.local.", "example.com.", "localhost.", "host1.").forEach {
+            assertTrue(isValidPingHost(it), it)
+        }
+    }
+
+    @Test
+    fun `the length limit does not count the trailing dot`() {
+        val label = "a".repeat(63)
+        val longest = "$label.$label.$label.${"a".repeat(61)}"
+
+        assertTrue(isValidPingHost(longest))
+        assertTrue(isValidPingHost("$longest."))
+        assertFalse(isValidPingHost("${longest}a"))
+        assertFalse(isValidPingHost("${longest}a."))
+    }
+
+    @Test
+    fun `a trailing dot admits nothing else`() {
+        listOf(
+            ".", "..", "nas.local..", "nas..local.", ".nas.local.", "nas-.local.", "-nas.local.",
+            "nas_1.local.", "nas.local. ", "nas.local.\n", "nas.local./x", "8.8.8.8.", "127.1.", "123.",
+        ).forEach { assertFalse(isValidPingHost(it), it) }
+    }
 
     @Test
     fun `blank host throws IllegalArgumentException`() = runTest {

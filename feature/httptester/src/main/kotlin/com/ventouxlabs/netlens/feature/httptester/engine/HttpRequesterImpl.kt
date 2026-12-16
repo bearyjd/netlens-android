@@ -20,15 +20,22 @@ import com.ventouxlabs.netlens.core.network.SsrfGuard
 import java.io.Closeable
 import java.net.URL
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class HttpRequesterImpl private constructor(
     private val client: HttpClient,
+    private val isBlockedHost: (String) -> Boolean = SsrfGuard::isPrivateOrLoopback,
 ) : HttpRequester, Closeable {
 
     @Inject constructor() : this(HttpClient(CIO) { configureSecureDefaults() })
 
     /** Visible for testing: allows swapping in a [io.ktor.client.engine.mock.MockEngine]. */
     internal constructor(engine: HttpClientEngine) : this(HttpClient(engine) { configureSecureDefaults() })
+
+    internal constructor(engine: HttpClientEngine, isBlockedHost: (String) -> Boolean) :
+        this(HttpClient(engine) { configureSecureDefaults() }, isBlockedHost)
 
     override suspend fun execute(config: HttpRequestConfig): HttpResponseResult {
         val url = config.url.trim()
@@ -45,7 +52,9 @@ class HttpRequesterImpl private constructor(
         // between this check and connect is not fully closed. True per-request IP pinning
         // is not exposed by CIO in Ktor 3.0.3 without swapping the engine, which is out of
         // scope here; the any-record-private rejection above is the mitigation.
-        require(!SsrfGuard.isPrivateOrLoopback(host)) {
+        // The guard resolves the name. Android refuses a lookup on the main thread, and the guard
+        // reads any failed lookup as a blocked host.
+        require(!withContext(Dispatchers.IO) { isBlockedHost(host) }) {
             "Requests to private or loopback network addresses are not allowed"
         }
 
@@ -66,20 +75,23 @@ class HttpRequesterImpl private constructor(
 
             val elapsedMs = (System.nanoTime() - startNanos) / 1_000_000
 
-            val responseHeaders = response.headers.entries().associate { (key, values) ->
-                key to values
-            }
-
             val body = response.bodyAsChannel().readRemaining(MAX_RESPONSE_BODY_BYTES).readString()
 
-            return HttpResponseResult(
-                statusCode = response.status.value,
-                statusDescription = response.status.description,
-                headers = responseHeaders,
-                body = body,
-                latencyMs = elapsedMs,
-                contentLength = response.headers["Content-Length"]?.toLongOrNull(),
-            )
+            // The server writes the reason phrase, the headers and the body. Off the caller's
+            // thread, because a body can be a megabyte.
+            return withContext(Dispatchers.Default) {
+                HttpResponseResult(
+                    statusCode = response.status.value,
+                    statusDescription = clean(response.status.description),
+                    headers = response.headers.entries()
+                        .groupBy({ clean(it.key) }, { entry -> entry.value.map(::clean) })
+                        .mapValues { (_, values) -> values.flatten() },
+                    body = DisplayText.flattenLines(body),
+                    latencyMs = elapsedMs,
+                    contentLength = response.headers["Content-Length"]?.toLongOrNull(),
+                    receivedChars = body.length,
+                )
+            }
         } catch (e: CancellationException) {
             throw e
         }
@@ -88,6 +100,8 @@ class HttpRequesterImpl private constructor(
     override fun close() {
         client.close()
     }
+
+    private fun clean(value: String): String = DisplayText.flatten(value).orEmpty()
 
     private fun HttpMethod.toKtorMethod(): KtorHttpMethod = when (this) {
         HttpMethod.GET -> KtorHttpMethod.Get

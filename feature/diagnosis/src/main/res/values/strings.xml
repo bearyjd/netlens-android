@@ -46,4 +46,6 @@
     <string name="diagnosis_report_copy">Copy</string>
     <string name="diagnosis_report_share">Share</string>
     <string name="diagnosis_report_close">Close</string>
+    <string name="diagnosis_csv_preview">Preview CSV</string>
+    <string name="diagnosis_csv_share_failed">The CSV file could not be created. Check free storage and try again.</string>
 </resources>

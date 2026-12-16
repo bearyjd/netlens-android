@@ -3,6 +3,7 @@ package com.ventouxlabs.netlens.feature.wifi
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.core.data.dao.WifiSurveyDao
 import com.ventouxlabs.netlens.core.data.di.ApplicationScope
 import com.ventouxlabs.netlens.core.data.model.WifiSurveySessionEntity
@@ -148,7 +149,7 @@ class WifiSurveyViewModel @Inject constructor(
                     _state.update { it.copy(error = SurveyError.NOT_CONNECTED) }
                     return@launch
                 }
-                val resolvedName = name.trim().take(MAX_SESSION_NAME_LENGTH).ifBlank {
+                val resolvedName = name.trim().takeCodePoints(MAX_SESSION_NAME_LENGTH).ifBlank {
                     firstSample.ssid ?: DEFAULT_SESSION_NAME
                 }
                 // NonCancellable so the id is always captured. Cancelling *at* the insert
@@ -301,7 +302,7 @@ class WifiSurveyViewModel @Inject constructor(
     fun capturePoint() {
         val current = _state.value
         if (!current.isSurveying || current.capture != null) return
-        val label = current.pendingLabel.trim().take(MAX_LABEL_LENGTH)
+        val label = current.pendingLabel.trim().takeCodePoints(MAX_LABEL_LENGTH)
         if (label.isEmpty()) {
             _state.update { it.copy(error = SurveyError.LABEL_REQUIRED) }
             return
@@ -359,23 +360,34 @@ class WifiSurveyViewModel @Inject constructor(
         }
     }
 
-    fun buildExportText(): String {
+    fun buildExportText(labels: SurveyExportLabels): String {
         val current = _state.value
         val sb = StringBuilder()
-        sb.appendLine("Wi-Fi coverage survey: ${current.viewedSessionName.ifBlank { "(unnamed)" }}")
-        sb.appendLine("Points: ${current.points.size}")
+        // Session names default to the SSID, and both they and spot labels are stored raw.
+        fun exportName(name: String) = DisplayText.flatten(name) ?: labels.unnamed
+
+        sb.appendLine(labels.heading.format(exportName(current.viewedSessionName)))
+        sb.appendLine(labels.points.format(current.points.size.toString()))
         val weak = SurveyAggregator.weakSpots(current.points)
         if (weak.isNotEmpty()) {
-            sb.appendLine("Weak spots (${weak.size}): ${weak.joinToString(", ") { it.label }}")
+            sb.appendLine(
+                labels.weakSpots.format(weak.size.toString(), weak.joinToString(", ") { exportName(it.label) }),
+            )
         }
         current.points.forEach { point ->
             sb.appendLine(
-                "${point.label}  ${point.avgRssi} dBm  " +
-                    "(min ${point.minRssi} / max ${point.maxRssi}, ${point.sampleCount} samples)  " +
-                    "Ch ${point.channel}  ${point.linkSpeedMbps} Mbps" +
+                labels.point.format(
+                    exportName(point.label),
+                    point.avgRssi.toString(),
+                    point.minRssi.toString(),
+                    point.maxRssi.toString(),
+                    point.sampleCount.toString(),
+                    point.channel.toString(),
+                    point.linkSpeedMbps.toString(),
+                ) +
                     // Short form only: the full BSSID is an AP MAC, and public wardriving
                     // databases turn one into a street address. An export leaves the device.
-                    (point.bssid?.let { "  AP ${apShortName(it)}" } ?: ""),
+                    (point.bssid?.let { labels.accessPoint.format(apShortName(it)) } ?: ""),
             )
         }
         return sb.toString().trimEnd()
@@ -518,3 +530,7 @@ class WifiSurveyViewModel @Inject constructor(
  */
 private suspend fun Flow<WifiSignalSample?>.firstSampleOrNull(): WifiSignalSample? =
     withTimeoutOrNull(WifiSurveyViewModel.START_SAMPLE_TIMEOUT_MS) { filterNotNull().firstOrNull() }
+
+/** The first [max] code points. `take` counts UTF-16 units and can leave half a surrogate pair. */
+private fun String.takeCodePoints(max: Int): String =
+    if (codePointCount(0, length) <= max) this else substring(0, offsetByCodePoints(0, max))

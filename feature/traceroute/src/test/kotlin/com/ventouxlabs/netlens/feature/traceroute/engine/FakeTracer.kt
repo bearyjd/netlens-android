@@ -14,6 +14,44 @@ class FakeTracer : Tracer {
     /** Runs after the last hop, before the flow completes. */
     var beforeCompletion: () -> Unit = {}
 
+    /** Addresses whose ping is answered. */
+    var answering: Set<String> = emptySet()
+
+    /** Addresses pinged outside a trace. */
+    val pingedAddresses = mutableListOf<String>()
+
+    /** Round trips handed out per address, one per call; an address with none left gets no answer. */
+    val roundTrips = mutableMapOf<String, ArrayDeque<Float?>>()
+
+    /** Addresses pinged for statistics, in call order. */
+    val measuredAddresses = mutableListOf<String>()
+
+    /** Runs as each statistics ping starts. */
+    var onRoundTrip: () -> Unit = {}
+
+    /** Set to hold every statistics ping open until it is completed. */
+    var roundTripGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    /** Statistics pings that were cancelled while waiting on [roundTripGate]. */
+    var cancelledRoundTrips = 0
+
+    override suspend fun roundTrip(address: String): Float? {
+        measuredAddresses.add(address)
+        onRoundTrip()
+        try {
+            roundTripGate?.await()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            cancelledRoundTrips++
+            throw e
+        }
+        return roundTrips[address]?.removeFirstOrNull()
+    }
+
+    override suspend fun replies(address: String): Boolean {
+        pingedAddresses.add(address)
+        return address in answering
+    }
+
     override fun trace(host: String, maxHops: Int): Flow<TracerouteHop> = flow {
         tracedHosts.add(host)
         error?.let { throw it }

@@ -179,7 +179,7 @@ private fun MdnsContent(
                 ) {
                     items(
                         items = uiState.services,
-                        key = { "${it.serviceName}::${it.serviceType}" },
+                        key = { it.id },
                     ) { service ->
                         ServiceCard(service = service)
                     }

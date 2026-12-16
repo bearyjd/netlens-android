@@ -18,6 +18,7 @@ import com.ventouxlabs.netlens.feature.whois.model.RdnsResult
 import com.ventouxlabs.netlens.feature.whois.model.WhoisResult
 import com.ventouxlabs.netlens.feature.whois.model.WhoisUiState
 import javax.inject.Inject
+import com.ventouxlabs.netlens.core.network.DisplayText
 
 @HiltViewModel
 class WhoisViewModel @Inject constructor(
@@ -72,13 +73,13 @@ class WhoisViewModel @Inject constructor(
 
             try {
                 if (looksLikeIp(trimmed)) {
-                    val rdns = rdnsResolver.resolve(trimmed)
+                    val rdns = rdnsResolver.resolve(trimmed).flattened()
                     _state.value = WhoisUiState.Success(whois = null, rdns = rdns)
                     saveToHistory(trimmed, null, rdns)
                 } else {
                     val whoisDeferred = async {
                         try {
-                            Result.success(whoisClient.query(trimmed))
+                            Result.success(whoisClient.query(trimmed).flattened())
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: Exception) {
@@ -91,8 +92,9 @@ class WhoisViewModel @Inject constructor(
                     val rdnsResult = rdnsDeferred.await()
 
                     if (whoisResult.isFailure && rdnsResult == null) {
+                        // The message can quote the referral line the server sent.
                         _state.value = WhoisUiState.Error(
-                            whoisResult.exceptionOrNull()?.message ?: "WHOIS lookup failed",
+                            DisplayText.flatten(whoisResult.exceptionOrNull()?.message) ?: "WHOIS lookup failed",
                         )
                     } else {
                         _state.value = WhoisUiState.Success(
@@ -105,10 +107,22 @@ class WhoisViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = WhoisUiState.Error(e.message ?: "Lookup failed")
+                _state.value = WhoisUiState.Error(DisplayText.flatten(e.message) ?: "Lookup failed")
             }
         }
     }
+
+    /** The WHOIS server writes all of this. The raw record stays multi-line, as it is shown. */
+    private fun WhoisResult.flattened() = copy(
+        registrar = DisplayText.flatten(registrar),
+        createdDate = DisplayText.flatten(createdDate),
+        expiryDate = DisplayText.flatten(expiryDate),
+        nameServers = nameServers.mapNotNull { DisplayText.flatten(it) },
+        rawResponse = DisplayText.flattenLines(rawResponse),
+    )
+
+    // A reverse DNS name is whatever the owner of the address block published.
+    private fun RdnsResult.flattened() = copy(hostnames = hostnames.mapNotNull { DisplayText.flatten(it) })
 
     private fun saveToHistory(query: String, whois: WhoisResult?, rdns: RdnsResult?) {
         val response = whois?.rawResponse ?: rdns?.hostnames?.joinToString("\n") ?: return
@@ -126,7 +140,7 @@ class WhoisViewModel @Inject constructor(
     private suspend fun resolveAndReverseDns(domain: String): RdnsResult? {
         val ip = domainResolver.resolve(domain) ?: return null
         return try {
-            rdnsResolver.resolve(ip)
+            rdnsResolver.resolve(ip).flattened()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
