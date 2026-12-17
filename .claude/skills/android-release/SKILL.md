@@ -33,8 +33,11 @@ Run all of these and report a green/red per check before doing anything mutating
 2. **Version sanity.**
    - Read `netlens.versionName` and `netlens.versionCode` from `gradle.properties`.
    - These must match the intended release version. If they don't, ask the user whether to bump them as part of this release flow (yes → continue; no → refuse).
-3. **CHANGELOG entry exists.** `CHANGELOG.md` must contain a `## [<versionName>] - <date>` block (NOT just under `## [Unreleased]`). Refuse if missing.
-4. **F-Droid changelog file exists.** `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` must exist and be non-empty. Refuse if missing.
+3. **Release notes pass the same gate as CI.** Run `python3 tools/check_release_notes.py --tag v<versionName>`.
+   It requires a dated, nonempty entry for that version, a matching tag, and a nonempty store note
+   of at most 500 characters for the version code. Refuse if it fails.
+4. **Confirm scope.** Review the notes against the candidate. Work that is not in the candidate
+   stays in **Unreleased** or in the roadmap.
 5. **Tag does not already exist.**
    - `git rev-parse v<versionName>` should fail (tag absent locally).
    - `git ls-remote origin refs/tags/v<versionName>` should return empty (tag absent on origin).
@@ -95,7 +98,9 @@ Then `git push origin v<versionName>`.
 ### 5. Done
 
 Output the published release URL and remind the user:
-- **F-Droid: check whether the app is actually listed before claiming anything.** As of 2026-08-05 NetLens is **not on F-Droid at all** — `https://f-droid.org/api/v1/packages/com.ventouxlabs.netlens` returns **404**, and MR #42628 on `fdroiddata` (project 36528) was the *initial inclusion* request; a maintainer **closed it unmerged on 2026-10-15** for inactivity (it was waiting on an `UpdateCheckData` tweak and a better category), so it must be reopened or resubmitted. Until a maintainer merges it, **a new tag reaches no F-Droid user**, and the auto-tracker has nothing to track. Only once the app is listed does the usual line apply: `AutoUpdateMode: Version` + `UpdateCheckMode: Tags` picks up later tags on the next sync (typically 24–48h). Verify with the API call rather than repeating either claim from memory — an earlier handoff described the MR as "open at 1.2.6/13", which reads as *listed but behind* and is a materially different situation from *never listed*.
+- **F-Droid: verify the release separately.** Check the [package listing](https://f-droid.org/packages/com.ventouxlabs.netlens/)
+  and record the version it actually offers. A successful GitHub or Play release does not mean
+  F-Droid has finished verifying its build.
 - The new APK on a connected device requires `adb install -r` (no uninstall) ONLY if the cert SHA-256 matches the prior release. If it doesn't, the user will need to uninstall first — losing app data. The cert continuity check in step 1.7 surfaces this in advance.
 - **Record the release in `docs/HANDOFF.md` now, not next session.** v1.3.1 was tagged and published on 2026-08-03 and never written down; the handoff kept describing it as forthcoming, so the next session shipped from a tree whose version was already taken and whose CHANGELOG had no entry for the released version. Writing one line at tag time is what prevents that.
 
