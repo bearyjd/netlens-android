@@ -4,6 +4,8 @@ Status reviewed December 14, 2026 against the v1.7.0 release tag and master at `
 **v1.8.0 is a release candidate: not tagged, not published.** See the [changelog](../../CHANGELOG.md) for tagged releases. The phases are priorities,
 not release commitments. The competitive baseline below was recorded in November 2026.
 
+Next-phase proposal (not adopted): [next-phase roadmap proposal](next-phase-roadmap-proposal-2026-12-17.md).
+
 ## Android benchmarks
 
 | Product | Comparable capability | NetLens 1.6.0 baseline and opportunity |
