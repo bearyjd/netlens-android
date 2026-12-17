@@ -94,16 +94,21 @@ fun rememberPermissionGate(
     }
 }
 
-/** Opens this app's system settings page, or the top-level settings where a build has no such page. */
+/**
+ * Opens this app's system settings page, or the top-level settings where a build has no such page.
+ * From an Activity the page opens in the same task, so Back returns to the screen that asked; a task
+ * flag is added only for a context with no Activity behind it.
+ */
 fun Context.openAppSettings() {
+    val newTask = findActivity() == null
+    fun Intent.launchable() = apply { if (newTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
     val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {
-        startActivity(details)
+        startActivity(details.launchable())
     } catch (e: ActivityNotFoundException) {
         Log.w("PermissionGate", "App settings page not handled", e)
         try {
-            startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            startActivity(Intent(Settings.ACTION_SETTINGS).launchable())
         } catch (e2: ActivityNotFoundException) {
             Log.w("PermissionGate", "Settings not handled", e2)
         }
