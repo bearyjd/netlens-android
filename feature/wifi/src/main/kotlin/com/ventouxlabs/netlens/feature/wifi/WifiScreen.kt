@@ -1,9 +1,6 @@
 package com.ventouxlabs.netlens.feature.wifi
 
 import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,14 +53,16 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.PermissionStatus
 import com.ventouxlabs.netlens.core.ui.ResultActions
+import com.ventouxlabs.netlens.core.ui.rememberPermissionGate
+import com.ventouxlabs.netlens.core.ui.R as UiR
 import com.ventouxlabs.netlens.feature.wifi.model.ConnectedWifiInfo
 import com.ventouxlabs.netlens.feature.wifi.model.WifiBand
 import com.ventouxlabs.netlens.feature.wifi.model.WifiNetwork
@@ -98,18 +97,12 @@ fun WifiScreen(
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
-    ) { permissions ->
-        val granted = permissions.values.all { it }
+    val gate = rememberPermissionGate(Manifest.permission.ACCESS_FINE_LOCATION) { granted ->
         viewModel.onPermissionResult(granted)
     }
-
-    LaunchedEffect(Unit) {
-        val fineLocation = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (fineLocation) {
+    // Also fires on return from the app settings, where the grant may have changed.
+    LaunchedEffect(gate.status) {
+        if (gate.status == PermissionStatus.GRANTED) {
             viewModel.onPermissionResult(true)
         }
     }
@@ -174,13 +167,9 @@ fun WifiScreen(
     ) { innerPadding ->
         if (!state.permissionGranted) {
             PermissionRationale(
-                onRequestPermission = {
-                    permissionLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                        ),
-                    )
-                },
+                blocked = gate.status == PermissionStatus.BLOCKED,
+                onRequestPermission = gate.request,
+                onOpenSettings = gate.openSettings,
                 modifier = Modifier.padding(innerPadding),
             )
         } else {
@@ -234,7 +223,9 @@ fun WifiScreen(
 
 @Composable
 private fun PermissionRationale(
+    blocked: Boolean,
     onRequestPermission: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -262,12 +253,24 @@ private fun PermissionRationale(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (blocked) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(UiR.string.permission_blocked_note),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Spacer(modifier = Modifier.height(24.dp))
             Button(
-                onClick = onRequestPermission,
+                onClick = if (blocked) onOpenSettings else onRequestPermission,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(stringResource(R.string.wifi_permission_grant))
+                Text(
+                    stringResource(
+                        if (blocked) UiR.string.permission_open_settings else R.string.wifi_permission_grant,
+                    ),
+                )
             }
         }
     }

@@ -1,9 +1,6 @@
 package com.ventouxlabs.netlens.feature.celltower
 
 import android.Manifest
-import android.content.pm.PackageManager
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,9 +33,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -46,12 +42,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.PermissionStatus
 import com.ventouxlabs.netlens.core.ui.ResultActions
+import com.ventouxlabs.netlens.core.ui.rememberPermissionGate
+import com.ventouxlabs.netlens.core.ui.R as UiR
 import com.ventouxlabs.netlens.feature.celltower.model.CellTowerInfo
 import com.ventouxlabs.netlens.feature.celltower.model.SignalQuality
 import com.ventouxlabs.netlens.feature.celltower.model.rsrpQuality
@@ -68,17 +66,12 @@ fun CellTowerScreen(
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
+    val gate = rememberPermissionGate(Manifest.permission.ACCESS_FINE_LOCATION) { granted ->
         viewModel.onPermissionResult(granted)
     }
-
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        val granted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.ACCESS_FINE_LOCATION,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
+    // Also fires on return from the app settings, where the grant may have changed.
+    LaunchedEffect(gate.status) {
+        if (gate.status == PermissionStatus.GRANTED) {
             viewModel.onPermissionResult(true)
         }
     }
@@ -129,9 +122,9 @@ fun CellTowerScreen(
 
             when {
                 !state.hasPermission -> PermissionPrompt(
-                    onRequest = {
-                        permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-                    },
+                    blocked = gate.status == PermissionStatus.BLOCKED,
+                    onRequest = gate.request,
+                    onOpenSettings = gate.openSettings,
                     modifier = Modifier.fillMaxSize(),
                 )
                 state.noCellular -> NoCellularState(modifier = Modifier.fillMaxSize())
@@ -444,7 +437,12 @@ private fun qualityColor(quality: SignalQuality): Color = when (quality) {
 }
 
 @Composable
-private fun PermissionPrompt(onRequest: () -> Unit, modifier: Modifier = Modifier) {
+private fun PermissionPrompt(
+    blocked: Boolean,
+    onRequest: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -469,9 +467,22 @@ private fun PermissionPrompt(onRequest: () -> Unit, modifier: Modifier = Modifie
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 32.dp),
         )
+        if (blocked) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(UiR.string.permission_blocked_note),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 32.dp),
+            )
+        }
         Spacer(modifier = Modifier.height(24.dp))
-        Button(onClick = onRequest) {
-            Text(text = stringResource(R.string.celltower_permission_grant))
+        Button(onClick = if (blocked) onOpenSettings else onRequest) {
+            Text(
+                text = stringResource(
+                    if (blocked) UiR.string.permission_open_settings else R.string.celltower_permission_grant,
+                ),
+            )
         }
     }
 }
