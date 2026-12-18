@@ -14,7 +14,7 @@ Pro-gating: share-export buttons gated via `LocalProStatus.current`.
 | feature:celltower | CellTowerScreen | NetworkInfo | no | — |
 | feature:posture | PostureScreen | NetworkInfo | no | — |
 | feature:ping | PingScreen | Connectivity | no | PingHistoryDao |
-| feature:diagnosis | DiagnosisScreen | Connectivity | no | — |
+| feature:diagnosis | DiagnosisScreen | Connectivity | yes (hands off to Ping, DNS, Traceroute, TLS, VPN status) | — |
 | feature:dns | DnsLookupScreen | Connectivity | yes | DnsHistoryDao |
 | feature:traceroute | TracerouteScreen | Connectivity | yes | TracerouteHistoryDao |
 | feature:speedtest | SpeedTestScreen | Connectivity | no | SpeedTestHistoryDao |
@@ -43,6 +43,14 @@ Pro-gating: share-export buttons gated via `LocalProStatus.current`.
 probe from `core:network`, with no History storage. LAN Scan compares saved inventories and adds a
 swipe-to-scan suggestion; Devices reads local alert history from `KnownDeviceDao`. Wi-Fi Coverage
 compares completed sessions from `WifiSurveyDao` without changing either survey.
+
+Connection Diagnosis runs the passive check when it opens and leads with a verdict
+(`DiagnosisVerdict.kt`: `diagnose()` returns a `Verdict` of `Finding`s, each with optional `NextStep`
+handoffs through `onNavigateToTool`); the endpoint check stays behind its button. Ping, DNS Lookup,
+Traceroute and TLS Inspector show last and saved host chips (Ping and Traceroute also the gateway) from
+their own `*SuggestionsViewModel`, ordered by `orderHostSuggestions` in `core:ui`; chips only fill the
+field, and a saved TLS chip also fills the port. Permission prompts for Wi-Fi, Cell Tower, LAN Scan and Devices
+go through `rememberPermissionGate` in `core:ui`.
 
 **DNS Lookup:** `DnsResolver` returns one `DnsTypeResult` per requested type: a `Response` (response
 code, flags, server, elapsed time, answer and authority records) or a `TransportError`.

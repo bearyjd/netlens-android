@@ -8,15 +8,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- **Host suggestions in Ping.** Under the host field, chips offer your router (the gateway of the
-  Wi-Fi or Ethernet network you are on; not offered on mobile data or a VPN), the last host you pinged
-  and your saved targets. Tapping one only fills the field; nothing runs until you press Start. The
+- **Host suggestions in Ping.** Under the host field, chips offer, in this order, your router (the
+  gateway of the Wi-Fi or Ethernet network you are on; not offered on mobile data or a VPN), the last
+  host you pinged and your saved targets, up to five in all. Tapping one only fills the field; nothing runs until you press Start. The
   chips grey out while a run is going, and a host that Ping would refuse is never offered. They use
-  only what is already on the device. Not yet tried on a phone.
+  only what is already on the device. Tried on a Pixel 8 Pro on Wi-Fi: the chips, their order, a tap
+  filling the field without starting a run, and the router chip leaving when the network went away
+  and coming back when the screen resumed.
+- **Host suggestions in DNS Lookup, Traceroute and TLS Inspector.** The same chips as in Ping appear
+  under the host or domain field. DNS Lookup and TLS Inspector offer the last host and your saved
+  targets; Traceroute also offers your router (Wi-Fi or Ethernet only, and not an IPv6 router address,
+  which Traceroute refuses). A saved TLS target fills the port too, and its chip shows host:port. A tap
+  only fills the field; nothing runs until you start the tool. The chips grey out while a lookup,
+  trace or inspection runs, and while Traceroute measures hops. Tried on a Pixel 8 Pro on Wi-Fi: the
+  router chip in Traceroute, the last-domain chip in DNS Lookup, and a saved TLS chip restoring its
+  port; each tap only filled the fields. Not tried with a saved port other than 443.
+- **A way out of a denied location permission in Wi-Fi Analyzer and Cell Tower.** When Android has
+  stopped showing the location prompt, the screen now says so and offers **Open settings**, which opens
+  this app's page in Android settings. Back returns to the screen, and the grant is picked up on
+  return. After the app restarts, one tap on Grant is still spent before **Open settings** appears.
+  Tried on a Pixel 8 Pro.
 - **A plain-language answer in Connection Diagnosis.** The screen now runs Android's own network
   check when it opens (it sends no traffic) and leads with one headline, such as "Android has not
-  confirmed internet access" or "Name lookup (DNS) failed", with the rest noted below it. Each finding
-  offers next-step buttons that open Ping, DNS Lookup, Traceroute, TLS Inspector or VPN status with the
+  confirmed internet access" or "Name lookup (DNS) failed", with the rest noted below it. A finding
+  can offer next-step buttons that open Ping, DNS Lookup, Traceroute, TLS Inspector or VPN status with the
   test host filled in. The raw evidence rows are behind **Show details**. Headlines say only what
   their source can show: Android's signal does not test DNS, and the endpoint check, which still runs
   only from its own button, tests one host. No new service is used. Tried on one phone with a working
@@ -46,6 +61,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   exported text as a time when nothing was sent.
 
 ### Changed
+- **LAN Scan and Devices ask for permissions when you use them.** Opening LAN Scan no longer shows the
+  notification and location prompts. Location is asked for when you tap **Use my location**.
+  Notifications are asked for when you turn on Watch in Devices, with the existing settings chip as the
+  fallback. Someone who never turns on Watch no longer gets new-device notifications from scans they
+  run. Tried on a Pixel 8 Pro, including the case where Android has stopped showing the notification
+  dialog: the chip then opens this app's notification settings and Back returns to the app.
 - **Wi-Fi Analyzer scan freshness.** The network list shows when Android captured the results (or
   that the time is unknown) and says in text whether a refresh is running, succeeded or failed.
   After a failed or unanswered refresh, results are labelled as earlier results and keep their

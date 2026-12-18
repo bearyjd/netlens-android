@@ -36,7 +36,9 @@ app (single Activity)
 │                        WellKnownPorts, ServiceLauncher, ServiceIntentLauncher)
 ├── core:billing        (ProStatus interface, LocalProStatus)
 ├── core:ui             (StatusColors, Spacing, StampChip, StatItem, UiText,
-│                        ResultActions — the shared TopAppBar copy/share row, 14 screens)
+│                        ResultActions — the shared TopAppBar copy/share row, 14 screens;
+│                        PermissionGate — PermissionStatus, rememberPermissionGate,
+│                        openAppSettings; HostSuggestions — orderHostSuggestions, host chips)
 ├── core:oui            (MAC vendor lookup)
 └── baselineprofile     (Macrobenchmark profile generation)
 

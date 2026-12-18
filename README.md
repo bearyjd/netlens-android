@@ -84,8 +84,19 @@ These features are in the working tree and are not part of v1.7.0:
 - **LAN Scan:** swipe or tap the suggested subnet to fill it and start a scan. Use **Saved → Compare**
   to compare two snapshots when NetLens has matching network evidence.
 - **Devices:** open **Alert history** to review recent detections, including when Android notifications are off.
-- **Connection Diagnosis:** check what Android reports about your connection, optionally test DNS
-  and TLS to the disclosed endpoint, and preview a report without Wi-Fi names or IP addresses.
+- **Connection Diagnosis:** opens with a plain-language verdict (for example "Android has not
+  confirmed internet access" or "Name lookup (DNS) failed") and next-step buttons that open Ping, DNS
+  Lookup, Traceroute, TLS Inspector or VPN Status with the test host filled in. **Show details** has the
+  raw values. The check runs when the screen opens and sends no traffic; the optional DNS and TLS test
+  to the disclosed endpoint stays behind its own button. Preview a report without Wi-Fi names or IP
+  addresses.
+- **Permissions:** Wi-Fi Analyzer, Cell Tower, LAN Scan (**Use my location**) and Devices alerts ask
+  when you use the feature. If you have blocked a permission, the screen says so and offers **Open
+  settings**.
+- **Host suggestions:** chips under the host field offer the last host and your saved targets in Ping,
+  DNS Lookup, Traceroute and TLS Inspector, and your router (on Wi-Fi or Ethernet) in Ping and
+  Traceroute. A saved TLS target also fills its port. A chip only fills the field; nothing runs until
+  you start the tool.
 - **WiFi Analyzer:** use **Coverage → Compare surveys** to compare signal at uniquely named spots.
   Saved captures can show different serving access points without claiming continuous roam tracking.
 
@@ -141,7 +152,7 @@ core/network         — Connectivity monitoring, SSRF guard, result export
 core/data            — Room database, DAOs, Hilt data module
 core/scan            — LAN scan engines + device-inventory repository (shared by lanscan & devices)
 core/billing         — ProStatus interface (FOSS / Google Play flavors)
-core/ui              — Shared UI tokens (status colors, spacing)
+core/ui              — Shared UI: tokens (status colors, spacing), permission gate, host suggestions, result actions
 core/oui             — MAC address vendor lookup
 widget               — Glance home screen widget
 build-logic/         — Convention plugins (Android, Compose, Hilt)
