@@ -78,6 +78,16 @@ class DiagnosisVerdictTest {
     }
 
     @Test
+    fun onEqualSeverityTheEndpointResultLeads() {
+        val problems = diagnose(reported(validated = false), checked(EndpointDns.UNRESOLVED, EndpointTls.SKIPPED_DNS))!!
+        assertEquals(R.string.diagnosis_v_dns_failed, problems.primary.headline)
+        assertEquals(listOf(R.string.diagnosis_v_unvalidated), problems.others.map { it.headline })
+        val oks = diagnose(reported(), checked(EndpointDns.RESOLVED, EndpointTls.CONNECTED))!!
+        assertEquals(R.string.diagnosis_v_endpoint_ok, oks.primary.headline)
+        assertEquals(listOf(R.string.diagnosis_v_validated), oks.others.map { it.headline })
+    }
+
+    @Test
     fun anAndroidProblemOutranksAnEndpointOk() {
         val verdict = diagnose(reported(validated = false), checked(EndpointDns.RESOLVED, EndpointTls.CONNECTED))!!
         assertEquals(R.string.diagnosis_v_unvalidated, verdict.primary.headline)

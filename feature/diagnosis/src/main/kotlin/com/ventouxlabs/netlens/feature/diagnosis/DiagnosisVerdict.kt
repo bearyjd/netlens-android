@@ -7,7 +7,7 @@ import com.ventouxlabs.netlens.core.network.DefaultNetworkProbeResult
 import com.ventouxlabs.netlens.core.network.EndpointDns
 import com.ventouxlabs.netlens.core.network.EndpointTls
 
-/** Most urgent first: the headline is the first finding in this order, ties broken by rule order. */
+/** Most urgent first: the headline is the first finding in this order. */
 internal enum class Severity { PROBLEM, UNKNOWN, NOTE, OK }
 
 /** A tool the user can open with a host already filled in. [query] is empty for a tool that takes none. */
@@ -42,12 +42,14 @@ private val vpnStatus = NextStep(R.string.diagnosis_step_vpn, "vpnstatus", "")
  * Returns null while there is nothing to judge.
  */
 internal fun diagnose(evidence: DefaultNetworkEvidence?, endpoint: DefaultNetworkProbeResult?): Verdict? {
+    // Endpoint findings come first: on equal severity the test of a real host is more specific than
+    // Android's general signal, so it leads (for example a DNS failure over "not confirmed").
     val findings = buildList {
-        evidence?.let { addAll(passiveFindings(it)) }
         endpoint?.let { addAll(endpointFindings(it)) }
+        evidence?.let { addAll(passiveFindings(it)) }
     }.distinctBy { it.headline }
     if (findings.isEmpty()) return null
-    val ordered = findings.sortedBy { it.severity } // stable: equal severities keep rule order
+    val ordered = findings.sortedBy { it.severity } // stable: equal severities keep the order above
     return Verdict(primary = ordered.first(), others = ordered.drop(1))
 }
 

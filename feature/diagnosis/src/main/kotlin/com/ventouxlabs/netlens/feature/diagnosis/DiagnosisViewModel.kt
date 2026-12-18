@@ -35,6 +35,9 @@ class DiagnosisViewModel @Inject constructor(
     fun check() {
         if (state.value == DiagnosisState.Checking) return
         state.value = DiagnosisState.Checking
+        // An endpoint result describes the network it ran on. A new check may be on another one, and
+        // showing the old answer beside the new verdict would contradict it.
+        endpointState.value = null
         viewModelScope.launch {
             val evidence = withContext(Dispatchers.IO) { reader.read() }
             state.value = DiagnosisState.Finished(evidence)
