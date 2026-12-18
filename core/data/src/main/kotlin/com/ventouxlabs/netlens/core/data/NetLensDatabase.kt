@@ -92,7 +92,7 @@ import com.ventouxlabs.netlens.core.data.model.WolHistoryEntry
         MergeLogEntity::class,
         DeviceAlertEntity::class,
     ],
-    version = 23,
+    version = 24,
     exportSchema = true,
 )
 abstract class NetLensDatabase : RoomDatabase() {

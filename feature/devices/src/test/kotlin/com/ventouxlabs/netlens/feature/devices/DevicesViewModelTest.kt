@@ -140,7 +140,7 @@ class DevicesViewModelTest {
 
     @Test
     fun `a skipped background check is not shown once no watch is on`() {
-        val watched = WatchedNetworkEntity(displayName = "Home", gatewayMac = "AA:BB:CC:DD:EE:FF", subnet = "192.168.1.0/24", watchEnabled = true)
+        val watched = WatchedNetworkEntity(displayName = "Home", identityKey = "gw-mac:aabbccddeeff", subnet = "192.168.1.0/24", watchEnabled = true)
         val skipped = DevicesUiState(watchSkippedByVpn = true, masterWatchEnabled = true, watchedNetworks = listOf(watched))
 
         assertTrue(skipped.showWatchSkippedByVpn)
@@ -230,7 +230,7 @@ class DevicesViewModelTest {
         identity.subnet = "192.168.1.0/24"
         identity.ssid = "HomeWiFi"
         viewModel.watchCurrentNetwork()
-        val watched = watchedDao.getByGatewayMac("AA:BB:CC:DD:EE:FF")
+        val watched = watchedDao.getByIdentityKey("gw-mac:aabbccddeeff")
         assertEquals("HomeWiFi", watched?.displayName)
         assertEquals("192.168.1.0/24", watched?.subnet)
     }
@@ -241,13 +241,34 @@ class DevicesViewModelTest {
         identity.subnet = "192.168.1.0/24"
         identity.ssid = "Home\u202EWi\u200BFi\n"
         viewModel.watchCurrentNetwork()
-        assertEquals("HomeWiFi", watchedDao.getByGatewayMac("AA:BB:CC:DD:EE:FF")?.displayName)
+        assertEquals("HomeWiFi", watchedDao.getByIdentityKey("gw-mac:aabbccddeeff")?.displayName)
     }
 
     @Test
     fun `watchCurrentNetwork is a no-op when gateway is unresolvable`() = runTest {
         identity.gatewayMac = null
         viewModel.watchCurrentNetwork()
+        assertTrue(watchedDao.networks.isEmpty())
+    }
+
+    @Test
+    fun `watchCurrentNetwork stores the key whatever way the gateway MAC is spelt`() = runTest {
+        identity.gatewayMac = "aa-bb-cc-dd-ee-ff"
+        identity.subnet = "192.168.1.0/24"
+        viewModel.watchCurrentNetwork()
+        assertEquals(listOf("gw-mac:aabbccddeeff"), watchedDao.networks.map { it.identityKey })
+    }
+
+    @Test
+    fun `watchCurrentNetwork refuses a gateway MAC the key rules refuse`() = runTest {
+        listOf("ff:ff:ff:ff:ff:ff", "00:00:00:00:00:00", "01:00:5e:00:00:01", "junk").forEach { mac ->
+            identity.gatewayMac = mac
+            identity.subnet = "192.168.1.0/24"
+            viewModel.clearWatchError()
+            viewModel.watchCurrentNetwork()
+            advanceUntilIdle()
+            assertEquals(R.string.devices_watch_unresolved, viewModel.uiState.value.watchError, mac)
+        }
         assertTrue(watchedDao.networks.isEmpty())
     }
 

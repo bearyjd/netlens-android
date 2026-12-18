@@ -14,14 +14,14 @@ class FakeWatchedNetworkDao : WatchedNetworkDao {
 
     override suspend fun getAll(): List<WatchedNetworkEntity> = networks.toList()
 
-    override suspend fun getByGatewayMac(mac: String): WatchedNetworkEntity? =
-        networks.find { it.gatewayMac == mac }
+    override suspend fun getByIdentityKey(identityKey: String): WatchedNetworkEntity? =
+        networks.find { it.identityKey == identityKey }
 
-    // Mirrors the real DAO's @Insert(onConflict = REPLACE) on the unique gatewayMac
+    // Mirrors the real DAO's @Insert(onConflict = REPLACE) on the unique identityKey
     // index: re-upserting an existing network mints a NEW id, it does not preserve
     // the old one.
     override suspend fun upsert(network: WatchedNetworkEntity): Long {
-        networks.removeAll { it.gatewayMac == network.gatewayMac }
+        networks.removeAll { it.identityKey == network.identityKey }
         val id = nextId++
         networks.add(network.copy(id = id))
         flow.value = networks.toList()

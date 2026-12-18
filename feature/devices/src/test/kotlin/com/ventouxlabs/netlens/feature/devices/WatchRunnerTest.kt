@@ -17,6 +17,7 @@ import com.ventouxlabs.netlens.core.scan.network.NetworkKeyCanonicalizer
 import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey.Kind
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey
+import com.ventouxlabs.netlens.core.scan.network.NetworkKeys
 import androidx.datastore.preferences.core.edit
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.preferences.WatchRunResult
@@ -84,7 +85,7 @@ class WatchRunnerTest {
     fun `watched network sweep persists tagged devices`() = runTest {
         val identity = FakeNetworkIdentity().apply { gatewayMac = "AA:BB:CC:DD:EE:FF"; subnet = "192.168.1.0/24" }
         val watchedDao = FakeWatchedNetworkDao().apply {
-            upsertBlocking(WatchedNetworkEntity(id = 3, displayName = "Home", gatewayMac = "AA:BB:CC:DD:EE:FF", subnet = "192.168.1.0/24", watchEnabled = true))
+            upsertBlocking(WatchedNetworkEntity(id = 3, displayName = "Home", identityKey = "gw-mac:aabbccddeeff", subnet = "192.168.1.0/24", watchEnabled = true))
         }
         val subnetScanner = FakeSubnetScanner().apply { devices = listOf(LanDevice(ip = "192.168.1.10")) }
         val arp = FakeArpTableReader().apply { table = mapOf("192.168.1.10" to "11:22:33:44:55:66") }
@@ -106,7 +107,7 @@ class WatchRunnerTest {
     fun `watched but disabled network is a no-op`() = runTest {
         val identity = FakeNetworkIdentity().apply { gatewayMac = "AA:BB:CC:DD:EE:FF"; subnet = "192.168.1.0/24" }
         val watchedDao = FakeWatchedNetworkDao().apply {
-            upsertBlocking(WatchedNetworkEntity(id = 4, displayName = "Home", gatewayMac = "AA:BB:CC:DD:EE:FF", subnet = "192.168.1.0/24", watchEnabled = false))
+            upsertBlocking(WatchedNetworkEntity(id = 4, displayName = "Home", identityKey = "gw-mac:aabbccddeeff", subnet = "192.168.1.0/24", watchEnabled = false))
         }
         val (r, repo) = runner(identity, watchedDao)
         assertEquals(WatchOutcome.NotWatched, r.run())
@@ -115,8 +116,21 @@ class WatchRunnerTest {
 
     private val homeMac = "AA:BB:CC:DD:EE:00"
     private fun watchedHome(dao: FakeWatchedNetworkDao) = dao.upsertBlocking(
-        WatchedNetworkEntity(id = 7, displayName = "Home", gatewayMac = homeMac, subnet = "192.168.1.0/24", watchEnabled = true),
+        WatchedNetworkEntity(id = 7, displayName = "Home", identityKey = NetworkKey.gatewayMac(homeMac)!!.key, subnet = "192.168.1.0/24", watchEnabled = true),
     )
+
+    @Test
+    fun `a stored key that is not a strong key in the app's spelling matches nothing`() = runTest {
+        val l3 = NetworkKeys.build(null, "192.168.1.1", "192.168.1.0/24", emptyList()).single().key
+        listOf(l3, "invalid:7", "AA:BB:CC:DD:EE:00", "aa:bb:cc:dd:ee:00", "gw-mac:AABBCCDDEE00", "gw-id:mac_universal:aabbccddee00", "").forEach { planted ->
+            val watchedDao = FakeWatchedNetworkDao().apply {
+                upsertBlocking(WatchedNetworkEntity(id = 7, displayName = "Home", identityKey = planted, subnet = "192.168.1.0/24", watchEnabled = true))
+            }
+            val (r, repo) = runner(homeIdentity(), watchedDao, oneDevice())
+            assertEquals(WatchOutcome.NotWatched, r.run(), "'$planted'")
+            assertTrue(repo.calls.isEmpty())
+        }
+    }
 
     @Test
     fun `hotel sharing only the l3 hint is not watched and is not aliased to home`() = runTest {
