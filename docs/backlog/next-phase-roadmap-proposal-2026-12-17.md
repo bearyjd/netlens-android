@@ -1,5 +1,7 @@
 > **Status: proposal, not adopted.** Produced on 2026-12-17 by a research and UX-study workflow and an adversarial review. Reddit and Play review sentiment could not be read, tap counts come from reading the code, and effort labels are estimates. Nothing here is committed to; the maintainer's answers to the open questions decide scope.
 
+> **Progress as of 2026-12-18.** N1 (`PermissionGate`, PRs #330 and #332) and N2 (Diagnosis verdict, #333 and #334) are merged. N3 host chips are merged for Ping (#335); DNS, Traceroute and TLS are in review (#336 to #338). N3 autostart and the saved-target quick path are not started, and the Paste chip and the save-name default are not either. N4 onward are not started. None of this is released or checked on a phone beyond what each PR records.
+
 # NetLens next-phase roadmap proposal (drafted 2026-12-17, reviewed adversarially)
 
 ## Thesis (working hypothesis, not validated by user research)

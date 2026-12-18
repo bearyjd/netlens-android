@@ -67,7 +67,7 @@ uninstall.
 |---|---|
 | Internet / network state | Every network diagnostic tool needs to make network requests and read connectivity state to function. |
 | Access Wi-Fi state / change Wi-Fi state / change Wi-Fi multicast state | Wi-Fi Analyzer, mDNS Browser, and LAN Scan need to read Wi-Fi state and enable multicast to discover devices and services on your local network. |
-| Access fine location | Android gates Wi-Fi and cellular details behind this permission. LAN Scan also lets you explicitly attach a location to a scan. NetLens does not track your location in the background. |
+| Access fine location | Android gates Wi-Fi and cellular details behind this permission. LAN Scan also lets you explicitly attach a location to a scan. NetLens does not track your location in the background. Android asks only when you use a feature that needs it, and the app offers a shortcut to its settings page if you have blocked it. |
 | Post notifications | Used for the status of a running continuous ping, and for alerts when a new device appears on your network — only if you allow notifications. |
 | Foreground service | Keeps a continuous ping running reliably while you have the app open. |
 
@@ -94,7 +94,8 @@ settings), it also fetches your public IP from ipinfo.io. DNS Lookup uses
   check (from version 1.8.0). Only **Run endpoint check** sends a hostname
   lookup via the app's default network and attempts a TLS handshake with Google.
   It does not request a web page or upload the report. The separate **Check
-  connection** action reads Android's network state without sending a probe.
+  connection** step reads Android's network state without sending a probe, and newer versions run it
+  by themselves when the tool opens.
 
 Some tools check for a VPN that answers probes itself by connecting over TCP to
 addresses reserved for documentation, which no device holds. After version 1.7.0,
