@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **A plain-language answer in Connection Diagnosis.** The screen now runs Android's own network
+  check when it opens (it sends no traffic) and leads with one headline, such as "Android has not
+  confirmed internet access" or "Name lookup (DNS) failed", with the rest noted below it. Each finding
+  offers next-step buttons that open Ping, DNS Lookup, Traceroute, TLS Inspector or VPN status with the
+  test host filled in. The raw evidence rows are behind **Show details**. Headlines say only what
+  their source can show: Android's signal does not test DNS, and the endpoint check, which still runs
+  only from its own button, tests one host. No new service is used. Not yet tried on a phone.
 - **Hop statistics in Traceroute.** After a trace finishes, **Measure hops** pings each hop address
   once per round, up to 10 rounds, and shows sent, received, loss and the fastest, average and
   slowest time per hop; Copy and Share include them. These time an echo to the router itself, not
