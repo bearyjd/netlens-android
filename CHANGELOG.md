@@ -12,13 +12,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   gateway of the Wi-Fi or Ethernet network you are on; not offered on mobile data or a VPN), the last
   host you pinged and your saved targets, up to five in all. Tapping one only fills the field; nothing runs until you press Start. The
   chips grey out while a run is going, and a host that Ping would refuse is never offered. They use
-  only what is already on the device. Not yet tried on a phone.
+  only what is already on the device. Tried on a Pixel 8 Pro on Wi-Fi: the chips, their order, a tap
+  filling the field without starting a run, and the router chip leaving when the network went away
+  and coming back when the screen resumed.
 - **Host suggestions in DNS Lookup, Traceroute and TLS Inspector.** The same chips as in Ping appear
   under the host or domain field. DNS Lookup and TLS Inspector offer the last host and your saved
   targets; Traceroute also offers your router (Wi-Fi or Ethernet only, and not an IPv6 router address,
   which Traceroute refuses). A saved TLS target fills the port too, and its chip shows host:port. A tap
   only fills the field; nothing runs until you start the tool. The chips grey out while a lookup,
-  trace or inspection runs, and while Traceroute measures hops. Not yet tried on a phone.
+  trace or inspection runs, and while Traceroute measures hops. Tried on a Pixel 8 Pro on Wi-Fi: the
+  router chip in Traceroute, the last-domain chip in DNS Lookup, and a saved TLS chip restoring its
+  port; each tap only filled the fields. Not tried with a saved port other than 443.
 - **A way out of a denied location permission in Wi-Fi Analyzer and Cell Tower.** When Android has
   stopped showing the location prompt, the screen now says so and offers **Open settings**, which opens
   this app's page in Android settings. Back returns to the screen, and the grant is picked up on
@@ -61,7 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   notification and location prompts. Location is asked for when you tap **Use my location**.
   Notifications are asked for when you turn on Watch in Devices, with the existing settings chip as the
   fallback. Someone who never turns on Watch no longer gets new-device notifications from scans they
-  run. Tried on a Pixel 8 Pro.
+  run. Tried on a Pixel 8 Pro, including the case where Android has stopped showing the notification
+  dialog: the chip then opens this app's notification settings and Back returns to the app.
 - **Wi-Fi Analyzer scan freshness.** The network list shows when Android captured the results (or
   that the time is unknown) and says in text whether a refresh is running, succeeded or failed.
   After a failed or unanswered refresh, results are labelled as earlier results and keep their
