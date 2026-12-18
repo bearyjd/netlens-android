@@ -7,6 +7,7 @@ import com.ventouxlabs.netlens.core.network.DefaultNetworkEvidenceReader
 import com.ventouxlabs.netlens.core.network.DefaultNetworkProbe
 import com.ventouxlabs.netlens.core.network.DefaultNetworkProbeResult
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,10 +22,17 @@ sealed interface DiagnosisState {
 }
 
 @HiltViewModel
-class DiagnosisViewModel @Inject constructor(
-    private val reader: DefaultNetworkEvidenceReader,
-    private val probe: DefaultNetworkProbe,
+class DiagnosisViewModel internal constructor(
+    private val readEvidence: () -> DefaultNetworkEvidence,
+    private val runProbe: suspend () -> DefaultNetworkProbeResult,
+    private val io: CoroutineDispatcher,
 ) : ViewModel() {
+    // The network classes are final and read real connectivity state, so tests build the ViewModel
+    // through the constructor above with plain functions instead.
+    @Inject
+    constructor(reader: DefaultNetworkEvidenceReader, probe: DefaultNetworkProbe) :
+        this(reader::read, probe::run, Dispatchers.IO)
+
     private val state = MutableStateFlow<DiagnosisState>(DiagnosisState.Ready)
     val uiState = state.asStateFlow()
     private val endpointState = MutableStateFlow<DefaultNetworkProbeResult?>(null)
@@ -39,7 +47,7 @@ class DiagnosisViewModel @Inject constructor(
         // showing the old answer beside the new verdict would contradict it.
         endpointState.value = null
         viewModelScope.launch {
-            val evidence = withContext(Dispatchers.IO) { reader.read() }
+            val evidence = withContext(io) { readEvidence() }
             state.value = DiagnosisState.Finished(evidence)
         }
     }
@@ -49,7 +57,7 @@ class DiagnosisViewModel @Inject constructor(
         endpointState.value = null
         viewModelScope.launch {
             try {
-                endpointState.value = withContext(Dispatchers.IO) { probe.run() }
+                endpointState.value = withContext(io) { runProbe() }
             } finally {
                 probing.value = false
             }
