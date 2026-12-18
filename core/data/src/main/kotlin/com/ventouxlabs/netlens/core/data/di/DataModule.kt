@@ -292,6 +292,38 @@ object DataModule {
         }
     }
 
+    // v24: a watched network is recognised by a key text (`gw-mac:` or `gw-id:`), no longer only by a
+    // gateway MAC, so a phone that cannot read ARP can watch a network too. Rebuilds the table; ids,
+    // names, subnets, switches and dates are kept (known_devices.networkId points at the id).
+    // A MAC becomes the key `NetworkKey.gatewayMac` writes: separators [:.-] removed, lower case, 12 hex
+    // digits, not all-zero or all-one. A row whose MAC is none of that gets `invalid:<id>`, which no
+    // network matches but which the user can still see and remove. Rows that spell one MAC two ways keep
+    // the oldest and drop the rest, because the new unique index would otherwise stop the app opening.
+    internal val MIGRATION_23_24 = object : Migration(23, 24) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "CREATE TABLE IF NOT EXISTS `watched_networks_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "`displayName` TEXT, `identityKey` TEXT NOT NULL, `subnet` TEXT NOT NULL, " +
+                    "`watchEnabled` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL)",
+            )
+            // Before the copy, so that OR IGNORE has the unique index to skip a later duplicate against; the
+            // index keeps its name through the rename below.
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_watched_networks_identityKey` ON `watched_networks_new` (`identityKey`)")
+            db.execSQL(
+                "INSERT OR IGNORE INTO `watched_networks_new` (`id`, `displayName`, `identityKey`, `subnet`, `watchEnabled`, `addedAt`) " +
+                    "SELECT `id`, `displayName`, " +
+                    "CASE WHEN length(`bare`) = 12 AND `bare` NOT GLOB '*[^0-9a-f]*' " +
+                    "AND `bare` NOT IN ('000000000000', 'ffffffffffff') " +
+                    "THEN 'gw-mac:' || `bare` ELSE 'invalid:' || `id` END, " +
+                    "`subnet`, `watchEnabled`, `addedAt` FROM (" +
+                    "SELECT *, lower(replace(replace(replace(trim(`gatewayMac`, ' '), ':', ''), '.', ''), '-', '')) AS `bare` " +
+                    "FROM `watched_networks` ORDER BY `id`)",
+            )
+            db.execSQL("DROP TABLE `watched_networks`")
+            db.execSQL("ALTER TABLE `watched_networks_new` RENAME TO `watched_networks`")
+        }
+    }
+
     private val IDENTITY_TABLE_SQL = listOf(
         "CREATE TABLE IF NOT EXISTS device_identifiers (" +
             "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
@@ -356,7 +388,7 @@ object DataModule {
                 MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
                 MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17,
                 MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20,
-                MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23,
+                MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24,
             )
             .fallbackToDestructiveMigrationOnDowngrade()
             .build()

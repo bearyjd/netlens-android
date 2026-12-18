@@ -32,6 +32,7 @@ class MigrationTest {
         DataModule.MIGRATION_16_17, DataModule.MIGRATION_17_18, DataModule.MIGRATION_18_19,
         DataModule.MIGRATION_19_20,
         DataModule.MIGRATION_20_21, DataModule.MIGRATION_21_22, DataModule.MIGRATION_22_23,
+        DataModule.MIGRATION_23_24,
     )
 
     @get:Rule
@@ -372,6 +373,92 @@ class MigrationTest {
                 listOf(listOf("index_history_lan_throughput_timestamp")),
                 rows(db, "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'history_lan_throughput' AND name NOT LIKE 'sqlite_%'"),
             )
+        }
+    }
+
+    private fun insertWatched(db: SupportSQLiteDatabase, id: Long, name: String?, mac: String, subnet: String, enabled: Int, addedAt: Long) =
+        db.execSQL(
+            "INSERT INTO watched_networks (id, displayName, gatewayMac, subnet, watchEnabled, addedAt) VALUES (?, ?, ?, ?, ?, ?)",
+            arrayOf<Any?>(id, name, mac, subnet, enabled, addedAt),
+        )
+
+    // The key texts below are the ones NetworkKeysTest pins for the same spellings (NetworkKey.gatewayMac).
+    @Test
+    fun `23 to 24 turns each gateway MAC into its key and keeps everything else about the row`() {
+        helper.createDatabase(TEST_DB, 23).apply {
+            insertWatched(this, 1, "Home", "AA:BB:CC:DD:EE:FF", "192.168.1.0/24", 1, 111)
+            insertWatched(this, 2, null, "aa-bb-cc-dd-ee-00", "10.0.0.0/24", 0, 222)
+            insertWatched(this, 3, "Dot", "aabb.ccdd.ee11", "172.16.0.0/24", 1, 333)
+            insertWatched(this, 4, "Bare", " 001122334455 ", "192.168.5.0/24", 1, 444)
+            close()
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 24, true, DataModule.MIGRATION_23_24).use { db ->
+            assertEquals(
+                listOf(
+                    listOf("1", "Home", "gw-mac:aabbccddeeff", "192.168.1.0/24", "1", "111"),
+                    listOf("2", null, "gw-mac:aabbccddee00", "10.0.0.0/24", "0", "222"),
+                    listOf("3", "Dot", "gw-mac:aabbccddee11", "172.16.0.0/24", "1", "333"),
+                    listOf("4", "Bare", "gw-mac:001122334455", "192.168.5.0/24", "1", "444"),
+                ),
+                rows(db, "SELECT id, displayName, identityKey, subnet, watchEnabled, addedAt FROM watched_networks ORDER BY id"),
+            )
+        }
+    }
+
+    @Test
+    fun `23 to 24 keeps a row whose MAC is no MAC under a key nothing matches, so the user can still remove it`() {
+        helper.createDatabase(TEST_DB, 23).apply {
+            insertWatched(this, 5, "Junk", "not a mac", "192.168.1.0/24", 1, 1)
+            insertWatched(this, 6, "Zero", "00:00:00:00:00:00", "192.168.2.0/24", 1, 2)
+            insertWatched(this, 7, "Broadcast", "ff:ff:ff:ff:ff:ff", "192.168.3.0/24", 1, 3)
+            insertWatched(this, 8, "Short", "aa:bb:cc:dd:ee", "192.168.4.0/24", 1, 4)
+            insertWatched(this, 9, "NotHex", "zz:bb:cc:dd:ee:ff", "192.168.6.0/24", 1, 5)
+            insertWatched(this, 10, "Injected", "aa:bb:cc:dd:ee:ff;DROP", "192.168.7.0/24", 1, 6)
+            close()
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 24, true, DataModule.MIGRATION_23_24).use { db ->
+            assertEquals(
+                (5..10).map { listOf(it.toString(), "invalid:$it") },
+                rows(db, "SELECT id, identityKey FROM watched_networks ORDER BY id"),
+            )
+        }
+    }
+
+    @Test
+    fun `23 to 24 keeps the oldest of two rows that spell one MAC differently instead of failing on the new unique index`() {
+        helper.createDatabase(TEST_DB, 23).apply {
+            insertWatched(this, 11, "Newer", "aa-bb-cc-dd-ee-99", "192.168.1.0/24", 1, 2)
+            insertWatched(this, 10, "Older", "AA:BB:CC:DD:EE:99", "192.168.1.0/24", 1, 1)
+            close()
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 24, true, DataModule.MIGRATION_23_24).use { db ->
+            assertEquals(listOf(listOf("10", "Older", "gw-mac:aabbccddee99")), rows(db, "SELECT id, displayName, identityKey FROM watched_networks"))
+        }
+    }
+
+    @Test
+    fun `23 to 24 replaces the gatewayMac index with a unique identityKey index and leaves other tables alone`() {
+        helper.createDatabase(TEST_DB, 23).apply {
+            insertWatched(this, 1, "Home", "AA:BB:CC:DD:EE:FF", "192.168.1.0/24", 1, 1)
+            execSQL(
+                "INSERT INTO history_speedtest (timestamp, downloadMbps, uploadMbps, latencyMs, serverName, latencyMethod) " +
+                    "VALUES (5, 100.0, 20.0, 12, 'srv', 'TCP_CONNECT')",
+            )
+            close()
+        }
+        helper.runMigrationsAndValidate(TEST_DB, 24, true, DataModule.MIGRATION_23_24).use { db ->
+            assertEquals(
+                listOf(listOf("index_watched_networks_identityKey")),
+                rows(db, "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'watched_networks' AND name NOT LIKE 'sqlite_%'"),
+            )
+            assertEquals(listOf(listOf("5", "100")), rows(db, "SELECT timestamp, downloadMbps FROM history_speedtest"))
+            var rejected = false
+            try {
+                db.execSQL("INSERT INTO watched_networks (displayName, identityKey, subnet, watchEnabled, addedAt) VALUES ('Again', 'gw-mac:aabbccddeeff', 'x', 1, 9)")
+            } catch (_: SQLiteConstraintException) {
+                rejected = true
+            }
+            assertTrue(rejected)
         }
     }
 

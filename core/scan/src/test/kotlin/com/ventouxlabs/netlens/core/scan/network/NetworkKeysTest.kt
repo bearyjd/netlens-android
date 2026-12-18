@@ -86,6 +86,19 @@ class NetworkKeysTest {
         )
     }
 
+    // The same spellings and key texts as core:data's MigrationTest `23 to 24`, whose SQL backfill must agree byte for byte.
+    @Test
+    fun `gatewayMac writes the key texts the 23 to 24 migration backfills`() {
+        mapOf(
+            "AA:BB:CC:DD:EE:FF" to "gw-mac:aabbccddeeff",
+            "aa-bb-cc-dd-ee-00" to "gw-mac:aabbccddee00",
+            "aabb.ccdd.ee11" to "gw-mac:aabbccddee11",
+            " 001122334455 " to "gw-mac:001122334455",
+        ).forEach { (spelling, key) -> assertEquals(key, NetworkKey.gatewayMac(spelling)?.key, spelling) }
+        listOf("not a mac", "00:00:00:00:00:00", "ff:ff:ff:ff:ff:ff", "aa:bb:cc:dd:ee", "zz:bb:cc:dd:ee:ff", "aa:bb:cc:dd:ee:ff;DROP")
+            .forEach { assertNull(NetworkKey.gatewayMac(it), it) }
+    }
+
     @Test
     fun `parse reads back every key the builders write`() {
         val keys = listOf(

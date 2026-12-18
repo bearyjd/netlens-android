@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.ventouxlabs.netlens.core.scan.DeviceInventoryRepository
 import com.ventouxlabs.netlens.core.scan.identity.MergeSuggestion
 import com.ventouxlabs.netlens.core.scan.network.NetworkIdentity
+import com.ventouxlabs.netlens.core.scan.network.NetworkKey
 import com.ventouxlabs.netlens.core.scan.network.NetworkKeys
 import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.core.data.dao.KnownDeviceDao
@@ -438,16 +439,17 @@ class DevicesViewModel @Inject constructor(
 
     fun watchCurrentNetwork() {
         viewModelScope.launch {
-            val gatewayMac = networkIdentity.currentGatewayMac()
+            // Stored as the key text, so a MAC the key rules refuse (junk, multicast) cannot be watched.
+            val identityKey = NetworkKey.gatewayMac(networkIdentity.currentGatewayMac())?.key
             val subnet = networkIdentity.currentSubnet()
-            if (gatewayMac == null || subnet == null) {
+            if (identityKey == null || subnet == null) {
                 _uiState.update { it.copy(watchError = R.string.devices_watch_unresolved) }
                 return@launch
             }
             watchedNetworkDao.upsert(
                 WatchedNetworkEntity(
                     displayName = NetworkKeys.label(networkIdentity.currentSsid(), null),
-                    gatewayMac = gatewayMac,
+                    identityKey = identityKey,
                     subnet = subnet,
                     watchEnabled = true,
                 ),

@@ -62,7 +62,7 @@ class WatchRunner @Inject constructor(
         // hint is shared by countless networks, so an l3-only match would sweep a hotel into the home inventory.
         // Unvouched keys (none strong, or strong keys that disagree) match nothing.
         val current = networkKeyCanonicalizer.currentIdentity(keys) ?: return WatchOutcome.NotWatched
-        val watched = watchedNetworkDao.getAll().firstOrNull { networkKeyCanonicalizer.canonicalForGatewayMac(it.gatewayMac) == current }
+        val watched = watchedNetworkDao.getAll().firstOrNull { networkKeyCanonicalizer.canonicalForKey(it.identityKey) == current }
         if (watched == null || !watched.watchEnabled) return WatchOutcome.NotWatched
 
         val subnetCidr = networkIdentity.currentSubnet() ?: watched.subnet

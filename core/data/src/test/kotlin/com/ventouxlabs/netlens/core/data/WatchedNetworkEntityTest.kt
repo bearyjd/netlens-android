@@ -11,7 +11,7 @@ class WatchedNetworkEntityTest {
     fun `watchEnabled defaults to true and id defaults to zero`() {
         val network = WatchedNetworkEntity(
             displayName = "Home",
-            gatewayMac = "AA:BB:CC:DD:EE:FF",
+            identityKey = "gw-mac:aabbccddeeff",
             subnet = "192.168.1.0/24",
         )
         assertEquals(0L, network.id)

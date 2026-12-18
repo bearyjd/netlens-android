@@ -15,10 +15,10 @@ interface WatchedNetworkDao {
     @Query("SELECT * FROM watched_networks")
     suspend fun getAll(): List<WatchedNetworkEntity>
 
-    @Query("SELECT * FROM watched_networks WHERE gatewayMac = :mac")
-    suspend fun getByGatewayMac(mac: String): WatchedNetworkEntity?
+    @Query("SELECT * FROM watched_networks WHERE identityKey = :identityKey")
+    suspend fun getByIdentityKey(identityKey: String): WatchedNetworkEntity?
 
-    // Unique index on gatewayMac makes REPLACE an idempotent upsert-by-identity.
+    // Unique index on identityKey makes REPLACE an idempotent upsert-by-identity.
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(network: WatchedNetworkEntity): Long
 

@@ -78,6 +78,7 @@ import com.ventouxlabs.netlens.core.data.model.UserDetails
 import com.ventouxlabs.netlens.feature.devices.model.DeviceDetailsEdit
 import com.ventouxlabs.netlens.feature.devices.model.DevicesUiState
 import com.ventouxlabs.netlens.feature.devices.model.WatchCadence
+import com.ventouxlabs.netlens.feature.devices.model.label
 import com.ventouxlabs.netlens.feature.devices.model.shownReason
 import com.ventouxlabs.netlens.feature.devices.model.displayName
 
@@ -519,7 +520,7 @@ private fun WatchSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(network.displayName ?: network.gatewayMac, style = MaterialTheme.typography.labelSmall)
+                Text(network.label(), style = MaterialTheme.typography.labelSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Switch(
                         checked = network.watchEnabled,
