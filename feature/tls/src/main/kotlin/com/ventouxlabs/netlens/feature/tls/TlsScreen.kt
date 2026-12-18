@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,7 +51,10 @@ import androidx.compose.ui.platform.LocalContext
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.HostSuggestionChips
+import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.OnNewLinkedValue
+import com.ventouxlabs.netlens.core.ui.orderHostSuggestions
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
 import androidx.compose.ui.text.input.KeyboardType
@@ -73,7 +77,9 @@ fun TlsScreen(
     modifier: Modifier = Modifier,
     viewModel: TlsViewModel = hiltViewModel(),
     savedTargetsViewModel: SavedTlsTargetsViewModel = hiltViewModel(),
+    suggestionsViewModel: TlsSuggestionsViewModel = hiltViewModel(),
 ) {
+    val suggestionSources by suggestionsViewModel.sources.collectAsStateWithLifecycle()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val proStatus = LocalProStatus.current
@@ -159,49 +165,18 @@ fun TlsScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
     ) {
-        OutlinedTextField(
-            value = host,
-            onValueChange = { host = it },
-            label = { Text(stringResource(R.string.tls_label_hostname)) },
-            placeholder = { Text(stringResource(R.string.tls_hint_hostname)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier
-                .fillMaxWidth()
-                .swipeToFillSuggestion(
-                    suggestion = stringResource(R.string.tls_suggestion_hostname),
-                    enabled = host.isEmpty(),
-                    actionLabel = stringResource(
-                        R.string.tls_action_use_example,
-                        stringResource(R.string.tls_suggestion_hostname),
-                    ),
-                    onFill = { host = it },
-                ),
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = portText,
-            onValueChange = { portText = it.filter { c -> c.isDigit() } },
-            label = { Text(stringResource(R.string.tls_label_port)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(
-            onClick = {
+        TlsInputForm(
+            host = host,
+            portText = portText,
+            isRunning = uiState is TlsUiState.Loading,
+            suggestions = suggestionSources,
+            onHostChange = { host = it },
+            onPortChange = { portText = it },
+            onInspect = {
                 host = HostName.removeTypingSpaces(host)
                 viewModel.inspect(host, inspectionPort(portText))
             },
-            enabled = host.isNotBlank() && uiState !is TlsUiState.Loading,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(stringResource(R.string.tls_button_inspect))
-        }
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
@@ -244,6 +219,69 @@ fun TlsScreen(
             }
         }
     }
+    }
+}
+
+/** The host and port fields, the host chips and the Inspect button. */
+@Composable
+internal fun TlsInputForm(
+    host: String,
+    portText: String,
+    isRunning: Boolean,
+    onHostChange: (String) -> Unit,
+    onPortChange: (String) -> Unit,
+    onInspect: () -> Unit,
+    modifier: Modifier = Modifier,
+    suggestions: HostSuggestionSources = HostSuggestionSources(),
+) {
+    Column(modifier = modifier) {
+        OutlinedTextField(
+            value = host,
+            onValueChange = onHostChange,
+            label = { Text(stringResource(R.string.tls_label_hostname)) },
+            placeholder = { Text(stringResource(R.string.tls_hint_hostname)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier
+                .fillMaxWidth()
+                .swipeToFillSuggestion(
+                    suggestion = stringResource(R.string.tls_suggestion_hostname),
+                    enabled = host.isEmpty(),
+                    actionLabel = stringResource(
+                        R.string.tls_action_use_example,
+                        stringResource(R.string.tls_suggestion_hostname),
+                    ),
+                    onFill = onHostChange,
+                ),
+        )
+
+        // Fills the host only, never the port, and never starts an inspection.
+        val chips = remember(suggestions, host) { orderHostSuggestions(suggestions, host) }
+        if (chips.isNotEmpty() && !isRunning) {
+            Spacer(modifier = Modifier.height(8.dp))
+            HostSuggestionChips(suggestions = chips, onPick = onHostChange)
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = portText,
+            onValueChange = { onPortChange(it.filter { c -> c.isDigit() }) },
+            label = { Text(stringResource(R.string.tls_label_port)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onInspect,
+            enabled = host.isNotBlank() && !isRunning,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(stringResource(R.string.tls_button_inspect))
+        }
     }
 }
 
