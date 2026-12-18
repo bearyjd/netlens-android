@@ -6,6 +6,9 @@ import com.ventouxlabs.netlens.core.network.NetworkInterfaceInfo
 import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.NamedHost
 import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +21,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -103,10 +107,95 @@ class PingSuggestionsViewModelTest {
     }
 
     @Test
-    fun `a VPN route is not offered as the gateway`() {
-        fun info(isVpn: Boolean) = NetworkInterfaceInfo("10.0.0.2", 24, "tun0", "VPN", isVpn, gateway = "10.0.0.1")
-        assertEquals("10.0.0.1", usableGateway(info(isVpn = false)))
-        assertNull(usableGateway(info(isVpn = true)))
+    fun `only the router of a Wi-Fi or Ethernet network is offered as the gateway`() {
+        fun info(isVpn: Boolean = false, isLan: Boolean = true, gateway: String? = "10.0.0.1") =
+            NetworkInterfaceInfo("10.0.0.2", 24, "if0", "Network", isVpn, gateway = gateway, isLan = isLan)
+        assertEquals("10.0.0.1", usableGateway(info()))
+        assertNull(usableGateway(info(isVpn = true, isLan = false)), "a VPN route")
+        assertNull(usableGateway(info(isLan = false)), "a mobile network's next hop")
+        assertNull(usableGateway(info(gateway = "0.0.0.0")), "an unspecified address would ping the phone itself")
+        assertNull(usableGateway(info(gateway = "::")))
+        assertNull(usableGateway(info(gateway = null)))
         assertNull(usableGateway(null))
+    }
+
+    @Test
+    fun `the gateway follows the network, so a stale one is replaced and then cleared`() = runTest(dispatcher) {
+        val vm = viewModel()
+        backgroundScope.launch { vm.sources.collect {} }
+        vm.refreshGateway()
+        assertEquals("192.168.1.1", vm.sources.value.gateway)
+        gateway = "10.0.0.1"
+        vm.refreshGateway()
+        assertEquals("10.0.0.1", vm.sources.value.gateway)
+        gateway = null
+        vm.refreshGateway()
+        assertNull(vm.sources.value.gateway)
+    }
+
+    @Test
+    fun `a hostile gateway string is dropped`() = runTest(dispatcher) {
+        gateway = "192.168.1.1@evil.example"
+        val vm = viewModel()
+        backgroundScope.launch { vm.sources.collect {} }
+        vm.refreshGateway()
+        assertNull(vm.sources.value.gateway)
+    }
+
+    @Test
+    fun `a host Ping would refuse is not offered even though it is a valid name`() = runTest(dispatcher) {
+        last.value = "1.2.3.4:80"
+        saved.value = listOf(
+            target("Port", "1.2.3.4:80"),
+            target("Underscore", "my_nas"),
+            target("Dash", "-oProxyCommand"),
+            target("Fine", "fine.example"),
+        )
+        val vm = viewModel()
+        backgroundScope.launch { vm.sources.collect {} }
+        assertNull(vm.sources.value.last)
+        assertEquals(listOf(NamedHost("Fine", "fine.example")), vm.sources.value.saved)
+    }
+
+    @Test
+    fun `a damaged store that throws something other than an IOException still costs only that source`() =
+        runTest(dispatcher) {
+            val vm = viewModel(
+                lastHost = flow { throw IllegalStateException("corrupt entry") },
+                savedTargets = flow { throw android.database.sqlite.SQLiteException("bad row") },
+            )
+            backgroundScope.launch { vm.sources.collect {} }
+            vm.refreshGateway()
+            assertEquals(HostSuggestionSources("192.168.1.1", null, emptyList()), vm.sources.value)
+        }
+
+    @Test
+    fun `of two overlapping gateway reads only the latest writes`() = runTest(dispatcher) {
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val vm = PingSuggestionsViewModel(
+            readGateway = {
+                if (calls.getAndIncrement() == 0) {
+                    entered.countDown()
+                    release.await(5, TimeUnit.SECONDS)
+                    "192.168.1.1" // the network the phone has already left
+                } else {
+                    "10.0.0.1"
+                }
+            },
+            lastHost = last,
+            saved = saved,
+            io = Dispatchers.Default,
+        )
+        backgroundScope.launch { vm.sources.collect {} }
+        vm.refreshGateway()
+        assertTrue(entered.await(5, TimeUnit.SECONDS))
+        vm.refreshGateway()
+        val deadline = System.nanoTime() + 5_000_000_000L
+        while (vm.sources.value.gateway != "10.0.0.1" && System.nanoTime() < deadline) Thread.sleep(10)
+        release.countDown() // the slow, older read finishes last
+        Thread.sleep(300)
+        assertEquals("10.0.0.1", vm.sources.value.gateway)
     }
 }

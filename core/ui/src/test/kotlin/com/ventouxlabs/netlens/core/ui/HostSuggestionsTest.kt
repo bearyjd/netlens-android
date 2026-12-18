@@ -50,4 +50,20 @@ class HostSuggestionsTest {
         val out = orderHostSuggestions(HostSuggestionSources(last = "example.com"), current = "")
         assertEquals(listOf("example.com"), hosts(out))
     }
+
+    @Test
+    fun `a saved target on another port is a different target and keeps its port`() {
+        val tls = listOf(NamedHost("Web", "example.com", 443), NamedHost("Admin", "example.com", 8443))
+        val out = orderHostSuggestions(HostSuggestionSources(saved = tls), current = "")
+        assertEquals(listOf(443, 8443), out.map { it.port })
+    }
+
+    @Test
+    fun `typing a host hides a suggestion with no port for it but not a saved port variant`() {
+        val out = orderHostSuggestions(
+            HostSuggestionSources(last = "example.com", saved = listOf(NamedHost("Admin", "example.com", 8443))),
+            current = "example.com",
+        )
+        assertEquals(listOf(8443), out.map { it.port })
+    }
 }

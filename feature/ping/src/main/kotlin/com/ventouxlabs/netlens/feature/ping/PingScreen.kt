@@ -277,9 +277,14 @@ internal fun PingContent(
 
         // Fills the field and nothing more: a tap never starts a run.
         val chips = remember(suggestions, state.host) { orderHostSuggestions(suggestions, state.host) }
-        if (chips.isNotEmpty() && !state.isPinging) {
+        if (chips.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
-            HostSuggestionChips(suggestions = chips, onPick = onHostChange)
+            // Disabled, not removed, during a run: removing the row would move the controls under it.
+            HostSuggestionChips(
+                suggestions = chips,
+                onPick = { onHostChange(it.host) },
+                enabled = !state.isPinging,
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))

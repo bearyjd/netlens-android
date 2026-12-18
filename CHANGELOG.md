@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 - **Host suggestions in Ping.** Under the host field, chips offer your router (the gateway of the
-  Wi-Fi or Ethernet network you are on), the last host you pinged and your saved targets. Tapping one
-  only fills the field; nothing runs until you press Start. The chips hide while a run is going, and a
-  host that is not a plain name or IP address is never shown. They use only what is already on the
-  device. Not yet tried on a phone.
+  Wi-Fi or Ethernet network you are on; not offered on mobile data or a VPN), the last host you pinged
+  and your saved targets. Tapping one only fills the field; nothing runs until you press Start. The
+  chips grey out while a run is going, and a host that Ping would refuse is never offered. They use
+  only what is already on the device. Not yet tried on a phone.
 - **A plain-language answer in Connection Diagnosis.** The screen now runs Android's own network
   check when it opens (it sends no traffic) and leads with one headline, such as "Android has not
   confirmed internet access" or "Name lookup (DNS) failed", with the rest noted below it. Each finding

@@ -11,11 +11,13 @@ import com.ventouxlabs.netlens.core.network.NetworkInterfaceInfo
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceProvider
 import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.NamedHost
+import com.ventouxlabs.netlens.feature.ping.engine.isValidPingHost
 import dagger.hilt.android.lifecycle.HiltViewModel
-import java.io.IOException
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,6 +54,7 @@ class PingSuggestionsViewModel internal constructor(
     )
 
     private val gateway = MutableStateFlow<String?>(null)
+    private var refreshJob: Job? = null
 
     val sources: StateFlow<HostSuggestionSources> = combine(
         gateway,
@@ -59,10 +62,10 @@ class PingSuggestionsViewModel internal constructor(
         saved.catchStorage(emptyList()),
     ) { gateway, last, saved ->
         HostSuggestionSources(
-            gateway = gateway?.let(HostName::sanitize),
-            last = last?.let(HostName::sanitize),
+            gateway = gateway?.let(::usable),
+            last = last?.let(::usable),
             saved = saved.mapNotNull { target ->
-                val host = HostName.sanitize(target.options.host) ?: return@mapNotNull null
+                val host = usable(target.options.host) ?: return@mapNotNull null
                 NamedHost(DisplayText.flatten(target.name)?.takeIf { it.isNotBlank() } ?: host, host)
             },
         )
@@ -70,12 +73,24 @@ class PingSuggestionsViewModel internal constructor(
 
     /** The network can change while the screen is open, so the gateway is read again on request. */
     fun refreshGateway() {
-        viewModelScope.launch { gateway.value = withContext(io) { readGateway() } }
+        // Two reads can finish out of order; only the latest request may write.
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch { gateway.value = withContext(io) { readGateway() } }
     }
 
+    // Suggestions are optional, so a damaged store (an IOException, a Room error, a missing key in
+    // a saved target) costs the chips from that source and never the screen. Cancellation still
+    // propagates.
     private fun <T> Flow<T>.catchStorage(fallback: T): Flow<T> =
-        catch { error -> if (error is IOException) emit(fallback) else throw error }
+        catch { error -> if (error is CancellationException) throw error else emit(fallback) }
+
+    /** A host worth offering: a bare host that Ping itself would accept when Start is pressed. */
+    private fun usable(host: String): String? = HostName.sanitize(host)?.takeIf(::isValidPingHost)
 }
 
-/** A VPN's route is not the router in the room, so it is not offered as "the gateway". */
-internal fun usableGateway(active: NetworkInterfaceInfo?): String? = active?.takeUnless { it.isVpn }?.gateway
+/**
+ * "The gateway" means the router of the Wi-Fi or Ethernet network the phone is on. A VPN's route and
+ * a mobile network's next hop are not that router, and an unspecified address would ping the phone.
+ */
+internal fun usableGateway(active: NetworkInterfaceInfo?): String? =
+    active?.takeIf { it.isLan && !it.isVpn }?.gateway?.takeUnless { it == "0.0.0.0" || it == "::" }

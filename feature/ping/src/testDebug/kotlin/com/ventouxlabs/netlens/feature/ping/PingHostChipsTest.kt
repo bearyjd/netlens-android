@@ -1,6 +1,9 @@
 package com.ventouxlabs.netlens.feature.ping
 
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
@@ -57,9 +60,21 @@ class PingHostChipsTest {
     }
 
     @Test
-    fun noChipsWhileARunIsGoing() {
-        render(PingUiState(host = "nas.local", isPinging = true))
-        rule.onNodeWithText("Gateway 192.168.1.1").assertDoesNotExist()
-        rule.onNodeWithText("NAS").assertDoesNotExist()
+    fun theChipsStayButCannotBeTappedWhileARunIsGoing() {
+        render(PingUiState(host = "other.example", isPinging = true))
+        rule.onNodeWithText("Gateway 192.168.1.1").assertIsNotEnabled()
+        rule.onNodeWithText("NAS").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theChipsCanBeTappedWhenNothingIsRunning() {
+        render(PingUiState())
+        rule.onNodeWithText("Gateway 192.168.1.1").assertIsEnabled()
+    }
+
+    @Test
+    fun aSavedChipIsAnnouncedWithItsHost() {
+        render(PingUiState())
+        rule.onNodeWithContentDescription("NAS, nas.local").assertExists()
     }
 }
