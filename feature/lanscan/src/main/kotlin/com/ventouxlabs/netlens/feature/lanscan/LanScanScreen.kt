@@ -1,11 +1,7 @@
 package com.ventouxlabs.netlens.feature.lanscan
 
 import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.LaunchedEffect
@@ -85,11 +81,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import androidx.core.content.ContextCompat
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.feature.lanscan.model.DeviceSortField
 import com.ventouxlabs.netlens.feature.lanscan.model.EmptyScanReason
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.ui.PermissionStatus
+import com.ventouxlabs.netlens.core.ui.rememberPermissionGate
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
 import com.ventouxlabs.netlens.core.scan.model.DiscoveryMethod
 import com.ventouxlabs.netlens.feature.lanscan.model.HostDetailState
@@ -120,22 +117,11 @@ fun LanScanScreen(
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshSuggestedNetworks() }
 
-    // Request notification permission on API 33+
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { /* no-op: best effort */ },
-    )
-    val locationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-        onResult = { /* Location is optional and never blocks a scan. */ },
-    )
-    LaunchedEffect(Unit) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            locationPermissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
-        }
+    // Location is optional scan metadata, so it is asked for only when the user taps "Use my location".
+    // When Android no longer shows the dialog the tap still runs the capture, which reports "unavailable"
+    // and offers manual entry.
+    val locationGate = rememberPermissionGate(Manifest.permission.ACCESS_FINE_LOCATION) { granted ->
+        if (granted) viewModel.captureLocation()
     }
 
     LanScanContent(
@@ -150,7 +136,13 @@ fun LanScanScreen(
         onCustomRangeChanged = viewModel::onCustomRangeChanged,
         onManualLatitudeChanged = viewModel::onManualLatitudeChanged,
         onManualLongitudeChanged = viewModel::onManualLongitudeChanged,
-        onCaptureLocation = viewModel::captureLocation,
+        onCaptureLocation = {
+            if (locationGate.status == PermissionStatus.REQUESTABLE) {
+                locationGate.request()
+            } else {
+                viewModel.captureLocation()
+            }
+        },
         onClearLocation = viewModel::clearCapturedLocation,
         onShowManualEntry = viewModel::showManualLocationEntry,
         onDeviceClick = viewModel::selectDevice,

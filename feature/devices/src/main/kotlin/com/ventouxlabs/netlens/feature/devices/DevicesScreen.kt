@@ -1,7 +1,9 @@
 package com.ventouxlabs.netlens.feature.devices
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.compose.foundation.clickable
@@ -65,8 +67,10 @@ import com.ventouxlabs.netlens.core.data.model.DeviceTags
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.PermissionStatus
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.StampChip
+import com.ventouxlabs.netlens.core.ui.rememberPermissionGate
 import com.ventouxlabs.netlens.core.data.model.UserDetails
 import com.ventouxlabs.netlens.feature.devices.model.DeviceDetailsEdit
 import com.ventouxlabs.netlens.feature.devices.model.DevicesUiState
@@ -428,6 +432,11 @@ private fun WatchSection(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
+    // Turning the watch on is the moment alerts become useful, so ask for notifications here. When
+    // Android no longer shows the dialog, the chip below opens the system notification settings.
+    val notificationGate = rememberPermissionGate(Manifest.permission.POST_NOTIFICATIONS) {
+        notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    }
 
     Column(
         Modifier.fillMaxWidth().padding(16.dp),
@@ -465,7 +474,17 @@ private fun WatchSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(stringResource(R.string.devices_watch_master))
-            Switch(checked = masterEnabled, onCheckedChange = onMasterToggle)
+            Switch(
+                checked = masterEnabled,
+                onCheckedChange = { enabled ->
+                    onMasterToggle(enabled)
+                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        notificationGate.status == PermissionStatus.REQUESTABLE
+                    ) {
+                        notificationGate.request()
+                    }
+                },
+            )
         }
         if (showSkippedByVpn) {
             WatchSkippedByVpnNotice()
