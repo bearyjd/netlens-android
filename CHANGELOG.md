@@ -8,13 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Host suggestions in Ping.** Under the host field, chips offer your router (the gateway of the
+  Wi-Fi or Ethernet network you are on; not offered on mobile data or a VPN), the last host you pinged
+  and your saved targets. Tapping one only fills the field; nothing runs until you press Start. The
+  chips grey out while a run is going, and a host that Ping would refuse is never offered. They use
+  only what is already on the device. Not yet tried on a phone.
 - **A plain-language answer in Connection Diagnosis.** The screen now runs Android's own network
   check when it opens (it sends no traffic) and leads with one headline, such as "Android has not
   confirmed internet access" or "Name lookup (DNS) failed", with the rest noted below it. Each finding
   offers next-step buttons that open Ping, DNS Lookup, Traceroute, TLS Inspector or VPN status with the
   test host filled in. The raw evidence rows are behind **Show details**. Headlines say only what
   their source can show: Android's signal does not test DNS, and the endpoint check, which still runs
-  only from its own button, tests one host. No new service is used. Not yet tried on a phone.
+  only from its own button, tests one host. No new service is used. Tried on one phone with a working
+  network, no network, a broken Private DNS and a proxy; the VPN note, the private-address finding and
+  screen-reader output are covered by tests only.
 - **Hop statistics in Traceroute.** After a trace finishes, **Measure hops** pings each hop address
   once per round, up to 10 rounds, and shows sent, received, loss and the fastest, average and
   slowest time per hop; Copy and Share include them. These time an echo to the router itself, not
