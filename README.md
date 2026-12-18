@@ -93,9 +93,10 @@ These features are in the working tree and are not part of v1.7.0:
 - **Permissions:** Wi-Fi Analyzer, Cell Tower, LAN Scan (**Use my location**) and Devices alerts ask
   when you use the feature. If you have blocked a permission, the screen says so and offers **Open
   settings**.
-- **Ping:** chips under the host field offer your router (on Wi-Fi or Ethernet), the last host and your
-  saved targets. A chip only fills the field; nothing runs until you press Start. The same chips for DNS
-  Lookup, Traceroute and TLS Inspector are in review.
+- **Host suggestions:** chips under the host field offer the last host and your saved targets in Ping,
+  DNS Lookup, Traceroute and TLS Inspector, and your router (on Wi-Fi or Ethernet) in Ping and
+  Traceroute. A saved TLS target also fills its port. A chip only fills the field; nothing runs until
+  you start the tool.
 - **WiFi Analyzer:** use **Coverage → Compare surveys** to compare signal at uniquely named spots.
   Saved captures can show different serving access points without claiming continuous roam tracking.
 

@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   host you pinged and your saved targets, up to five in all. Tapping one only fills the field; nothing runs until you press Start. The
   chips grey out while a run is going, and a host that Ping would refuse is never offered. They use
   only what is already on the device. Not yet tried on a phone.
+- **Host suggestions in DNS Lookup, Traceroute and TLS Inspector.** The same chips as in Ping appear
+  under the host or domain field. DNS Lookup and TLS Inspector offer the last host and your saved
+  targets; Traceroute also offers your router (Wi-Fi or Ethernet only, and not an IPv6 router address,
+  which Traceroute refuses). A saved TLS target fills the port too, and its chip shows host:port. A tap
+  only fills the field; nothing runs until you start the tool. The chips grey out while a lookup,
+  trace or inspection runs, and while Traceroute measures hops. Not yet tried on a phone.
 - **A way out of a denied location permission in Wi-Fi Analyzer and Cell Tower.** When Android has
   stopped showing the location prompt, the screen now says so and offers **Open settings**, which opens
   this app's page in Android settings. Back returns to the screen, and the grant is picked up on

@@ -46,9 +46,10 @@ compares completed sessions from `WifiSurveyDao` without changing either survey.
 
 Connection Diagnosis runs the passive check when it opens and leads with a verdict
 (`DiagnosisVerdict.kt`: `diagnose()` returns a `Verdict` of `Finding`s, each with optional `NextStep`
-handoffs through `onNavigateToTool`); the endpoint check stays behind its button. Ping shows gateway,
-last and saved host chips from `PingSuggestionsViewModel`, ordered by `orderHostSuggestions` in
-`core:ui`; chips only fill the field. Permission prompts for Wi-Fi, Cell Tower, LAN Scan and Devices
+handoffs through `onNavigateToTool`); the endpoint check stays behind its button. Ping, DNS Lookup,
+Traceroute and TLS Inspector show last and saved host chips (Ping and Traceroute also the gateway) from
+their own `*SuggestionsViewModel`, ordered by `orderHostSuggestions` in `core:ui`; chips only fill the
+field, and a saved TLS chip also fills the port. Permission prompts for Wi-Fi, Cell Tower, LAN Scan and Devices
 go through `rememberPermissionGate` in `core:ui`.
 
 **DNS Lookup:** `DnsResolver` returns one `DnsTypeResult` per requested type: a `Response` (response
