@@ -40,6 +40,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,7 +50,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.HostSuggestionChips
+import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.ResultActions
+import com.ventouxlabs.netlens.core.ui.orderHostSuggestions
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -72,12 +76,14 @@ fun DnsLookupScreen(
     viewModel: DnsLookupViewModel = hiltViewModel(),
     onNavigateToTool: (String, String) -> Unit = { _, _ -> },
     savedQueriesViewModel: SavedDnsQueriesViewModel = hiltViewModel(),
+    suggestionsViewModel: DnsSuggestionsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(initialDomain) {
         if (initialDomain != null) viewModel.applyInitialDomain(initialDomain)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val saved by savedQueriesViewModel.state.collectAsStateWithLifecycle()
+    val suggestionSources by suggestionsViewModel.sources.collectAsStateWithLifecycle()
     var showSaved by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showSaved) {
         if (showSaved) savedQueriesViewModel.refresh()
@@ -147,6 +153,7 @@ fun DnsLookupScreen(
             onDetailsToggled = viewModel::onDetailsToggled,
             onLookup = viewModel::lookup,
             onNavigateToTool = onNavigateToTool,
+            suggestions = suggestionSources,
             modifier = Modifier.padding(padding),
         )
     }
@@ -164,6 +171,7 @@ internal fun DnsLookupContent(
     onLookup: () -> Unit,
     onNavigateToTool: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    suggestions: HostSuggestionSources = HostSuggestionSources(),
 ) {
     LazyColumn(
         modifier = modifier
@@ -204,6 +212,17 @@ internal fun DnsLookupContent(
                     onSearch = { onLookup() },
                 ),
             )
+            // Fills the field and nothing more: a tap never starts a lookup.
+            val chips = remember(suggestions, state.domain) { orderHostSuggestions(suggestions, state.domain) }
+            if (chips.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                // Disabled, not removed, during a lookup: removing the row would move the controls under it.
+                HostSuggestionChips(
+                    suggestions = chips,
+                    onPick = { onDomainChanged(it.host) },
+                    enabled = !state.isLoading,
+                )
+            }
         }
 
         item {

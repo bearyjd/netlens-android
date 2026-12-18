@@ -17,6 +17,13 @@ import com.ventouxlabs.netlens.feature.dns.model.DnsTypeResult
 import java.io.IOException
 import javax.inject.Inject
 
+/** The absolute name a lookup of [domain] queries; throws if dnsjava refuses it (label or name too long, bad escape). */
+internal fun parseDnsName(domain: String): Name = Name.fromString(if (domain.endsWith(".")) domain else "$domain.")
+
+/** True when a lookup of [domain] would get past name parsing, the check [DnsResolverImpl.lookup] applies first. */
+internal fun isValidDnsName(domain: String): Boolean =
+    domain.isNotBlank() && runCatching { parseDnsName(domain) }.isSuccess
+
 class DnsResolverImpl internal constructor(
     private val send: (server: String, query: Message) -> Message = ::sendToServer,
     private val resolverOverride: suspend () -> String,
@@ -34,7 +41,7 @@ class DnsResolverImpl internal constructor(
         val results = withContext(Dispatchers.IO) {
             val server = serverFor(resolverOverride())
             // Parsed once, outside the per-type handling: a bad name fails the whole lookup.
-            val name = Name.fromString(if (domain.endsWith(".")) domain else "$domain.")
+            val name = parseDnsName(domain)
             types.map { type ->
                 async { resolveType(name, type, server) }
             }.awaitAll()
