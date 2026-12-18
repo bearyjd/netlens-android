@@ -20,7 +20,7 @@ class NetworkIdentityImplTest {
     @Test
     fun `the bound LAN network wins over an active VPN`() = runTest {
         val arp = FakeArpTableReader().apply { table = mapOf("192.168.1.1" to "AA:BB:CC:DD:EE:00", "10.8.0.1" to "02:00:00:00:00:01") }
-        val identity = NetworkIdentityImpl(FakeLinks(bound = lan, active = vpn), arp)
+        val identity = NetworkIdentityImpl(FakeLinks(bound = lan, active = vpn), arp, FakeGatewayIdentityProbe())
 
         assertEquals("192.168.1.1", identity.currentGatewayIp())
         assertEquals("192.168.1.0/24", identity.currentSubnet())
@@ -32,7 +32,7 @@ class NetworkIdentityImplTest {
         // Device-observed: a non-bypassable VPN (tun1, 100.112.x/32) makes bindProcessToNetwork fail,
         // so nothing is bound and the active network is the tunnel.
         val tunnel = LinkInfo("0.0.0.0", "100.112.148.114/32")
-        val identity = NetworkIdentityImpl(FakeLinks(bound = null, active = tunnel, lanNet = lan), FakeArpTableReader())
+        val identity = NetworkIdentityImpl(FakeLinks(bound = null, active = tunnel, lanNet = lan), FakeArpTableReader(), FakeGatewayIdentityProbe())
 
         assertEquals("192.168.1.1", identity.currentGatewayIp())
         assertEquals("192.168.1.0/24", identity.currentSubnet())
@@ -41,7 +41,7 @@ class NetworkIdentityImplTest {
     @Test
     fun `a bound network wins over the LAN fallback and the active network`() = runTest {
         val bound = LinkInfo("172.16.0.1", "172.16.0.0/24")
-        val identity = NetworkIdentityImpl(FakeLinks(bound = bound, active = vpn, lanNet = lan), FakeArpTableReader())
+        val identity = NetworkIdentityImpl(FakeLinks(bound = bound, active = vpn, lanNet = lan), FakeArpTableReader(), FakeGatewayIdentityProbe())
 
         assertEquals("172.16.0.1", identity.currentGatewayIp())
         assertEquals("172.16.0.0/24", identity.currentSubnet())
@@ -49,14 +49,34 @@ class NetworkIdentityImplTest {
 
     @Test
     fun `with nothing bound the active network is used`() = runTest {
-        val identity = NetworkIdentityImpl(FakeLinks(bound = null, active = lan), FakeArpTableReader())
+        val identity = NetworkIdentityImpl(FakeLinks(bound = null, active = lan), FakeArpTableReader(), FakeGatewayIdentityProbe())
         assertEquals("192.168.1.1", identity.currentGatewayIp())
         assertEquals("192.168.1.0/24", identity.currentSubnet())
     }
 
     @Test
+    fun `a readable gateway MAC means no handshake is made`() = runTest {
+        val probe = FakeGatewayIdentityProbe(NetworkKey(NetworkKey.Kind.GATEWAY_ID, "tls_key_sha256:ab"))
+        val arp = FakeArpTableReader().apply { table = mapOf("192.168.1.1" to "AA:BB:CC:DD:EE:00") }
+        val identity = NetworkIdentityImpl(FakeLinks(bound = lan), arp, probe)
+        assertNull(identity.probeGatewayKey())
+        assertEquals(0, probe.calls)
+    }
+
+    @Test
+    fun `an unreadable gateway MAC asks the probe, and passes on what it says`() = runTest {
+        val key = NetworkKey(NetworkKey.Kind.GATEWAY_ID, "tls_key_sha256:ab")
+        val probe = FakeGatewayIdentityProbe(key)
+        val identity = NetworkIdentityImpl(FakeLinks(bound = lan), FakeArpTableReader(), probe)
+        assertEquals(key, identity.probeGatewayKey())
+        probe.key = null
+        assertNull(identity.probeGatewayKey())
+        assertEquals(2, probe.calls)
+    }
+
+    @Test
     fun `no network at all gives no gateway`() = runTest {
-        val identity = NetworkIdentityImpl(FakeLinks(), FakeArpTableReader())
+        val identity = NetworkIdentityImpl(FakeLinks(), FakeArpTableReader(), FakeGatewayIdentityProbe())
         assertNull(identity.currentGatewayIp())
         assertNull(identity.currentGatewayMac())
         assertEquals(emptyList<NetworkKey>(), identity.currentNetworkKeys())
