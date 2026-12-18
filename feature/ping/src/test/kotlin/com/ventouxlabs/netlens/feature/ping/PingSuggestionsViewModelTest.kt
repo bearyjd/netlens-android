@@ -83,7 +83,7 @@ class PingSuggestionsViewModelTest {
 
     @Test
     fun `a saved name is flattened and a blank one falls back to the host`() = runTest(dispatcher) {
-        saved.value = listOf(target("Home‮\nNAS", "nas.local"), target("   ", "blank.local"))
+        saved.value = listOf(target("Home\u202E\nNAS", "nas.local"), target("   ", "blank.local"))
         val vm = viewModel()
         backgroundScope.launch { vm.sources.collect {} }
         assertEquals(
