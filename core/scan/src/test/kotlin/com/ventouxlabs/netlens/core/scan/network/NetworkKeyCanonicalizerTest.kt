@@ -124,4 +124,22 @@ class NetworkKeyCanonicalizerTest {
         assertEquals((5..12).map { "gw-id:g%02d".format(it) }.toSet(), ids)
         assertEquals("gw-mac:a", h.aliases.canonicalFor("gw-mac:a"))
     }
+
+    @Test
+    fun `scanned gateway id and probe key give one deterministic identity in either order`() = runTest {
+        val scanned = NetworkKeys.build(null, "192.168.1.1", "192.168.1.0/24", listOf(com.ventouxlabs.netlens.core.scan.identity.lan("192.168.1.1", null, com.ventouxlabs.netlens.core.scan.model.identity.DeviceIdentifier(com.ventouxlabs.netlens.core.scan.model.identity.IdentifierKind.UPNP_UDN, "uuid:r", com.ventouxlabs.netlens.core.scan.model.identity.ObservationSource.SSDP, true))), id("tls_key_sha256:aa"))
+        val bare = NetworkKeys.build(null, "192.168.1.1", "192.168.1.0/24", emptyList(), id("tls_key_sha256:aa"))
+        assertEquals(1, scanned.count { it.kind == Kind.GATEWAY_ID })
+        assertEquals("gw-id:upnp_udn:uuid:r", c.currentIdentity(scanned))
+        assertEquals("gw-id:tls_key_sha256:aa", c.currentIdentity(bare))
+        assertEquals(c.currentIdentity(scanned), c.currentIdentity(scanned.reversed()))
+        assertEquals(c.currentIdentity(bare), c.currentIdentity(bare.reversed()))
+    }
+
+    @Test
+    fun `l3 alone never grants an identity, whatever is recorded`() = runTest {
+        c.canonicalize(listOf(mac("a"), l3("x")), now = 1)
+        assertEquals(null, c.currentIdentity(listOf(l3("x"))))
+        assertEquals(null, c.canonicalForKey("l3:x"))
+    }
 }

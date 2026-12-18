@@ -267,4 +267,39 @@ class NetworkKeysTest {
         assertEquals(value, DisplayText.flatten(value))
         assertEquals(emptyList<NetworkKey>(), NetworkKeys.build(null, "192.168.1.1", null, listOf(lan("192.168.1.1", null, udn(value)))))
     }
+
+    private val probe = NetworkKey(Kind.GATEWAY_ID, "tls_key_sha256:" + "ab".repeat(32))
+
+    @Test
+    fun `a probe proof names a MAC-less network, strongest first before l3`() {
+        val keys = NetworkKeys.build(null, "192.168.1.1", "192.168.1.0/24", emptyList(), probe)
+        assertEquals(listOf(Kind.GATEWAY_ID, Kind.L3), keys.map { it.kind })
+        assertEquals(probe, keys[0])
+    }
+
+    @Test
+    fun `a scanned gateway id wins over the probe proof so one network never carries two gateway ids`() {
+        val keys = NetworkKeys.build(null, "192.168.1.1", "192.168.1.0/24", listOf(gw), probe)
+        assertEquals(listOf("gw-id:upnp_udn:uuid:router-1"), keys.filter { it.kind == Kind.GATEWAY_ID }.map { it.key })
+    }
+
+    @Test
+    fun `a probe proof that is not a well-formed gateway id is dropped`() {
+        listOf(
+            NetworkKey(Kind.L3, "ab".repeat(32)),
+            NetworkKey(Kind.GATEWAY_MAC, "aabbccddeeff"),
+            NetworkKey(Kind.GATEWAY_ID, "mac_universal:aabbccddeeff"),
+            NetworkKey(Kind.GATEWAY_ID, "tls_key_sha256:AB\u202ECD"),
+            NetworkKey(Kind.GATEWAY_ID, ""),
+        ).forEach { bad ->
+            val keys = NetworkKeys.build(null, "192.168.1.1", "192.168.1.0/24", emptyList(), bad)
+            assertEquals(listOf(Kind.L3), keys.map { it.kind }, bad.key)
+        }
+    }
+
+    @Test
+    fun `a proof alone with no gateway ip still names the network, and l3 alone never does`() {
+        assertEquals(listOf(probe), NetworkKeys.build(null, null, null, emptyList(), probe))
+        assertTrue(NetworkKeys.build(null, "192.168.1.1", "192.168.1.0/24", emptyList()).none { it.isStrong })
+    }
 }

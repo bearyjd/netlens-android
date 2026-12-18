@@ -16,10 +16,11 @@ interface NetworkIdentity {
     /**
      * The network's keys, strongest first. Pass the devices found so far to let a strong identifier
      * of the device at the gateway IP become a `gw-id` key in the same scan; a lite background sweep
-     * has none, so without ARP it can only produce the `l3` hint.
+     * has none, so without ARP it can only produce the `l3` hint. [gatewayProof] is the result of
+     * [probeGatewayKey]; see [NetworkKeys.build] for how it ranks against a scanned gateway id.
      */
-    suspend fun currentNetworkKeys(scanned: List<LanDevice> = emptyList()): List<NetworkKey> =
-        NetworkKeys.build(currentGatewayMac(), currentGatewayIp(), currentSubnet(), scanned)
+    suspend fun currentNetworkKeys(scanned: List<LanDevice> = emptyList(), gatewayProof: NetworkKey? = null): List<NetworkKey> =
+        NetworkKeys.build(currentGatewayMac(), currentGatewayIp(), currentSubnet(), scanned, gatewayProof)
 
     /**
      * A `gw-id` key proven by a TLS handshake with the LAN gateway, for a phone whose gateway MAC is

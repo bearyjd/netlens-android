@@ -7,6 +7,7 @@ import com.ventouxlabs.netlens.core.data.preferences.WatchRunRecord
 import com.ventouxlabs.netlens.core.data.preferences.WatchRunResult
 import com.ventouxlabs.netlens.feature.devices.model.DevicesUiState
 import com.ventouxlabs.netlens.feature.devices.model.WatchCadence
+import com.ventouxlabs.netlens.feature.devices.model.WatchConfirm
 import com.ventouxlabs.netlens.feature.devices.model.buildMergeSuggestionUi
 import org.junit.Rule
 import org.junit.Test
@@ -105,5 +106,12 @@ class DevicesContentRenderTest {
         val b = device(id = 2, known = true)
         val pair = MergeSuggestion.BetweenRows(1, 2, 70, listOf("model"))
         render(DevicesUiState(devices = listOf(a, b), suggestions = listOf(buildMergeSuggestionUi(pair, a, b, emptyList()))))
+    }
+
+    @Test
+    fun `the watch confirm dialog renders for a MAC network and for a certificate network`() {
+        render(DevicesUiState(watchConfirm = WatchConfirm("HomeWiFi", viaCertificate = false)))
+        render(DevicesUiState(watchConfirm = WatchConfirm("192.168.1.0/24", viaCertificate = true)))
+        render(DevicesUiState(watchConfirm = WatchConfirm(null, viaCertificate = true)))
     }
 }

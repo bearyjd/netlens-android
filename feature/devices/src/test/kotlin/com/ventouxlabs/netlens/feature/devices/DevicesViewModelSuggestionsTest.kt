@@ -110,6 +110,7 @@ class DevicesViewModelSuggestionsTest {
             userPreferences = UserPreferencesRepository(dataStore, keyValueStore),
             inventory = spy,
             watchScheduler = RecordingWatchScheduler(),
+            networkKeys = InventoryFakes().networkKeys,
             defaultDispatcher = UnconfinedTestDispatcher(),
         )
         viewModelStore.put("devices", viewModel)

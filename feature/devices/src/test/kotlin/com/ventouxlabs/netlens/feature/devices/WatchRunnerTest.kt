@@ -68,7 +68,7 @@ class WatchRunnerTest {
     @Test
     fun `unresolvable gateway is a no-op`() = runTest {
         val identity = FakeNetworkIdentity().apply { gatewayMac = null }
-        val (r, repo) = runner(identity, FakeWatchedNetworkDao())
+        val (r, repo) = runner(identity, FakeWatchedNetworkDao().also(::watchedHome))
         assertEquals(WatchOutcome.NoGateway, r.run())
         assertTrue(repo.calls.isEmpty())
     }
@@ -270,7 +270,7 @@ class WatchRunnerTest {
     @Test
     fun `no gateway records the same as being away`() = runTest {
         val preferences = preferences()
-        val (r, _) = runner(FakeNetworkIdentity().apply { gatewayMac = null }, FakeWatchedNetworkDao(), preferences = preferences)
+        val (r, _) = runner(FakeNetworkIdentity().apply { gatewayMac = null }, FakeWatchedNetworkDao().also(::watchedHome), preferences = preferences)
 
         assertEquals(WatchOutcome.NoGateway, r.run())
 
@@ -381,5 +381,166 @@ class WatchRunnerTest {
 
         assertEquals(WatchOutcome.NotWatched, r.run())
         assertTrue(preferences.watchSkippedByVpn.first())
+    }
+
+    // --- watching by gateway certificate (ARP unreadable) ---
+
+    private val tlsKey = NetworkKey(Kind.GATEWAY_ID, "tls_key_sha256:" + "ab".repeat(32))
+    private val otherTlsKey = NetworkKey(Kind.GATEWAY_ID, "tls_key_sha256:" + "cd".repeat(32))
+
+    private fun macLess(probe: NetworkKey? = tlsKey, subnet: String = "192.168.1.0/24") = FakeNetworkIdentity().apply {
+        gatewayMac = null
+        gatewayIp = "192.168.1.1"
+        this.subnet = subnet
+        gatewayKey = probe
+    }
+
+    private fun gwIdRow(
+        dao: FakeWatchedNetworkDao,
+        key: NetworkKey = tlsKey,
+        subnet: String = "192.168.1.0/24",
+        enabled: Boolean = true,
+    ) = dao.upsertBlocking(WatchedNetworkEntity(id = 9, displayName = "Home", identityKey = key.key, subnet = subnet, watchEnabled = enabled))
+
+    @Test
+    fun `a gw-id row matches a MAC-less sweep and the sweep is attributed to it with the gw-id in its keys`() = runTest {
+        val dao = FakeWatchedNetworkDao().also { gwIdRow(it) }
+        val identity = macLess()
+        val (r, repo) = runner(identity, dao, oneDevice())
+
+        assertEquals(WatchOutcome.Swept(1), r.run())
+        assertEquals(1, identity.probeCalls)
+        val call = repo.calls.single()
+        assertEquals(9L, call.networkId)
+        assertTrue(tlsKey in call.network.keys)
+        assertEquals(1, call.network.keys.count { it.kind == Kind.GATEWAY_ID })
+    }
+
+    @Test
+    fun `a hotel with the same l3 and a different probe key is not watched`() = runTest {
+        val dao = FakeWatchedNetworkDao().also { gwIdRow(it) }
+        val (r, repo) = runner(macLess(probe = otherTlsKey), dao, oneDevice())
+
+        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertTrue(repo.calls.isEmpty())
+    }
+
+    @Test
+    fun `l3 alone with no gw-id row is not watched and never probes`() = runTest {
+        val dao = FakeWatchedNetworkDao().also(::watchedHome) // a gw-mac row only
+        val identity = macLess()
+        val (r, repo) = runner(identity, dao, oneDevice())
+
+        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertEquals(0, identity.probeCalls)
+        assertTrue(repo.calls.isEmpty())
+    }
+
+    @Test
+    fun `the same probe key on a different subnet is not watched`() = runTest {
+        val dao = FakeWatchedNetworkDao().also { gwIdRow(it) }
+        val identity = macLess(subnet = "10.0.0.0/24")
+        val (r, repo) = runner(identity, dao, oneDevice())
+
+        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertTrue(repo.calls.isEmpty())
+    }
+
+    @Test
+    fun `a gw-id row whose recorded subnet differs is never granted by the key alone`() = runTest {
+        // The probe is made (this subnet has a gw-id row too), but the matching key's row is on another subnet.
+        val dao = FakeWatchedNetworkDao().also {
+            gwIdRow(it, key = tlsKey, subnet = "172.16.0.0/24")
+            it.upsertBlocking(WatchedNetworkEntity(id = 10, displayName = "x", identityKey = otherTlsKey.key, subnet = "192.168.1.0/24", watchEnabled = true))
+        }
+        val (r, repo) = runner(macLess(), dao, oneDevice())
+
+        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertTrue(repo.calls.isEmpty())
+    }
+
+    @Test
+    fun `a disabled gw-id row is not watched and does not probe`() = runTest {
+        val dao = FakeWatchedNetworkDao().also { gwIdRow(it, enabled = false) }
+        val identity = macLess()
+        val (r, repo) = runner(identity, dao, oneDevice())
+
+        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertEquals(0, identity.probeCalls)
+        assertTrue(repo.calls.isEmpty())
+    }
+
+    @Test
+    fun `no enabled rows means no probe and no sweep`() = runTest {
+        val identity = macLess()
+        val sweep = RecordingSweep()
+        val (r, repo) = runner(identity, FakeWatchedNetworkDao(), sweep)
+
+        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertEquals(0, identity.probeCalls)
+        assertEquals(0, sweep.runs)
+        assertTrue(repo.calls.isEmpty())
+    }
+
+    @Test
+    fun `a readable MAC never probes and a legacy gw-mac row still matches`() = runTest {
+        val dao = FakeWatchedNetworkDao().also(::watchedHome)
+        val identity = homeIdentity().apply { gatewayKey = tlsKey }
+        val (r, repo) = runner(identity, dao, oneDevice())
+
+        assertEquals(WatchOutcome.Swept(1), r.run())
+        assertEquals(0, identity.probeCalls)
+        assertEquals(7L, repo.calls.single().networkId)
+    }
+
+    @Test
+    fun `a probe that proves nothing is not watched`() = runTest {
+        val dao = FakeWatchedNetworkDao().also { gwIdRow(it) }
+        val identity = macLess(probe = null)
+        val (r, repo) = runner(identity, dao, oneDevice())
+
+        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertEquals(1, identity.probeCalls)
+        assertTrue(repo.calls.isEmpty())
+    }
+
+    @Test
+    fun `a VPN carrying the range skips the sweep before any probe is made`() = runTest {
+        val dao = FakeWatchedNetworkDao().also { gwIdRow(it) }
+        val identity = macLess()
+        val sweep = RecordingSweep()
+        val interception = FakeProbeInterceptionDetector().apply { throughVpn = true }
+        val (r, repo) = runner(identity, dao, sweep, interception = interception)
+
+        assertEquals(WatchOutcome.SkippedByVpn, r.run())
+        assertEquals(0, identity.probeCalls)
+        assertEquals(0, sweep.runs)
+        assertTrue(repo.calls.isEmpty())
+    }
+
+    @Test
+    fun `a VPN that takes over during a gw-id sweep still discards the results, with one probe`() = runTest {
+        val dao = FakeWatchedNetworkDao().also { gwIdRow(it) }
+        val identity = macLess()
+        val interception = FakeProbeInterceptionDetector()
+        val sweep = RecordingSweep(during = { interception.intercepted = true })
+        val (r, repo) = runner(identity, dao, sweep, interception = interception)
+
+        assertEquals(WatchOutcome.SkippedByVpn, r.run())
+        assertEquals(1, identity.probeCalls)
+        assertTrue(repo.calls.isEmpty())
+    }
+
+    @Test
+    fun `two watched gw-id rows still cost one probe per sweep`() = runTest {
+        val dao = FakeWatchedNetworkDao().also {
+            gwIdRow(it)
+            it.upsertBlocking(WatchedNetworkEntity(id = 10, displayName = "b", identityKey = otherTlsKey.key, subnet = "192.168.1.0/24", watchEnabled = true))
+        }
+        val identity = macLess()
+        val (r, _) = runner(identity, dao, oneDevice())
+
+        r.run()
+        assertEquals(1, identity.probeCalls)
     }
 }

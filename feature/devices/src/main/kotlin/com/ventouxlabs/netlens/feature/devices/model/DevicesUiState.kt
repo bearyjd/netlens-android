@@ -42,6 +42,8 @@ data class DevicesUiState(
     @param:StringRes val suggestionMessage: Int? = null,
     /** Transient string-resource id for a watch-add failure; shown once then cleared. */
     @param:StringRes val watchError: Int? = null,
+    /** The network waiting for the user's confirmation; nothing is stored until they confirm it. */
+    val watchConfirm: WatchConfirm? = null,
 ) {
     /** Said only while a watch looks switched on; with it off, a skipped sweep is no surprise. */
     /** The status line is about a running watch: shown with the switch on and a network being watched. */
@@ -51,3 +53,10 @@ data class DevicesUiState(
     val showWatchSkippedByVpn: Boolean
         get() = watchSkippedByVpn && masterWatchEnabled && watchedNetworks.any { it.watchEnabled }
 }
+
+/**
+ * What the confirm dialog names. [label] is the SSID or subnet, already flattened ([com.ventouxlabs.netlens.core.scan.network.NetworkKeys.label]);
+ * null when neither survives flattening. [viaCertificate] is true when the router is recognised by its
+ * certificate and not by its hardware address.
+ */
+data class WatchConfirm(val label: String?, val viaCertificate: Boolean)

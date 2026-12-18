@@ -162,6 +162,8 @@ fun DevicesScreen(
         onSaveDetails = viewModel::saveDetails,
         onToggleKnown = viewModel::toggleKnown,
         onDelete = viewModel::delete,
+        onConfirmWatch = viewModel::confirmWatch,
+        onCancelWatch = viewModel::cancelWatch,
         snackbarHostState = snackbarHostState,
         alertHistoryAction = {
             IconButton(onClick = { alertsOpen = true }) {
@@ -193,9 +195,12 @@ internal fun DevicesContent(
     onSaveDetails: (Long, UserDetails, DeviceDetailsEdit) -> Unit,
     onToggleKnown: (Long) -> Unit,
     onDelete: (Long) -> Unit,
+    onConfirmWatch: () -> Unit = {},
+    onCancelWatch: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     alertHistoryAction: @Composable () -> Unit = {},
 ) {
+    state.watchConfirm?.let { WatchConfirmDialog(it, onConfirm = onConfirmWatch, onCancel = onCancelWatch) }
     // From the unfiltered inventory, or the vanished row's last copy: see DevicesUiState.selectedDevice.
     val selected = state.selectedDevice?.takeIf { it.id == state.selectedDeviceId }
     if (selected != null) {

@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.feature.devices
 
 import com.ventouxlabs.netlens.core.data.dao.WatchedNetworkDao
+import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.preferences.WatchRunResult
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
@@ -12,6 +13,7 @@ import com.ventouxlabs.netlens.core.scan.engine.DiscoveryMode
 import com.ventouxlabs.netlens.core.scan.engine.DiscoveryRequest
 import com.ventouxlabs.netlens.core.scan.network.NetworkContext
 import com.ventouxlabs.netlens.core.scan.network.NetworkIdentity
+import com.ventouxlabs.netlens.core.scan.network.NetworkKey
 import com.ventouxlabs.netlens.core.scan.network.NetworkKeyCanonicalizer
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -56,16 +58,34 @@ class WatchRunner @Inject constructor(
     }
 
     private suspend fun sweep(): WatchOutcome {
-        val keys = networkIdentity.currentNetworkKeys()
+        // Rows first: with nothing enabled there is nothing to match, so no network is touched at all.
+        val enabled = watchedNetworkDao.getAll().filter { it.watchEnabled }
+        if (enabled.isEmpty()) return WatchOutcome.NotWatched
+        var keys = networkIdentity.currentNetworkKeys()
         if (keys.isEmpty()) return WatchOutcome.NoGateway
+        val currentSubnet = networkIdentity.currentSubnet()
         // Only a gateway MAC / gateway id (or an alias of one) can match a watched network: the l3
         // hint is shared by countless networks, so an l3-only match would sweep a hotel into the home inventory.
         // Unvouched keys (none strong, or strong keys that disagree) match nothing.
-        val current = networkKeyCanonicalizer.currentIdentity(keys) ?: return WatchOutcome.NotWatched
-        val watched = watchedNetworkDao.getAll().firstOrNull { networkKeyCanonicalizer.canonicalForKey(it.identityKey) == current }
-        if (watched == null || !watched.watchEnabled) return WatchOutcome.NotWatched
+        var current = networkKeyCanonicalizer.currentIdentity(keys)
+        if (current == null && keys.none { it.isStrong } && currentSubnet != null && enabled.any { it.isGatewayIdRowOn(currentSubnet) }) {
+            // No MAC (ARP unreadable) but a watched network is recognised by its gateway's certificate
+            // and this is its subnet: one handshake, at most once per sweep. Never while a VPN carries the
+            // range, so a connection meant for the LAN gateway does not go into the tunnel.
+            val (probeSubnet, probePrefix) = parseCidr(currentSubnet) ?: return WatchOutcome.NotWatched
+            if (interceptionDetector.routesRangeThroughVpn(probeSubnet, probePrefix)) return skippedByVpn()
+            val proof = networkIdentity.probeGatewayKey() ?: return WatchOutcome.NotWatched
+            keys = networkIdentity.currentNetworkKeys(gatewayProof = proof)
+            current = networkKeyCanonicalizer.currentIdentity(keys)
+        }
+        if (current == null) return WatchOutcome.NotWatched
+        // A gateway-id row also needs the same subnet: l3 data is only ever an extra condition, never a grant.
+        val watched = enabled.firstOrNull {
+            networkKeyCanonicalizer.canonicalForKey(it.identityKey) == current &&
+                (NetworkKey.parse(it.identityKey)?.kind != NetworkKey.Kind.GATEWAY_ID || it.subnet == currentSubnet)
+        } ?: return WatchOutcome.NotWatched
 
-        val subnetCidr = networkIdentity.currentSubnet() ?: watched.subnet
+        val subnetCidr = currentSubnet ?: watched.subnet
         val (subnet, prefix) = parseCidr(subnetCidr) ?: return WatchOutcome.NotWatched
         // Not bound to the LAN, unlike a scan the user starts: the binding is process-wide, so taken
         // unprompted it would move whatever else the app is doing out of a VPN that allows bypass.
@@ -88,6 +108,9 @@ class WatchRunner @Inject constructor(
         userPreferences.setWatchSkippedByVpn(true)
         return WatchOutcome.SkippedByVpn
     }
+
+    private fun WatchedNetworkEntity.isGatewayIdRowOn(subnet: String) =
+        this.subnet == subnet && NetworkKey.parse(identityKey)?.kind == NetworkKey.Kind.GATEWAY_ID
 
     private fun parseCidr(cidr: String): Pair<String, Int>? {
         val parts = cidr.trim().split("/")

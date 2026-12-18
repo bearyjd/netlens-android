@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.devices
 
+import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModelStore
 import com.ventouxlabs.netlens.core.data.dao.KnownDeviceDao
@@ -96,6 +97,7 @@ class DevicesViewModelGuardedSaveTest {
             userPreferences = UserPreferencesRepository(dataStore, FakeKeyValueStore()),
             inventory = RecordingDeviceInventoryRepository(),
             watchScheduler = RecordingWatchScheduler(),
+            networkKeys = InventoryFakes().networkKeys,
             defaultDispatcher = UnconfinedTestDispatcher(),
         )
         viewModelStore.put("devices", viewModel)

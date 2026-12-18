@@ -129,6 +129,13 @@
     <string name="devices_watch_remove">Remove</string>
     <string name="devices_watch_notif_prompt">Enable notifications to receive new-device alerts.</string>
     <string name="devices_watch_unresolved">Can\'t watch this network — connect to Wi-Fi and try again.</string>
+    <string name="devices_watch_no_gateway_proof">NetLens cannot verify this router securely, so nothing was watched.</string>
+    <string name="devices_watch_confirm_title">Watch this network?</string>
+    <string name="devices_watch_confirm_message">NetLens will check %1$s in the background and alert you to new devices.</string>
+    <string name="devices_watch_confirm_unnamed">this network</string>
+    <string name="devices_watch_confirm_certificate">The router is recognised by its certificate, which is slightly less certain than a hardware address.</string>
+    <string name="devices_watch_confirm_action">Watch</string>
+    <string name="devices_watch_confirm_cancel">Cancel</string>
     <string name="devices_watch_every_15">About every 15 minutes</string>
     <string name="devices_watch_every_30">About every 30 minutes</string>
     <string name="devices_watch_every_60">About every hour</string>
