@@ -2,4 +2,5 @@
 <resources>
     <string name="permission_blocked_note">Android is not showing this permission prompt any more. Turn the permission on in the app settings.</string>
     <string name="permission_open_settings">Open settings</string>
+    <string name="host_suggestion_gateway">Gateway %1$s</string>
 </resources>

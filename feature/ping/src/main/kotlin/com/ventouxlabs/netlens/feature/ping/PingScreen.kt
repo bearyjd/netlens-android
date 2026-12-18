@@ -67,10 +67,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.HostSuggestionChips
+import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.ResultActions
+import com.ventouxlabs.netlens.core.ui.orderHostSuggestions
 import com.ventouxlabs.netlens.core.ui.resolve
 import com.ventouxlabs.netlens.core.ui.StatItem
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
@@ -92,12 +96,20 @@ fun PingScreen(
     modifier: Modifier = Modifier,
     viewModel: PingViewModel = hiltViewModel(),
     savedTargetsViewModel: SavedPingTargetsViewModel = hiltViewModel(),
+    suggestionsViewModel: PingSuggestionsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(initialHost) {
         if (initialHost != null) viewModel.applyInitialHost(initialHost)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val savedTargetsState by savedTargetsViewModel.state.collectAsStateWithLifecycle()
+    val suggestionSources by suggestionsViewModel.sources.collectAsStateWithLifecycle()
+    // Coming back to the screen and the end of a run are the moments the network is likely to have
+    // changed, and a gateway chip from the previous network would point at the wrong router.
+    LifecycleResumeEffect(state.isPinging) {
+        suggestionsViewModel.refreshGateway()
+        onPauseOrDispose {}
+    }
     var showSavedTargets by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showSavedTargets) {
         if (showSavedTargets) savedTargetsViewModel.refresh()
@@ -177,6 +189,7 @@ fun PingScreen(
             onStopPing = viewModel::stopPing,
             onPausePing = viewModel::pausePing,
             onResumePing = viewModel::resumePing,
+            suggestions = suggestionSources,
             onCopyResults = {
                 ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning, pausedTooLongNote))
             },
@@ -200,6 +213,7 @@ internal fun PingContent(
     onResumePing: () -> Unit,
     onCopyResults: () -> Unit,
     modifier: Modifier = Modifier,
+    suggestions: HostSuggestionSources = HostSuggestionSources(),
 ) {
     val context = LocalContext.current
     val countOptions = listOf(4, 8, 16)
@@ -259,6 +273,13 @@ internal fun PingContent(
                     )
                 }
             }
+        }
+
+        // Fills the field and nothing more: a tap never starts a run.
+        val chips = remember(suggestions, state.host) { orderHostSuggestions(suggestions, state.host) }
+        if (chips.isNotEmpty() && !state.isPinging) {
+            Spacer(modifier = Modifier.height(8.dp))
+            HostSuggestionChips(suggestions = chips, onPick = onHostChange)
         }
 
         Spacer(modifier = Modifier.height(12.dp))
