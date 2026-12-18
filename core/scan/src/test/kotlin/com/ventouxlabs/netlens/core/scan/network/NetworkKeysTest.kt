@@ -61,6 +61,76 @@ class NetworkKeysTest {
         assertEquals(emptyList<NetworkKey>(), NetworkKeys.build(null, "192.168.1.1", null, listOf(other)))
     }
 
+    private fun tls(value: String, proven: Boolean = true) = DeviceIdentifier(IdentifierKind.TLS_KEY_SHA256, value, ObservationSource.TLS, proven)
+
+    @Test
+    fun `the shared predicate accepts only a proven strong non-MAC identifier`() {
+        val hash = "ab".repeat(32)
+        assertEquals("gw-id:tls_key_sha256:$hash", NetworkKeys.gatewayIdFrom(tls(hash))?.key)
+        assertNull(NetworkKeys.gatewayIdFrom(tls(hash, proven = false)))
+        assertNull(NetworkKeys.gatewayIdFrom(DeviceIdentifier(IdentifierKind.MAC_UNIVERSAL, "aabbccddeeff", ObservationSource.ARP, true)))
+        assertNull(NetworkKeys.gatewayIdFrom(DeviceIdentifier(IdentifierKind.MAC_LOCAL, "02bbccddeeff", ObservationSource.ARP, true)))
+        // a randomised-looking medium-strength kind never names a network
+        assertNull(NetworkKeys.gatewayIdFrom(DeviceIdentifier(IdentifierKind.MAC_LOCAL, "x", ObservationSource.ARP, true)))
+        assertNull(NetworkKeys.gatewayIdFrom(tls("ab\u202Ecd")))
+        assertNull(NetworkKeys.gatewayIdFrom(tls("")))
+    }
+
+    @Test
+    fun `the scanned path and the shared predicate agree on every key`() {
+        val gateway = lan("192.168.1.1", null, tls("cd".repeat(32)), udn("uuid:ROUTER-1"))
+        // the lowest kind wins (UPNP_UDN before TLS_KEY_SHA256), as before the predicate was extracted
+        assertEquals(
+            NetworkKeys.gatewayIdFrom(udn("uuid:ROUTER-1")),
+            NetworkKeys.build(null, "192.168.1.1", null, listOf(gateway)).single { it.kind == Kind.GATEWAY_ID },
+        )
+    }
+
+    @Test
+    fun `parse reads back every key the builders write`() {
+        val keys = listOf(
+            NetworkKey.gatewayMac("AA:BB:CC:DD:EE:00")!!,
+            NetworkKeys.gatewayIdFrom(tls("ef".repeat(32)))!!,
+            NetworkKeys.gatewayIdFrom(udn("uuid:Router-1"))!!,
+        )
+        keys.forEach { assertEquals(it, NetworkKey.parse(it.key), it.key) }
+    }
+
+    @Test
+    fun `parse never yields l3 or an unknown or empty key`() {
+        val l3 = NetworkKeys.build(null, "192.168.1.1", "192.168.1.0/24", emptyList()).single()
+        assertEquals(Kind.L3, l3.kind)
+        assertNull(NetworkKey.parse(l3.key))
+        listOf(null, "", "gw-mac:", "gw-id:", "gw-id:tls_key_sha256:", "ssid:home", "GW-MAC:aabbccddee00", " gw-mac:aabbccddee00")
+            .forEach { assertNull(NetworkKey.parse(it), "'$it'") }
+    }
+
+    @Test
+    fun `parse rejects a MAC that is not spelt the way the app writes it`() {
+        assertEquals("gw-mac:aabbccddee00", NetworkKey.parse("gw-mac:aabbccddee00")?.key)
+        listOf("gw-mac:AABBCCDDEE00", "gw-mac:aa:bb:cc:dd:ee:00", "gw-mac:ffffffffffff", "gw-mac:01bbccddee00", "gw-mac:zz")
+            .forEach { assertNull(NetworkKey.parse(it), it) }
+    }
+
+    @Test
+    fun `parse rejects a gateway id that the producers would not write`() {
+        val hash = "ab".repeat(32)
+        assertEquals("gw-id:tls_key_sha256:$hash", NetworkKey.parse("gw-id:tls_key_sha256:$hash")?.key)
+        listOf(
+            "gw-id:mac_universal:aabbccddeeff", // a MAC kind is the gw-mac key
+            "gw-id:mac_local:02bbccddeeff",
+            "gw-id:hostname:router", // not a kind
+            "gw-id:tls_key_sha256:${hash.uppercase()}", // not lower-case
+            "gw-id:tls_key_sha256:ab\u202Ecd", // bidi control
+            "gw-id:tls_key_sha256:ab\u0000cd", // control character
+            "gw-id:tls_key_sha256:ab\u200Bcd", // invisible
+            "gw-id:tls_key_sha256:${"a".repeat(129)}", // over the cap
+            "gw-id:${"a".repeat(400)}", // overlong text
+            "gw-id:tls_key_sha256", // no value
+            "gw-id::value", // no kind
+        ).forEach { assertNull(NetworkKey.parse(it), it.take(40)) }
+    }
+
     @Test
     fun `an unproven identifier is never a gw-id`() {
         // a UDN is announced, not authenticated: any host can claim another router's
