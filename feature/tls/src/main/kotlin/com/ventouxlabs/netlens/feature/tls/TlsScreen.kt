@@ -255,11 +255,19 @@ internal fun TlsInputForm(
                 ),
         )
 
-        // Fills the host only, never the port, and never starts an inspection.
+        // Fills the host, and the port when the chip carries one; never starts an inspection.
         val chips = remember(suggestions, host) { orderHostSuggestions(suggestions, host) }
-        if (chips.isNotEmpty() && !isRunning) {
+        if (chips.isNotEmpty()) {
             Spacer(modifier = Modifier.height(8.dp))
-            HostSuggestionChips(suggestions = chips, onPick = onHostChange)
+            // Disabled, not removed, during an inspection: removing the row would move the controls under it.
+            HostSuggestionChips(
+                suggestions = chips,
+                onPick = { picked ->
+                    onHostChange(picked.host)
+                    picked.port?.let { onPortChange(it.toString()) }
+                },
+                enabled = !isRunning,
+            )
         }
 
         Spacer(modifier = Modifier.height(12.dp))
