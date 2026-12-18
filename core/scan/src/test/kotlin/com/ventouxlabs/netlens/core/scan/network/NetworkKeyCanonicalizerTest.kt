@@ -69,6 +69,16 @@ class NetworkKeyCanonicalizerTest {
     }
 
     @Test
+    fun `a stored key resolves like the key it was written from, and a bad one resolves to nothing`() = runTest {
+        c.canonicalize(listOf(mac("aabbccddee00"), id("tls_key_sha256:${"ab".repeat(32)}")), now = 1)
+        assertEquals("gw-mac:aabbccddee00", c.canonicalForKey("gw-mac:aabbccddee00"))
+        assertEquals("gw-mac:aabbccddee00", c.canonicalForKey("gw-id:tls_key_sha256:${"ab".repeat(32)}"))
+        assertEquals(c.canonicalForGatewayMac("AA:BB:CC:DD:EE:00"), c.canonicalForKey("gw-mac:aabbccddee00"))
+        listOf(null, "", "junk", "AA:BB:CC:DD:EE:00", l3("abc").key, "gw-id:mac_universal:aabbccddeeff")
+            .forEach { assertEquals(null, c.canonicalForKey(it), "'$it'") }
+    }
+
+    @Test
     fun `a gateway id shared with another network never pulls a new gateway MAC into it`() = runTest {
         c.canonicalize(listOf(mac("a"), id("r")), now = 1)
         val hotel = c.canonicalize(listOf(mac("b"), id("r")), now = 2)

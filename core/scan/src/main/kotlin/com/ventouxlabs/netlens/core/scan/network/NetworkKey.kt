@@ -31,6 +31,37 @@ data class NetworkKey(val kind: Kind, val value: String) {
             val mac = MacAddresses.normalize(raw)?.takeUnless(MacAddresses::isMulticast) ?: return null
             return NetworkKey(Kind.GATEWAY_MAC, mac)
         }
+
+        /**
+         * Reads a key back from its text (`key`), for a stored value that must not be trusted: a database
+         * row can hold anything. Accepts only `gw-mac:` and `gw-id:` keys in the exact spelling this class
+         * writes and re-applies the rules that produced them, so a stored key is never weaker than a fresh
+         * one. Null for `l3:` (never an identity), an unknown prefix, empty or overlong text, a MAC that is
+         * not spelt as [gatewayMac] spells it, and a gateway id whose kind is not a strong non-MAC kind or
+         * whose value flattening, lower-casing or the length cap would change.
+         */
+        fun parse(raw: String?): NetworkKey? {
+            if (raw == null || raw.length > MAX_RAW_LENGTH) return null
+            return when {
+                raw.startsWith(Kind.GATEWAY_MAC.prefix) -> gatewayMac(raw.removePrefix(Kind.GATEWAY_MAC.prefix))?.takeIf { it.key == raw }
+                raw.startsWith(Kind.GATEWAY_ID.prefix) -> parseGatewayId(raw.removePrefix(Kind.GATEWAY_ID.prefix))
+                else -> null
+            }
+        }
+
+        private fun parseGatewayId(body: String): NetworkKey? {
+            val colon = body.indexOf(':')
+            if (colon <= 0) return null
+            val kind = IdentifierKind.entries.firstOrNull { it.name.lowercase() == body.substring(0, colon) } ?: return null
+            if (kind.strength != Strength.STRONG || kind.isMac()) return null
+            val value = body.substring(colon + 1)
+            if (value.isEmpty() || value.codePointCount(0, value.length) > NetworkKeys.MAX_GATEWAY_ID_LENGTH) return null
+            if (DisplayText.flatten(value) != value || value.lowercase() != value) return null
+            return NetworkKey(Kind.GATEWAY_ID, body)
+        }
+
+        /** Generous: a clamped value is at most 128 code points of up to two chars, plus prefix and kind. */
+        private const val MAX_RAW_LENGTH = 320
     }
 }
 
@@ -72,13 +103,20 @@ object NetworkKeys {
         val gateway = scanned.firstOrNull { it.ip == gatewayIp }
             ?: scanned.firstOrNull { gatewayIp in it.additionalIps }
             ?: return null
-        // A MAC is already the `gw-mac` key. Any other identifier is announced, not authenticated: only a
-        // proven one (key possession shown) may name a network, or a hostile host could claim the home router's.
-        val id = gateway.identifiers
-            .filter { it.proven && it.kind.strength == Strength.STRONG && !it.kind.isMac() }
+        return gateway.identifiers
             .sortedWith(compareBy({ it.kind.ordinal }, { it.value }))
-            .firstNotNullOfOrNull { it.clean() } ?: return null
-        return NetworkKey(NetworkKey.Kind.GATEWAY_ID, id)
+            .firstNotNullOfOrNull(::gatewayIdFrom)
+    }
+
+    /**
+     * The one rule for what may name a network by gateway id; every producer (a scanned gateway device,
+     * a handshake with the gateway) must go through it. A MAC is already the `gw-mac` key. Any other
+     * identifier is announced, not authenticated: only a proven one (key possession shown) may name a
+     * network, or a hostile host could claim the home router's. Null when [id] does not qualify.
+     */
+    fun gatewayIdFrom(id: DeviceIdentifier): NetworkKey? {
+        if (!id.proven || id.kind.strength != Strength.STRONG || id.kind.isMac()) return null
+        return id.clean()?.let { NetworkKey(NetworkKey.Kind.GATEWAY_ID, it) }
     }
 
     /**
@@ -98,11 +136,11 @@ object NetworkKeys {
         return "${kind.name.lowercase()}:$cut"
     }
 
-    private fun IdentifierKind.isMac() = this == IdentifierKind.MAC_UNIVERSAL || this == IdentifierKind.MAC_LOCAL
-
     private fun layer3(gatewayIp: String?, subnet: String?): NetworkKey? {
         if (gatewayIp == null || subnet == null) return null
         val digest = MessageDigest.getInstance("SHA-256").digest("$gatewayIp|$subnet".toByteArray(Charsets.UTF_8))
         return NetworkKey(NetworkKey.Kind.L3, digest.joinToString("") { "%02x".format(it) })
     }
 }
+
+private fun IdentifierKind.isMac() = this == IdentifierKind.MAC_UNIVERSAL || this == IdentifierKind.MAC_LOCAL

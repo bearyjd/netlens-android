@@ -56,6 +56,13 @@ class NetworkKeyCanonicalizer @Inject constructor(
     suspend fun canonicalForGatewayMac(mac: String): String? =
         NetworkKey.gatewayMac(mac)?.let { resolver.canonicalKey(it.key) }
 
+    /**
+     * The canonical key of a stored key text (see [NetworkKey.parse]); null when the text is not a
+     * strong key in the exact spelling this app writes, so a corrupt or planted value matches nothing.
+     */
+    suspend fun canonicalForKey(raw: String?): String? =
+        NetworkKey.parse(raw)?.let { resolver.canonicalKey(it.key) }
+
     private suspend fun decide(strong: List<NetworkKey>): Decision {
         val mac = strong.filter { it.kind == NetworkKey.Kind.GATEWAY_MAC }.minByOrNull { it.key }
         val roots = strong.mapNotNull { root(it) }.toSortedSet()
