@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.text.format.DateUtils
 import android.util.Log
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -70,11 +71,14 @@ import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.PermissionStatus
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.StampChip
+import com.ventouxlabs.netlens.core.data.preferences.WatchRunRecord
+import com.ventouxlabs.netlens.core.data.preferences.WatchRunResult
 import com.ventouxlabs.netlens.core.ui.rememberPermissionGate
 import com.ventouxlabs.netlens.core.data.model.UserDetails
 import com.ventouxlabs.netlens.feature.devices.model.DeviceDetailsEdit
 import com.ventouxlabs.netlens.feature.devices.model.DevicesUiState
 import com.ventouxlabs.netlens.feature.devices.model.WatchCadence
+import com.ventouxlabs.netlens.feature.devices.model.shownReason
 import com.ventouxlabs.netlens.feature.devices.model.displayName
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -136,6 +140,8 @@ fun DevicesScreen(
                 cadence = uiState.cadence,
                 masterEnabled = uiState.masterWatchEnabled,
                 showSkippedByVpn = uiState.showWatchSkippedByVpn,
+                showStatus = uiState.showWatchStatus,
+                watchRun = uiState.watchRun,
                 onWatchThisNetwork = viewModel::watchCurrentNetwork,
                 onToggleNetwork = viewModel::toggleNetworkWatch,
                 onRemoveNetwork = viewModel::removeWatchedNetwork,
@@ -419,6 +425,8 @@ private fun WatchSection(
     cadence: WatchCadence,
     masterEnabled: Boolean,
     showSkippedByVpn: Boolean,
+    showStatus: Boolean,
+    watchRun: WatchRunRecord,
     onWatchThisNetwork: () -> Unit,
     onToggleNetwork: (Long, Boolean) -> Unit,
     onRemoveNetwork: (Long) -> Unit,
@@ -486,6 +494,9 @@ private fun WatchSection(
                 },
             )
         }
+        if (showStatus) {
+            WatchStatusLine(cadence, watchRun)
+        }
         if (showSkippedByVpn) {
             WatchSkippedByVpnNotice()
         }
@@ -523,6 +534,55 @@ private fun WatchSection(
     }
     HorizontalDivider()
 }
+
+/**
+ * One honest line about the background watch: how often it is meant to run, when it last checked,
+ * and, if the latest run did not check, why. "Last checked" moves only on a run that recorded
+ * devices, so a run that was skipped never makes the network look freshly checked.
+ */
+@Composable
+internal fun WatchStatusLine(
+    cadence: WatchCadence,
+    run: WatchRunRecord,
+    formatTime: (Long) -> String = rememberWatchTimeFormatter(),
+) {
+    val every = cadencePhrase(cadence)
+    val checked = run.lastSweptAt?.let { stringResource(R.string.devices_watch_status_checked, every, formatTime(it)) }
+        ?: stringResource(R.string.devices_watch_status_never, every)
+    val attempt = run.lastAttemptAt?.let(formatTime).orEmpty()
+    val why = when (run.shownReason()) {
+        null, WatchRunResult.SWEPT -> null
+        WatchRunResult.SKIPPED_BY_VPN -> stringResource(R.string.devices_watch_status_skipped_vpn, attempt)
+        WatchRunResult.NOT_ON_WATCHED_NETWORK -> stringResource(R.string.devices_watch_status_away, attempt)
+        WatchRunResult.FAILED -> stringResource(R.string.devices_watch_status_failed, attempt)
+    }
+    Text(
+        text = listOfNotNull(checked, why, stringResource(R.string.devices_watch_status_best_effort)).joinToString(" "),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Time of day for today, date and time for anything older. */
+@Composable
+private fun rememberWatchTimeFormatter(): (Long) -> String {
+    val context = LocalContext.current
+    return remember(context) {
+        { millis ->
+            val dateIfNotToday = if (DateUtils.isToday(millis)) 0 else DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_ALL
+            DateUtils.formatDateTime(context, millis, DateUtils.FORMAT_SHOW_TIME or dateIfNotToday)
+        }
+    }
+}
+
+@Composable
+private fun cadencePhrase(cadence: WatchCadence): String =
+    when (cadence) {
+        WatchCadence.FIFTEEN_MIN -> stringResource(R.string.devices_watch_every_15)
+        WatchCadence.THIRTY_MIN -> stringResource(R.string.devices_watch_every_30)
+        WatchCadence.ONE_HOUR -> stringResource(R.string.devices_watch_every_60)
+        WatchCadence.SIX_HOURS -> stringResource(R.string.devices_watch_every_360)
+    }
 
 /** Not styled as an error, like the LAN scan's blocked notice: nothing failed, the sweep was held back. */
 @Composable

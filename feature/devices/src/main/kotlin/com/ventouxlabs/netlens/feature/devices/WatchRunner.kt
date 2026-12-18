@@ -2,6 +2,7 @@ package com.ventouxlabs.netlens.feature.devices
 
 import com.ventouxlabs.netlens.core.data.dao.WatchedNetworkDao
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
+import com.ventouxlabs.netlens.core.data.preferences.WatchRunResult
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.routesRangeThroughVpn
 import com.ventouxlabs.netlens.core.scan.DeviceInventoryRepository
@@ -40,7 +41,21 @@ class WatchRunner @Inject constructor(
     private val interceptionDetector: ProbeInterceptionDetector,
     private val userPreferences: UserPreferencesRepository,
 ) {
+    /** Runs once and records how it ended, so the screen can say so; the outcome is also returned. */
     suspend fun run(): WatchOutcome {
+        val outcome = sweep()
+        userPreferences.recordWatchRun(
+            when (outcome) {
+                is WatchOutcome.Swept -> WatchRunResult.SWEPT
+                WatchOutcome.SkippedByVpn -> WatchRunResult.SKIPPED_BY_VPN
+                WatchOutcome.NoGateway, WatchOutcome.NotWatched -> WatchRunResult.NOT_ON_WATCHED_NETWORK
+            },
+            System.currentTimeMillis(),
+        )
+        return outcome
+    }
+
+    private suspend fun sweep(): WatchOutcome {
         val keys = networkIdentity.currentNetworkKeys()
         if (keys.isEmpty()) return WatchOutcome.NoGateway
         // Only a gateway MAC / gateway id (or an alias of one) can match a watched network: the l3

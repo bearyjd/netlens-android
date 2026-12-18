@@ -3,7 +3,10 @@ package com.ventouxlabs.netlens.feature.devices
 import app.cash.paparazzi.Paparazzi
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.scan.identity.MergeSuggestion
+import com.ventouxlabs.netlens.core.data.preferences.WatchRunRecord
+import com.ventouxlabs.netlens.core.data.preferences.WatchRunResult
 import com.ventouxlabs.netlens.feature.devices.model.DevicesUiState
+import com.ventouxlabs.netlens.feature.devices.model.WatchCadence
 import com.ventouxlabs.netlens.feature.devices.model.buildMergeSuggestionUi
 import org.junit.Rule
 import org.junit.Test
@@ -68,6 +71,20 @@ class DevicesContentRenderTest {
     @Test
     fun `the skipped background check notice renders`() {
         paparazzi.snapshot { WatchSkippedByVpnNotice() }
+    }
+
+    @Test
+    fun `the watch status line renders for each way a run can end`() {
+        val at = 1_760_000_000_000L
+        paparazzi.snapshot {
+            androidx.compose.foundation.layout.Column {
+                WatchStatusLine(WatchCadence.ONE_HOUR, WatchRunRecord(), formatTime = { "14:05" })
+                WatchStatusLine(WatchCadence.ONE_HOUR, WatchRunRecord(at, at, WatchRunResult.SWEPT), formatTime = { "14:05" })
+                WatchStatusLine(WatchCadence.THIRTY_MIN, WatchRunRecord(at, at + 1, WatchRunResult.SKIPPED_BY_VPN), formatTime = { "14:05" })
+                WatchStatusLine(WatchCadence.FIFTEEN_MIN, WatchRunRecord(null, at, WatchRunResult.NOT_ON_WATCHED_NETWORK), formatTime = { "14:05" })
+                WatchStatusLine(WatchCadence.SIX_HOURS, WatchRunRecord(at, at + 1, WatchRunResult.FAILED), formatTime = { "14:05" })
+            }
+        }
     }
 
     @Test

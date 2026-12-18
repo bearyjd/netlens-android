@@ -3,6 +3,7 @@ package com.ventouxlabs.netlens.feature.devices.model
 import androidx.annotation.StringRes
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
+import com.ventouxlabs.netlens.core.data.preferences.WatchRunRecord
 
 data class DevicesUiState(
     val devices: List<KnownDeviceEntity> = emptyList(),
@@ -12,6 +13,8 @@ data class DevicesUiState(
     val masterWatchEnabled: Boolean = false,
     /** The `watchSkippedByVpn` preference: a VPN kept the last background sweep from checking. */
     val watchSkippedByVpn: Boolean = false,
+    /** What the last background run did; empty until one has. See [showWatchStatus]. */
+    val watchRun: WatchRunRecord = WatchRunRecord(),
     /** The `autoMergeDevices` preference; null until it has loaded, so a stored "off" never shows as on. */
     val autoMergeEnabled: Boolean? = null,
     val selectedDeviceId: Long? = null,
@@ -41,6 +44,10 @@ data class DevicesUiState(
     @param:StringRes val watchError: Int? = null,
 ) {
     /** Said only while a watch looks switched on; with it off, a skipped sweep is no surprise. */
+    /** The status line is about a running watch: shown with the switch on and a network being watched. */
+    val showWatchStatus: Boolean
+        get() = masterWatchEnabled && watchedNetworks.any { it.watchEnabled }
+
     val showWatchSkippedByVpn: Boolean
         get() = watchSkippedByVpn && masterWatchEnabled && watchedNetworks.any { it.watchEnabled }
 }

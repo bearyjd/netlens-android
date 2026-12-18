@@ -243,7 +243,32 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { it[WATCH_SKIPPED_BY_VPN] = skipped }
     }
 
+    /**
+     * What the last background watch run did, so the Devices screen can say when the network was
+     * last checked and why a run did not check. [WatchRunRecord.lastSweptAt] moves only on a run that
+     * recorded devices; a skipped or away run moves only [WatchRunRecord.lastAttemptAt]. An
+     * unreadable store, or a result name from a newer build, reads as "nothing recorded".
+     */
+    val watchRunRecord: Flow<WatchRunRecord> = safeData.map { prefs ->
+        WatchRunRecord(
+            lastSweptAt = prefs[WATCH_LAST_SWEPT_AT],
+            lastAttemptAt = prefs[WATCH_LAST_ATTEMPT_AT],
+            lastResult = prefs[WATCH_LAST_RESULT]?.let { name -> WatchRunResult.entries.firstOrNull { it.name == name } },
+        )
+    }
+
+    suspend fun recordWatchRun(result: WatchRunResult, at: Long) {
+        dataStore.edit {
+            it[WATCH_LAST_ATTEMPT_AT] = at
+            it[WATCH_LAST_RESULT] = result.name
+            if (result == WatchRunResult.SWEPT) it[WATCH_LAST_SWEPT_AT] = at
+        }
+    }
+
     companion object {
+        private val WATCH_LAST_SWEPT_AT = longPreferencesKey("watch_last_swept_at")
+        private val WATCH_LAST_ATTEMPT_AT = longPreferencesKey("watch_last_attempt_at")
+        private val WATCH_LAST_RESULT = stringPreferencesKey("watch_last_result")
         private val FAVORITES_KEY = stringSetPreferencesKey("favorite_tools")
         private val RECENTS_KEY = stringPreferencesKey("recent_tools")
         private val IPINFO_CONSENT_KEY = booleanPreferencesKey("ipinfo_consent_granted")
