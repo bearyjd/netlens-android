@@ -2,6 +2,8 @@ package com.ventouxlabs.netlens.feature.diagnosis
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -11,7 +13,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -25,6 +29,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -32,6 +37,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,13 +49,22 @@ import com.ventouxlabs.netlens.core.network.DefaultNetworkProbeResult
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
 
 @Composable
-fun DiagnosisScreen(onBack: () -> Unit, viewModel: DiagnosisViewModel = hiltViewModel()) {
+fun DiagnosisScreen(
+    onBack: () -> Unit,
+    onNavigateToTool: (String, String) -> Unit = { _, _ -> },
+    viewModel: DiagnosisViewModel = hiltViewModel(),
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val endpoint by viewModel.endpointResult.collectAsStateWithLifecycle()
     val probing by viewModel.isProbing.collectAsStateWithLifecycle()
     val isPro by LocalProStatus.current.isPro.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val title = stringResource(R.string.diagnosis_report_title)
+    // The passive check reads Android's own state and sends nothing, so it runs on open. The endpoint
+    // check sends traffic and stays behind its own button.
+    LaunchedEffect(Unit) {
+        if (viewModel.uiState.value == DiagnosisState.Ready) viewModel.check()
+    }
     DiagnosisContent(
         state = state,
         endpoint = endpoint,
@@ -55,6 +72,7 @@ fun DiagnosisScreen(onBack: () -> Unit, viewModel: DiagnosisViewModel = hiltView
         onBack = onBack,
         onCheck = viewModel::check,
         onCheckEndpoint = viewModel::checkEndpoint,
+        onNavigateToTool = onNavigateToTool,
         onCopyReport = { report -> ResultExporter.copyToClipboard(context, title, report) },
         onShareReport = if (isPro) {
             { report -> ResultExporter.shareAsText(context, title, report) }
@@ -77,11 +95,14 @@ internal fun DiagnosisContent(
     onCopyReport: (String) -> Unit,
     onShareReport: ((String) -> Unit)?,
     onShareCsv: ((String) -> Unit)?,
+    onNavigateToTool: (String, String) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     var preview by rememberSaveable { mutableStateOf<String?>(null) }
     var previewIsCsv by rememberSaveable { mutableStateOf(false) }
     val evidence = (state as? DiagnosisState.Finished)?.evidence
+    var showDetails by rememberSaveable { mutableStateOf(false) }
+    val verdict = if (state == DiagnosisState.Checking || probing) null else diagnose(evidence, endpoint)
     preview?.let { report ->
         val onShare = if (previewIsCsv) onShareCsv else onShareReport
         DiagnosisReportDialog(
@@ -112,18 +133,23 @@ internal fun DiagnosisContent(
             Button(onClick = onCheck, enabled = state != DiagnosisState.Checking) {
                 Text(stringResource(R.string.diagnosis_check))
             }
-            when (val current = state) {
-                DiagnosisState.Ready -> Unit
-                DiagnosisState.Checking -> LinearProgressIndicator(Modifier.fillMaxWidth())
-                is DiagnosisState.Finished -> EvidenceCard(networkSection(current.evidence, context::getString))
-            }
+            if (state == DiagnosisState.Checking) LinearProgressIndicator(Modifier.fillMaxWidth())
+            verdict?.let { VerdictCard(it) { step -> onNavigateToTool(step.route, step.query) } }
             Text(stringResource(R.string.diagnosis_endpoint_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.diagnosis_endpoint_intro, DefaultNetworkProbe.HOST, DefaultNetworkProbe.PORT))
             Button(onClick = onCheckEndpoint, enabled = !probing) {
                 Text(stringResource(R.string.diagnosis_endpoint_action))
             }
             if (probing) LinearProgressIndicator(Modifier.fillMaxWidth())
-            endpoint?.let { EvidenceCard(endpointSection(it, context::getString)) }
+            if (evidence != null || endpoint != null) {
+                TextButton(onClick = { showDetails = !showDetails }) {
+                    Text(stringResource(if (showDetails) R.string.diagnosis_details_hide else R.string.diagnosis_details_show))
+                }
+            }
+            if (showDetails) {
+                evidence?.let { EvidenceCard(networkSection(it, context::getString)) }
+                endpoint?.let { EvidenceCard(endpointSection(it, context::getString)) }
+            }
             if (evidence != null || endpoint != null) {
                 val canPreview = !probing && state != DiagnosisState.Checking
                 OutlinedButton(
@@ -191,6 +217,48 @@ private fun EvidenceCard(section: DiagnosisSection) {
                     Text(line.value, style = MaterialTheme.typography.bodyMedium)
                 }
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VerdictCard(verdict: Verdict, onStep: (NextStep) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val (container, content) = when (verdict.primary.severity) {
+        Severity.PROBLEM -> colors.errorContainer to colors.onErrorContainer
+        Severity.OK -> colors.primaryContainer to colors.onPrimaryContainer
+        else -> colors.surfaceVariant to colors.onSurfaceVariant
+    }
+    ElevatedCard(
+        Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
+        colors = CardDefaults.elevatedCardColors(containerColor = container, contentColor = content),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(verdict.primary.headline), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(verdict.primary.detail), style = MaterialTheme.typography.bodyMedium)
+            StepChips(verdict.primary.steps, onStep)
+            if (verdict.others.isNotEmpty()) {
+                Text(stringResource(R.string.diagnosis_verdict_other), style = MaterialTheme.typography.labelLarge)
+                verdict.others.forEach { other ->
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(other.headline), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(other.detail), style = MaterialTheme.typography.bodySmall)
+                        StepChips(other.steps, onStep)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StepChips(steps: List<NextStep>, onStep: (NextStep) -> Unit) {
+    if (steps.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        steps.forEach { step ->
+            AssistChip(onClick = { onStep(step) }, label = { Text(stringResource(step.label)) })
         }
     }
 }
