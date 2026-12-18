@@ -12,7 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   it reads, for example, "About every hour, last checked 14:05. Android may run checks late." If the
   latest background run did not check, it says why and when: skipped because of a VPN, not on a
   watched network, or failed after its retries. A skipped run never makes the network look freshly
-  checked. Not yet tried on a phone.
+  checked. Tried on a Pixel 8 Pro: the line is hidden with the switch off or no network watched, reads
+  "About every 15 minutes / hour / 6 hours" as the cadence changes, and showed "not checked yet. Not
+  on a watched network at 04:50" after the first background run. A run that checked, a VPN skip and a
+  failed run were not tried on a device.
 - **Host suggestions in Ping.** Under the host field, chips offer, in this order, your router (the
   gateway of the Wi-Fi or Ethernet network you are on; not offered on mobile data or a VPN), the last
   host you pinged and your saved targets, up to five in all. Tapping one only fills the field; nothing runs until you press Start. The
