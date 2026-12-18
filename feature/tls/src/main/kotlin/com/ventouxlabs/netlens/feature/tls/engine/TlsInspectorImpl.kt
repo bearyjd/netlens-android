@@ -31,13 +31,6 @@ class TlsInspectorImpl internal constructor(
 
     private companion object {
         const val CONNECT_TIMEOUT_MS = 10_000
-        const val MAX_HOST_LENGTH = 253
-
-        // One trailing dot marks a fully qualified name; a number with one is not a name.
-        val HOST_PATTERN = Regex(
-            "^(?![0-9.]*\\.$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*" +
-                "[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?$",
-        )
         private val DATE_PATTERN = "yyyy-MM-dd HH:mm:ss z"
 
         fun dateFormat(): DateTimeFormatter = DateTimeFormatter
@@ -106,15 +99,7 @@ class TlsInspectorImpl internal constructor(
         }
 
     private fun validateHost(host: String) {
-        require(
-            host.isNotBlank() &&
-                // The dot is not part of the name, so it does not count against the limit.
-                host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
-                !host.startsWith("-") &&
-                HOST_PATTERN.matches(host),
-        ) {
-            "Invalid host: must be a valid hostname"
-        }
+        require(isValidTlsHost(host)) { "Invalid host: must be a valid hostname" }
     }
 
     private fun mapCertificate(cert: X509Certificate): TlsCertInfo {
@@ -148,3 +133,19 @@ class TlsInspectorImpl internal constructor(
             ?: dn
     }
 }
+
+private const val MAX_HOST_LENGTH = 253
+
+// One trailing dot marks a fully qualified name; a number with one is not a name.
+private val HOST_PATTERN = Regex(
+    "^(?![0-9.]*\\.$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*" +
+        "[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?$",
+)
+
+/** Whether [TlsInspectorImpl] will inspect [host]. Chips offer only hosts that pass. */
+internal fun isValidTlsHost(host: String): Boolean =
+    host.isNotBlank() &&
+        // The dot is not part of the name, so it does not count against the limit.
+        host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
+        !host.startsWith("-") &&
+        HOST_PATTERN.matches(host)
