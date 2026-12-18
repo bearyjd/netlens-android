@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,10 +56,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.HostSuggestionChips
+import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.ResultActions
+import com.ventouxlabs.netlens.core.ui.orderHostSuggestions
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
 import com.ventouxlabs.netlens.feature.traceroute.engine.isLinkLocalIpv6
 import com.ventouxlabs.netlens.feature.traceroute.model.HopAnomaly
@@ -77,12 +82,20 @@ fun TracerouteScreen(
     modifier: Modifier = Modifier,
     viewModel: TracerouteViewModel = hiltViewModel(),
     savedTargetsViewModel: SavedTracerouteTargetsViewModel = hiltViewModel(),
+    suggestionsViewModel: TracerouteSuggestionsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(initialHost) {
         if (initialHost != null) viewModel.applyInitialHost(initialHost)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val saved by savedTargetsViewModel.state.collectAsStateWithLifecycle()
+    val suggestionSources by suggestionsViewModel.sources.collectAsStateWithLifecycle()
+    // Coming back to the screen and the end of a run are the moments the network is likely to have
+    // changed, and a gateway chip from the previous network would point at the wrong router.
+    LifecycleResumeEffect(state.isBusy) {
+        suggestionsViewModel.refreshGateway()
+        onPauseOrDispose {}
+    }
     var showSaved by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(showSaved) {
         if (showSaved) savedTargetsViewModel.refresh()
@@ -152,6 +165,7 @@ fun TracerouteScreen(
             onStopTrace = viewModel::stopTrace,
             onMeasure = viewModel::measureHops,
             onNavigateToTool = onNavigateToTool,
+            suggestions = suggestionSources,
             modifier = Modifier.padding(innerPadding),
         )
     }
@@ -168,6 +182,7 @@ internal fun TracerouteContent(
     onNavigateToTool: (String, String) -> Unit,
     modifier: Modifier = Modifier,
     onMeasure: () -> Unit = {},
+    suggestions: HostSuggestionSources = HostSuggestionSources(),
 ) {
     val listState = rememberLazyListState()
     val maxRtt = state.hops.maxOfOrNull { it.rttMs.firstOrNull() ?: 0f } ?: 1f
@@ -205,6 +220,19 @@ internal fun TracerouteContent(
                         ),
                         onFill = onHostChange,
                     ),
+            )
+        }
+
+        // Fills the field and nothing more: a tap never starts a trace.
+        val chips = remember(suggestions, state.host) { orderHostSuggestions(suggestions, state.host) }
+        if (chips.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            // Disabled, not removed, during a trace or a hop measurement: removing the row would move
+            // the controls under it, and a tap would change the host mid-run.
+            HostSuggestionChips(
+                suggestions = chips,
+                onPick = { onHostChange(it.host) },
+                enabled = !state.isBusy && !state.isMeasuring,
             )
         }
 
