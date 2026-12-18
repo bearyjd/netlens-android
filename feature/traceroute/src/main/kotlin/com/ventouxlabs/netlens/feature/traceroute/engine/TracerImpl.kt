@@ -13,14 +13,22 @@ import java.net.InetAddress
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
 
+private const val MAX_HOST_LENGTH = 253
+// One trailing dot marks a fully qualified name; a number with one is not a name.
+private val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
+
+/** Whether [TracerImpl] will run for [host]. A caller asks before offering a host that Start would refuse. */
+internal fun isValidTracerouteHost(host: String): Boolean =
+    // The trailing dot is not part of the name, so it does not count against the limit.
+    host.isNotBlank() && host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
+        !host.startsWith("-") && HOST_PATTERN.matches(host)
+
 class TracerImpl internal constructor(private val runPing: (List<String>) -> String) : Tracer {
 
     @Inject
     constructor() : this(::runPingProcess)
 
     private companion object {
-        // One trailing dot marks a fully qualified name; a number with one is not a name.
-        val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
         // iputils prints the source as "1.2.3.4" or "name (1.2.3.4)", with a colon after it on
         // Android and without one in newer releases. The time is "time=12.5 ms", "time=12,5 ms" in
         // a comma-decimal locale, or "time<1 ms" for a reply faster than the clock resolves.
@@ -52,13 +60,7 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
     }
 
     private fun validateHost(host: String): String {
-        // The trailing dot is not part of the name, so it does not count against the limit.
-        require(
-            host.isNotBlank() && host.removeSuffix(".").length <= 253 &&
-                !host.startsWith("-") && HOST_PATTERN.matches(host),
-        ) {
-            "Invalid host"
-        }
+        require(isValidTracerouteHost(host)) { "Invalid host" }
         return host
     }
 
