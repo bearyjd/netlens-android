@@ -21,6 +21,13 @@ interface NetworkIdentity {
     suspend fun currentNetworkKeys(scanned: List<LanDevice> = emptyList()): List<NetworkKey> =
         NetworkKeys.build(currentGatewayMac(), currentGatewayIp(), currentSubnet(), scanned)
 
+    /**
+     * A `gw-id` key proven by a TLS handshake with the LAN gateway, for a phone whose gateway MAC is
+     * unreadable. Null when the MAC is readable (no handshake is made), or the gateway cannot be
+     * proven. May open one connection to the gateway, so it is never called on its own.
+     */
+    suspend fun probeGatewayKey(): NetworkKey?
+
     /** Gateway MAC, gateway IP and subnet as read right now; two snapshots tell whether the network changed. */
     suspend fun snapshot(): NetworkSnapshot = NetworkSnapshot(currentGatewayMac(), currentGatewayIp(), currentSubnet())
 

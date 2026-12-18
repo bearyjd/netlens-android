@@ -25,6 +25,10 @@ import com.ventouxlabs.netlens.core.scan.engine.SsdpScannerImpl
 import com.ventouxlabs.netlens.core.scan.engine.SubnetScanner
 import com.ventouxlabs.netlens.core.scan.engine.SubnetScannerImpl
 import com.ventouxlabs.netlens.core.scan.network.AndroidNetworkLinkReader
+import com.ventouxlabs.netlens.core.scan.network.AndroidGatewayLocator
+import com.ventouxlabs.netlens.core.scan.network.GatewayIdentityProbe
+import com.ventouxlabs.netlens.core.scan.network.GatewayIdentityProbeImpl
+import com.ventouxlabs.netlens.core.scan.network.GatewayLocator
 import com.ventouxlabs.netlens.core.scan.network.NetworkIdentity
 import com.ventouxlabs.netlens.core.scan.network.NetworkLinkReader
 import com.ventouxlabs.netlens.core.scan.network.NetworkIdentityImpl
@@ -45,6 +49,12 @@ abstract class ScanModule {
     @Binds
     @Singleton
     abstract fun bindNetworkIdentity(impl: NetworkIdentityImpl): NetworkIdentity
+
+    @Binds
+    abstract fun bindGatewayLocator(impl: AndroidGatewayLocator): GatewayLocator
+
+    @Binds
+    abstract fun bindGatewayIdentityProbe(impl: GatewayIdentityProbeImpl): GatewayIdentityProbe
 
     @Binds
     @Singleton

@@ -14,6 +14,7 @@ import javax.inject.Singleton
 class NetworkIdentityImpl @Inject constructor(
     private val links: NetworkLinkReader,
     private val arpTableReader: ArpTableReader,
+    private val gatewayProbe: GatewayIdentityProbe,
 ) : NetworkIdentity {
 
     private fun link(): LinkInfo? = links.boundLink() ?: links.lanLink() ?: links.activeLink()
@@ -23,6 +24,10 @@ class NetworkIdentityImpl @Inject constructor(
         arpTableReader.invalidateCache()
         return arpTableReader.getMacForIp(gatewayIp)
     }
+
+    /** Asked for explicitly, and never when the gateway MAC is readable: that path needs no handshake. */
+    override suspend fun probeGatewayKey(): NetworkKey? =
+        if (currentGatewayMac() != null) null else gatewayProbe.probe()
 
     override fun currentGatewayIp(): String? = link()?.gatewayIp
 
