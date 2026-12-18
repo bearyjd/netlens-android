@@ -129,6 +129,16 @@
     <string name="devices_watch_remove">Remove</string>
     <string name="devices_watch_notif_prompt">Enable notifications to receive new-device alerts.</string>
     <string name="devices_watch_unresolved">Can\'t watch this network — connect to Wi-Fi and try again.</string>
+    <string name="devices_watch_every_15">About every 15 minutes</string>
+    <string name="devices_watch_every_30">About every 30 minutes</string>
+    <string name="devices_watch_every_60">About every hour</string>
+    <string name="devices_watch_every_360">About every 6 hours</string>
+    <string name="devices_watch_status_checked">%1$s, last checked %2$s.</string>
+    <string name="devices_watch_status_never">%1$s, not checked yet.</string>
+    <string name="devices_watch_status_skipped_vpn">Skipped at %1$s: VPN.</string>
+    <string name="devices_watch_status_away">Not on a watched network at %1$s.</string>
+    <string name="devices_watch_status_failed">Failed at %1$s.</string>
+    <string name="devices_watch_status_best_effort">Android may run checks late.</string>
     <string name="devices_watch_skipped_vpn">The last background check was skipped because the active VPN would have handled its network probes. Exclude this app or your local network from the VPN, or turn it off.</string>
     <string name="devices_alert_history">Alert history</string>
     <string name="devices_alert_empty">No device alerts recorded yet.</string>

@@ -135,6 +135,7 @@ class DevicesViewModel @Inject constructor(
                         cadence = it.cadence,
                         masterWatchEnabled = it.masterWatchEnabled,
                         watchSkippedByVpn = it.watchSkippedByVpn,
+                        watchRun = it.watchRun,
                         autoMergeEnabled = it.autoMergeEnabled,
                         suggestions = it.suggestions,
                         suggestionsOpen = it.suggestionsOpen,
@@ -175,6 +176,9 @@ class DevicesViewModel @Inject constructor(
                     it.copy(cadence = cadence, masterWatchEnabled = master, autoMergeEnabled = autoMerge)
                 }
             }
+        }
+        viewModelScope.launch {
+            userPreferences.watchRunRecord.collect { record -> _uiState.update { it.copy(watchRun = record) } }
         }
         viewModelScope.launch {
             userPreferences.watchSkippedByVpn.collect { skipped ->

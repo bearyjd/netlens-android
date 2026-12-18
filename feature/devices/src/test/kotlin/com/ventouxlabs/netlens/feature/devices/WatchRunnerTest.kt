@@ -17,7 +17,9 @@ import com.ventouxlabs.netlens.core.scan.network.NetworkKeyCanonicalizer
 import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey.Kind
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey
+import androidx.datastore.preferences.core.edit
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
+import com.ventouxlabs.netlens.core.data.preferences.WatchRunResult
 import com.ventouxlabs.netlens.core.data.testing.FakeDataStore
 import com.ventouxlabs.netlens.core.data.testing.FakeKeyValueStore
 import com.ventouxlabs.netlens.core.scan.engine.LanNetworkBinder
@@ -28,6 +30,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -205,6 +208,68 @@ class WatchRunnerTest {
             during()
             emit(LanDevice(ip = "192.168.1.10"))
         }
+    }
+
+    @Test
+    fun `a sweep records when it checked`() = runTest {
+        val watchedDao = FakeWatchedNetworkDao().also(::watchedHome)
+        val preferences = preferences()
+        val (r, _) = runner(homeIdentity(), watchedDao, oneDevice(), preferences = preferences)
+        val before = System.currentTimeMillis()
+
+        assertTrue(r.run() is WatchOutcome.Swept)
+
+        val record = preferences.watchRunRecord.first()
+        assertEquals(WatchRunResult.SWEPT, record.lastResult)
+        assertTrue(record.lastSweptAt!! >= before)
+        assertEquals(record.lastSweptAt, record.lastAttemptAt)
+    }
+
+    @Test
+    fun `a skipped run moves the attempt but not the last check`() = runTest {
+        val watchedDao = FakeWatchedNetworkDao().also(::watchedHome)
+        val preferences = preferences().apply { recordWatchRun(WatchRunResult.SWEPT, 1_000L) }
+        val interception = FakeProbeInterceptionDetector().apply { intercepted = true }
+        val (r, _) = runner(homeIdentity(), watchedDao, RecordingSweep(), interception = interception, preferences = preferences)
+
+        assertEquals(WatchOutcome.SkippedByVpn, r.run())
+
+        val record = preferences.watchRunRecord.first()
+        assertEquals(WatchRunResult.SKIPPED_BY_VPN, record.lastResult)
+        assertEquals(1_000L, record.lastSweptAt)
+        assertTrue(record.lastAttemptAt!! > 1_000L)
+    }
+
+    @Test
+    fun `a run away from a watched network records that, and keeps the last check`() = runTest {
+        val preferences = preferences().apply { recordWatchRun(WatchRunResult.SWEPT, 1_000L) }
+        val elsewhere = FakeNetworkIdentity().apply { gatewayMac = "AA:BB:CC:DD:EE:FF"; subnet = "10.0.0.0/24" }
+        val (r, _) = runner(elsewhere, FakeWatchedNetworkDao(), preferences = preferences)
+
+        assertEquals(WatchOutcome.NotWatched, r.run())
+
+        val record = preferences.watchRunRecord.first()
+        assertEquals(WatchRunResult.NOT_ON_WATCHED_NETWORK, record.lastResult)
+        assertEquals(1_000L, record.lastSweptAt)
+    }
+
+    @Test
+    fun `no gateway records the same as being away`() = runTest {
+        val preferences = preferences()
+        val (r, _) = runner(FakeNetworkIdentity().apply { gatewayMac = null }, FakeWatchedNetworkDao(), preferences = preferences)
+
+        assertEquals(WatchOutcome.NoGateway, r.run())
+
+        assertEquals(WatchRunResult.NOT_ON_WATCHED_NETWORK, preferences.watchRunRecord.first().lastResult)
+        assertNull(preferences.watchRunRecord.first().lastSweptAt)
+    }
+
+    @Test
+    fun `a stored result from a newer build reads as nothing recorded`() = runTest {
+        val store = FakeDataStore()
+        store.edit { it[androidx.datastore.preferences.core.stringPreferencesKey("watch_last_result")] = "SOMETHING_NEW" }
+        val record = UserPreferencesRepository(store, FakeKeyValueStore()).watchRunRecord.first()
+        assertNull(record.lastResult)
     }
 
     @Test
