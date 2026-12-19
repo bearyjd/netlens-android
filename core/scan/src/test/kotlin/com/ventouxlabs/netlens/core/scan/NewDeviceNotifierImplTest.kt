@@ -70,15 +70,15 @@ class NewDeviceNotifierImplTest {
 
     @Test
     fun `hostile names are flattened and cannot forge a line or direction`() {
-        val forged = device(1, "good\nSECURITY ALERT: tap here\r\n‮evil​\u0000")
+        val forged = device(1, "good\nSECURITY ALERT: tap here\r\n\u202Eevil\u200B\u0000")
         val long = device(2, "x".repeat(500), vendor = "v".repeat(500))
-        val blank = device(3, "\n​", vendor = "‮")
+        val blank = device(3, "\n\u200B", vendor = "\u202E")
         notifier.notifyNew(listOf(forged, long, blank))
 
         val lines = posted().single().lines()
         assertEquals(3, lines.size)
         lines.forEach { line ->
-            assertFalse(line, line.any { it == '\n' || it == '\r' || it == '\u0000' || it == '‮' || it == '​' })
+            assertFalse(line, line.any { it == '\n' || it == '\r' || it == '\u0000' || it == '\u202E' || it == '\u200B' })
             // Name and vendor are each capped, so the whole line stays bounded.
             assertTrue(line, line.length <= 2 * (NewDeviceNotifierImpl.MAX_NAME_LENGTH + 1) + 8)
         }
