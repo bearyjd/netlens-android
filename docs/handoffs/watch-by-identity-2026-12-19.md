@@ -46,7 +46,17 @@ would make their networks indistinguishable), stability across a router reboot o
 and any other router. A certificate renewal with a new key would make a watched network stop matching
 until it is watched again.
 
-## Still to do
+## Device check (Pixel 8 Pro, API 37, 2026-12-19)
 
-Device check on the Pixel 8 Pro: watch a network with the MAC unreadable, see the dialog wording for
-the certificate case, and confirm a background run is attributed to the row. Not tried on a phone.
+Done, with the home router (self-signed certificate) and the ARP table unreadable: Watch this network
+probed the router and showed the dialog with the certificate wording; Cancel wrote nothing; Watch
+stored the network; a background run recognised it, recorded its devices and set "last checked". With
+the stored key changed to another valid key, or the right key but another address range, the run was
+"not on a watched network" and recorded nothing, and "last checked" stayed at the earlier time. After
+restoring the row, the next run matched again. A database upgrade from v23 with old-format rows was
+checked separately (#344). No crash or ANR in the log.
+
+Not tried, and why: a router without a self-signed certificate on 443 (the refusal message), since only
+one router was available; a VPN, since none could be started; a second router or a reboot, so shared
+certificates and key stability remain unmeasured; the sweep's attribution of devices to the row id was
+seen only through the recorded devices, not in the database.

@@ -16,7 +16,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   address range are never used to recognise a network. The background check makes at most one
   handshake per run, only when a watched network is recognised this way and you are on its address
   range, and not while a VPN carries that range. Phones that can read the hardware address behave as
-  before and never make the handshake. Not yet tried on a phone.
+  before and never make the handshake. Tried on a Pixel 8 Pro (Android hides the ARP table) with the
+  home router: the dialog appeared with the certificate wording, Cancel wrote nothing, confirming
+  watched the network, and a background run recognised it and recorded its devices. A changed
+  certificate key, or the right key on another address range, was not swept. Not tried: a router
+  without a self-signed certificate (the refusal), a VPN, or a different router.
 - **Network Watch says when it last checked.** With the switch on and a network watched, a line under
   it reads, for example, "About every hour, last checked 14:05. Android may run checks late." If the
   latest background run did not check, it says why and when: skipped because of a VPN, not on a
