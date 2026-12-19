@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.devices
 
+import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
 import com.ventouxlabs.netlens.core.scan.network.FakeNetworkIdentity
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModelStore
@@ -67,6 +68,7 @@ class DeviceTaggingTest {
             userPreferences = UserPreferencesRepository(dataStore, keyValueStore),
             inventory = RecordingDeviceInventoryRepository(),
             watchScheduler = RecordingWatchScheduler(),
+            networkKeys = InventoryFakes().networkKeys,
             defaultDispatcher = UnconfinedTestDispatcher(),
         )
         viewModelStore.put("devices", viewModel)

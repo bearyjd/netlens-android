@@ -1,6 +1,8 @@
 package com.ventouxlabs.netlens.feature.devices
 
 import com.ventouxlabs.netlens.core.scan.network.FakeNetworkIdentity
+import com.ventouxlabs.netlens.core.scan.network.NetworkKey
+import com.ventouxlabs.netlens.feature.devices.model.WatchConfirm
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
@@ -50,6 +52,7 @@ class DevicesViewModelTest {
     private lateinit var knownDao: FakeKnownDeviceDao
     private lateinit var watchedDao: FakeWatchedNetworkDao
     private lateinit var identity: FakeNetworkIdentity
+    private lateinit var fakes: InventoryFakes
     private lateinit var userPreferences: UserPreferencesRepository
     private lateinit var scheduler: RecordingWatchScheduler
     private lateinit var viewModel: DevicesViewModel
@@ -72,6 +75,7 @@ class DevicesViewModelTest {
         knownDao = FakeKnownDeviceDao()
         watchedDao = FakeWatchedNetworkDao()
         identity = FakeNetworkIdentity()
+        fakes = InventoryFakes()
         val dataStore = PreferenceDataStoreFactory.create(
             scope = trackedDataStoreScope(),
             produceFile = { File(tempDir, "test_prefs.preferences_pb") },
@@ -87,7 +91,7 @@ class DevicesViewModelTest {
         scheduler = RecordingWatchScheduler()
         viewModel = DevicesViewModel(
             knownDao, watchedDao, identity, userPreferences,
-            RecordingDeviceInventoryRepository(), scheduler,
+            RecordingDeviceInventoryRepository(), scheduler, fakes.networkKeys,
             UnconfinedTestDispatcher(),
         )
         viewModelStore.put("devices", viewModel)
@@ -122,6 +126,7 @@ class DevicesViewModelTest {
         identity.gatewayMac = "AA:BB:CC:DD:EE:FF"
         identity.subnet = "192.168.1.0/24"
         viewModel.watchCurrentNetwork()
+        viewModel.confirmWatch()
         userPreferences.setWatchMasterEnabled(true)
 
         viewModel.uiState.test {
@@ -230,6 +235,7 @@ class DevicesViewModelTest {
         identity.subnet = "192.168.1.0/24"
         identity.ssid = "HomeWiFi"
         viewModel.watchCurrentNetwork()
+        viewModel.confirmWatch()
         val watched = watchedDao.getByIdentityKey("gw-mac:aabbccddeeff")
         assertEquals("HomeWiFi", watched?.displayName)
         assertEquals("192.168.1.0/24", watched?.subnet)
@@ -241,6 +247,7 @@ class DevicesViewModelTest {
         identity.subnet = "192.168.1.0/24"
         identity.ssid = "Home\u202EWi\u200BFi\n"
         viewModel.watchCurrentNetwork()
+        viewModel.confirmWatch()
         assertEquals("HomeWiFi", watchedDao.getByIdentityKey("gw-mac:aabbccddeeff")?.displayName)
     }
 
@@ -256,6 +263,7 @@ class DevicesViewModelTest {
         identity.gatewayMac = "aa-bb-cc-dd-ee-ff"
         identity.subnet = "192.168.1.0/24"
         viewModel.watchCurrentNetwork()
+        viewModel.confirmWatch()
         assertEquals(listOf("gw-mac:aabbccddeeff"), watchedDao.networks.map { it.identityKey })
     }
 
@@ -280,6 +288,110 @@ class DevicesViewModelTest {
         advanceUntilIdle()
         assertEquals(R.string.devices_watch_unresolved, viewModel.uiState.value.watchError)
         assertTrue(watchedDao.networks.isEmpty())
+    }
+
+    private val tlsKey = NetworkKey(NetworkKey.Kind.GATEWAY_ID, "tls_key_sha256:" + "ab".repeat(32))
+
+    private fun macLessNetwork(probe: NetworkKey? = tlsKey) {
+        identity.gatewayMac = null
+        identity.gatewayIp = "192.168.1.1"
+        identity.subnet = "192.168.1.0/24"
+        identity.ssid = "HomeWiFi"
+        identity.gatewayKey = probe
+    }
+
+    @Test
+    fun `a readable MAC stores a gw-mac row, asks first, and never probes`() = runTest {
+        identity.gatewayMac = "AA:BB:CC:DD:EE:FF"
+        identity.gatewayIp = "192.168.1.1"
+        identity.subnet = "192.168.1.0/24"
+        identity.ssid = "HomeWiFi"
+        identity.gatewayKey = tlsKey
+        viewModel.watchCurrentNetwork()
+        assertTrue(watchedDao.networks.isEmpty())
+        assertEquals(WatchConfirm("HomeWiFi", viaCertificate = false), viewModel.uiState.value.watchConfirm)
+        viewModel.confirmWatch()
+        assertEquals(listOf("gw-mac:aabbccddeeff"), watchedDao.networks.map { it.identityKey })
+        assertEquals(0, identity.probeCalls)
+        assertNull(viewModel.uiState.value.watchConfirm)
+    }
+
+    @Test
+    fun `without a MAC the probe key is stored as a gw-id with no prior scan, and its alias is registered`() = runTest {
+        macLessNetwork()
+        viewModel.watchCurrentNetwork()
+        assertTrue(watchedDao.networks.isEmpty())
+        assertTrue(fakes.aliases.all.isEmpty())
+        assertEquals(WatchConfirm("HomeWiFi", viaCertificate = true), viewModel.uiState.value.watchConfirm)
+        viewModel.confirmWatch()
+        val row = watchedDao.networks.single()
+        assertEquals(tlsKey.key, row.identityKey)
+        assertEquals("192.168.1.0/24", row.subnet)
+        assertTrue(row.watchEnabled)
+        assertEquals(tlsKey.key, fakes.aliases.canonicalFor(tlsKey.key))
+        assertEquals(1, identity.probeCalls)
+        assertEquals(tlsKey.key, fakes.networkKeys.canonicalForKey(row.identityKey))
+    }
+
+    @Test
+    fun `without a MAC and without a proven key nothing is watched and the user is told why`() = runTest {
+        macLessNetwork(probe = null)
+        viewModel.watchCurrentNetwork()
+        assertEquals(R.string.devices_watch_no_gateway_proof, viewModel.uiState.value.watchError)
+        assertNull(viewModel.uiState.value.watchConfirm)
+        viewModel.confirmWatch()
+        assertTrue(watchedDao.networks.isEmpty())
+        assertTrue(fakes.aliases.all.isEmpty())
+    }
+
+    @Test
+    fun `no subnet is refused as unresolved before any probe`() = runTest {
+        macLessNetwork()
+        identity.subnet = null
+        viewModel.watchCurrentNetwork()
+        assertEquals(R.string.devices_watch_unresolved, viewModel.uiState.value.watchError)
+        assertEquals(0, identity.probeCalls)
+        assertTrue(watchedDao.networks.isEmpty())
+    }
+
+    @Test
+    fun `cancelling the confirm dialog writes nothing`() = runTest {
+        macLessNetwork()
+        viewModel.watchCurrentNetwork()
+        viewModel.cancelWatch()
+        assertNull(viewModel.uiState.value.watchConfirm)
+        viewModel.confirmWatch()
+        assertTrue(watchedDao.networks.isEmpty())
+        assertTrue(fakes.aliases.all.isEmpty())
+    }
+
+    @Test
+    fun `the confirm dialog names the network with hostile characters flattened`() = runTest {
+        macLessNetwork()
+        identity.ssid = "Home\u202EWi\u200BFi\n\u0007"
+        viewModel.watchCurrentNetwork()
+        val label = viewModel.uiState.value.watchConfirm?.label
+        assertEquals("HomeWiFi", label)
+        assertEquals(label, com.ventouxlabs.netlens.core.network.DisplayText.flatten(label))
+    }
+
+    @Test
+    fun `the dialog falls back to the subnet when there is no SSID`() = runTest {
+        macLessNetwork()
+        identity.ssid = null
+        viewModel.watchCurrentNetwork()
+        assertEquals("192.168.1.0/24", viewModel.uiState.value.watchConfirm?.label)
+    }
+
+    @Test
+    fun `watching the same network again leaves one row and one alias`() = runTest {
+        macLessNetwork()
+        repeat(2) {
+            viewModel.watchCurrentNetwork()
+            viewModel.confirmWatch()
+        }
+        assertEquals(listOf(tlsKey.key), watchedDao.networks.map { it.identityKey })
+        assertEquals(1, fakes.aliases.all.count { it.aliasKey == tlsKey.key })
     }
 
     @Test
@@ -383,7 +495,7 @@ class DevicesViewModelTest {
         val standardScheduler = RecordingWatchScheduler()
         val vm = DevicesViewModel(
             dao, watchedDao, identity, prefs,
-            RecordingDeviceInventoryRepository(), standardScheduler,
+            RecordingDeviceInventoryRepository(), standardScheduler, InventoryFakes().networkKeys,
             StandardTestDispatcher(testScheduler),
         )
         viewModelStore.put("devices-standard", vm)

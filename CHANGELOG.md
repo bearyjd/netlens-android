@@ -8,6 +8,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **Watch this network now works on phones that cannot read the router's hardware address.** When
+  Android hides the ARP table (as on a Pixel 8 Pro), NetLens makes one secure handshake with the
+  router and recognises the network by the router's certificate key. Before watching, a dialog names
+  the network and, for a certificate match, says it is slightly less certain than a hardware address.
+  If the router cannot be verified, nothing is watched and the screen says so; the network name and
+  address range are never used to recognise a network. The background check makes at most one
+  handshake per run, only when a watched network is recognised this way and you are on its address
+  range, and not while a VPN carries that range. Phones that can read the hardware address behave as
+  before and never make the handshake. Tried on a Pixel 8 Pro (Android hides the ARP table) with the
+  home router: the dialog appeared with the certificate wording, Cancel wrote nothing, confirming
+  watched the network, and a background run recognised it and recorded its devices. A changed
+  certificate key, or the right key on another address range, was not swept. Not tried: a router
+  without a self-signed certificate (the refusal), a VPN, or a different router.
 - **Network Watch says when it last checked.** With the switch on and a network watched, a line under
   it reads, for example, "About every hour, last checked 14:05. Android may run checks late." If the
   latest background run did not check, it says why and when: skipped because of a VPN, not on a

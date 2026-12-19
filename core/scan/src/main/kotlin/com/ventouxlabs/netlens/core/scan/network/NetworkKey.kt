@@ -77,9 +77,29 @@ object NetworkKeys {
     const val MAX_GATEWAY_ID_LENGTH = 128
     const val MAX_LABEL_LENGTH = 64
 
-    /** Strongest first: `gw-mac`, `gw-id`, `l3`. [scanned] is searched for the device at the gateway IP. */
-    fun build(gatewayMac: String?, gatewayIp: String?, subnet: String?, scanned: List<LanDevice>): List<NetworkKey> =
-        listOfNotNull(NetworkKey.gatewayMac(gatewayMac), gatewayId(gatewayIp, scanned), layer3(gatewayIp, subnet))
+    /**
+     * Strongest first: `gw-mac`, `gw-id`, `l3`. [scanned] is searched for the device at the gateway IP.
+     *
+     * [gatewayProof] is a `gw-id` proven by a handshake with the gateway (see
+     * `NetworkIdentity.probeGatewayKey`). It is used only when no scanned gateway id exists, so one
+     * rule holds in the foreground and the background: a scanned proven gateway id wins, else the
+     * probe key. The two are never both present, so one network never carries two gateway ids. It is
+     * re-read through [NetworkKey.parse]: anything that is not a gateway id in this app's spelling is dropped.
+     */
+    fun build(
+        gatewayMac: String?,
+        gatewayIp: String?,
+        subnet: String?,
+        scanned: List<LanDevice>,
+        gatewayProof: NetworkKey? = null,
+    ): List<NetworkKey> = listOfNotNull(
+        NetworkKey.gatewayMac(gatewayMac),
+        gatewayId(gatewayIp, scanned) ?: proof(gatewayProof),
+        layer3(gatewayIp, subnet),
+    )
+
+    private fun proof(key: NetworkKey?): NetworkKey? =
+        key?.takeIf { it.kind == NetworkKey.Kind.GATEWAY_ID }?.let { NetworkKey.parse(it.key) }
 
     /**
      * The SSID when the platform will tell us, else the subnet. Both are attacker-influenced, so they

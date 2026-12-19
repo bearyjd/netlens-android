@@ -7,6 +7,7 @@ import com.ventouxlabs.netlens.core.scan.DeviceInventoryRepository
 import com.ventouxlabs.netlens.core.scan.identity.MergeSuggestion
 import com.ventouxlabs.netlens.core.scan.network.NetworkIdentity
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey
+import com.ventouxlabs.netlens.core.scan.network.NetworkKeyCanonicalizer
 import com.ventouxlabs.netlens.core.scan.network.NetworkKeys
 import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.core.data.dao.KnownDeviceDao
@@ -29,6 +30,7 @@ import com.ventouxlabs.netlens.feature.devices.model.UserField
 import com.ventouxlabs.netlens.feature.devices.model.DevicesUiState
 import com.ventouxlabs.netlens.feature.devices.model.MergeSuggestionUi
 import com.ventouxlabs.netlens.feature.devices.model.WatchCadence
+import com.ventouxlabs.netlens.feature.devices.model.WatchConfirm
 import com.ventouxlabs.netlens.feature.devices.model.bidiIsolate
 import com.ventouxlabs.netlens.feature.devices.model.buildMergeSuggestionUi
 import com.ventouxlabs.netlens.feature.devices.model.safeDisplay
@@ -62,6 +64,7 @@ class DevicesViewModel @Inject constructor(
     private val userPreferences: UserPreferencesRepository,
     private val inventory: DeviceInventoryRepository,
     private val watchScheduler: WatchScheduler,
+    private val networkKeys: NetworkKeyCanonicalizer,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
@@ -143,6 +146,7 @@ class DevicesViewModel @Inject constructor(
                         suggestionBusyKey = it.suggestionBusyKey,
                         suggestionMessage = it.suggestionMessage,
                         watchError = it.watchError,
+                        watchConfirm = it.watchConfirm,
                         selectedDevice = next.selectedDevice ?: previous,
                         detailDraft = it.detailDraft,
                         detailSaving = it.detailSaving,
@@ -437,24 +441,77 @@ class DevicesViewModel @Inject constructor(
         viewModelScope.launch { knownDeviceDao.delete(id) }
     }
 
+    /** The network the confirm dialog is about: kept out of [DevicesUiState] because its keys are not display text. */
+    private class PendingWatch(val keys: List<NetworkKey>, val identityKey: String, val subnet: String, val displayName: String?)
+
+    private var pendingWatch: PendingWatch? = null
+    private var watchJob: Job? = null
+
+    /**
+     * Works out which network this is and asks the user to confirm it; nothing is written until
+     * [confirmWatch]. The identity is the gateway MAC when ARP can read it. Only without one is the
+     * gateway probed for a certificate key (one handshake). `l3` and the SSID never identify a
+     * network, so with no strong key the answer is a refusal, not a fallback.
+     */
     fun watchCurrentNetwork() {
-        viewModelScope.launch {
-            // Stored as the key text, so a MAC the key rules refuse (junk, multicast) cannot be watched.
-            val identityKey = NetworkKey.gatewayMac(networkIdentity.currentGatewayMac())?.key
+        if (watchJob?.isActive == true) return
+        watchJob = viewModelScope.launch {
+            pendingWatch = null
+            _uiState.update { it.copy(watchConfirm = null) }
             val subnet = networkIdentity.currentSubnet()
-            if (identityKey == null || subnet == null) {
+            if (subnet == null) {
                 _uiState.update { it.copy(watchError = R.string.devices_watch_unresolved) }
                 return@launch
             }
+            var keys = networkIdentity.currentNetworkKeys()
+            if (keys.none { it.isStrong }) {
+                // A readable but unusable MAC (junk, multicast) is the old "can't watch" case, not a probe case.
+                if (networkIdentity.currentGatewayMac() != null) {
+                    _uiState.update { it.copy(watchError = R.string.devices_watch_unresolved) }
+                    return@launch
+                }
+                val proof = networkIdentity.probeGatewayKey()
+                if (proof != null) keys = networkIdentity.currentNetworkKeys(gatewayProof = proof)
+            }
+            // Stored as the key text as observed (gw-mac or gw-id), so a stored key is read back by NetworkKey.parse.
+            val strong = keys.firstOrNull { it.isStrong }
+            if (strong == null || networkKeys.currentIdentity(keys) == null) {
+                _uiState.update { it.copy(watchError = R.string.devices_watch_no_gateway_proof) }
+                return@launch
+            }
+            pendingWatch = PendingWatch(keys, strong.key, subnet, NetworkKeys.label(networkIdentity.currentSsid(), null))
+            _uiState.update {
+                it.copy(
+                    watchConfirm = WatchConfirm(
+                        label = NetworkKeys.label(networkIdentity.currentSsid(), subnet),
+                        viaCertificate = strong.kind == NetworkKey.Kind.GATEWAY_ID,
+                    ),
+                )
+            }
+        }
+    }
+
+    /** Writes the confirmed network and registers its key aliases. Watching the same network again replaces its row. */
+    fun confirmWatch() {
+        val pending = pendingWatch ?: return
+        pendingWatch = null
+        _uiState.update { it.copy(watchConfirm = null) }
+        viewModelScope.launch {
+            networkKeys.canonicalize(pending.keys, System.currentTimeMillis())
             watchedNetworkDao.upsert(
                 WatchedNetworkEntity(
-                    displayName = NetworkKeys.label(networkIdentity.currentSsid(), null),
-                    identityKey = identityKey,
-                    subnet = subnet,
+                    displayName = pending.displayName,
+                    identityKey = pending.identityKey,
+                    subnet = pending.subnet,
                     watchEnabled = true,
                 ),
             )
         }
+    }
+
+    fun cancelWatch() {
+        pendingWatch = null
+        _uiState.update { it.copy(watchConfirm = null) }
     }
 
     fun clearWatchError() {
