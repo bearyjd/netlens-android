@@ -1,6 +1,6 @@
 # Watch baseline and grouped alerts (2026-12-19)
 
-Branch `feat/watch-baseline-grouped-alerts`. Not yet tried on a phone.
+Branch `feat/watch-baseline-grouped-alerts`. Tried on a Pixel 8 Pro (see Device check below).
 
 ## Problem
 
@@ -81,3 +81,15 @@ is left out on purpose.
 How the grouped notification looks on a real shade (InboxStyle, collapsed text, the sub text),
 that a second run replaces the first, and that the first sweep of a newly watched network is silent
 on a phone. JVM tests cannot show any of that.
+
+## Device check (Pixel 8 Pro, API 37, 2026-12-19)
+
+On a freshly cleared test package with notifications granted: turning Watch on and watching the
+network recorded 40 devices, wrote no alert rows and posted no notification (database and
+`dumpsys notification` both checked). The next background run found two devices that had joined the
+network and posted one InboxStyle notification, "2 new devices detected", with the fixed id and the
+two names in direction isolates; the database then held 42 devices and 2 alert rows. No crash or ANR
+in the log. The package's data and notification permission were cleared afterwards.
+
+Not tried: the look of the notification in the shade, a later run replacing an unread one, a failed
+first sweep, and removing and re-watching the network on the device.
