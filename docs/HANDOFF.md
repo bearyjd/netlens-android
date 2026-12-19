@@ -15,3 +15,4 @@ For current product priorities and release readiness, see the [feature roadmap](
 - **Completed, rejected, and deferred agent-work items:** [roadmap archive](archive/agent-roadmap-2026-09-13.md). Consult this before reopening a prior testing, Robolectric, fixture, or security proposal.
 
 When a task is finished, put durable operational guidance in its owning document and archive a dated handoff rather than extending this index.
+- **Watch baseline and grouped alerts, December 19:** [handoff](handoffs/watch-baseline-grouped-alerts-2026-12-19.md) records why the first sweep of a watched network is a silent baseline (derived from sightings, no migration), the one-notification-per-scan change, and what is device-only.

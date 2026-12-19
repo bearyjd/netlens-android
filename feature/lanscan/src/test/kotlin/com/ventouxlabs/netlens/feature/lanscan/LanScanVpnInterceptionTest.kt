@@ -102,7 +102,7 @@ class LanScanVpnInterceptionTest {
             deviceInventoryRepository = InventoryFakes().repository(
                 object : NewDeviceNotifier {
                     override fun createChannel() {}
-                    override fun notify(device: KnownDeviceEntity) { notified.add(device) }
+                    override fun notifyNew(devices: List<KnownDeviceEntity>) { notified.addAll(devices) }
                 },
                 autoMerge = false,
             ),

@@ -15,6 +15,8 @@ class FakeDeviceSightingDao : DeviceSightingDao {
     override suspend fun getForDevice(deviceId: Long): List<DeviceSightingEntity> =
         rows.filter { it.deviceId == deviceId }.sortedByDescending { it.lastSeen }
 
+    override suspend fun hasAnyForNetwork(networkKey: String): Boolean = rows.any { it.networkKey == networkKey }
+
     override suspend fun insertIfNew(sighting: DeviceSightingEntity): Long {
         if (rows.any { sameKey(it, sighting) }) return -1L
         rows += sighting

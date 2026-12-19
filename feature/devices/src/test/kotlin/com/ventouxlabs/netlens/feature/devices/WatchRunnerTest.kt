@@ -15,6 +15,7 @@ import com.ventouxlabs.netlens.core.scan.engine.FakeSubnetScanner
 import com.ventouxlabs.netlens.core.scan.model.LanDevice
 import com.ventouxlabs.netlens.core.scan.network.NetworkKeyCanonicalizer
 import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
+import com.ventouxlabs.netlens.core.scan.testing.RecordingNewDeviceNotifier
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey.Kind
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey
 import com.ventouxlabs.netlens.core.scan.network.NetworkKeys
@@ -542,5 +543,77 @@ class WatchRunnerTest {
 
         r.run()
         assertEquals(1, identity.probeCalls)
+    }
+
+    // End to end with the real inventory: the first sweep of a watched network is a silent baseline.
+    private fun realRunner(
+        fakes: InventoryFakes,
+        notifier: RecordingNewDeviceNotifier,
+        scanner: FakeSubnetScanner,
+        watchedDao: FakeWatchedNetworkDao,
+    ): WatchRunner {
+        val oui = FakeOuiLookup()
+        return WatchRunner(
+            homeIdentity(),
+            watchedDao,
+            DeviceDiscoveryPipelineImpl(
+                scanner, FakeLanMdnsScanner(), FakeSsdpScanner(), FakeNetBiosProber(), FakeArpTableReader(), DeviceFingerprinterImpl(oui), oui,
+            ),
+            fakes.repository(notifier, autoMerge = false),
+            fakes.networkKeys,
+            FakeProbeInterceptionDetector(),
+            preferences(),
+        )
+    }
+
+    @Test
+    fun `the first sweep is a silent baseline and a later new device alerts once`() = runTest {
+        val fakes = InventoryFakes()
+        val notifier = RecordingNewDeviceNotifier()
+        val scanner = FakeSubnetScanner().apply {
+            devices = listOf(LanDevice(ip = "192.168.1.10"), LanDevice(ip = "192.168.1.11"))
+        }
+        val r = realRunner(fakes, notifier, scanner, FakeWatchedNetworkDao().also(::watchedHome))
+
+        assertEquals(WatchOutcome.Swept(2), r.run())
+        assertEquals(2, fakes.known.allDevices.size)
+        assertTrue(notifier.batches.isEmpty())
+        assertTrue(fakes.known.observeAlerts().first().isEmpty())
+
+        scanner.devices = scanner.devices + LanDevice(ip = "192.168.1.12")
+        assertEquals(WatchOutcome.Swept(3), r.run())
+        assertEquals(listOf(listOf("192.168.1.12")), notifier.batches.map { b -> b.map { it.ip } })
+        assertEquals(1, fakes.known.observeAlerts().first().size)
+    }
+
+    @Test
+    fun `a sweep that answers nothing does not use up the baseline`() = runTest {
+        val fakes = InventoryFakes()
+        val notifier = RecordingNewDeviceNotifier()
+        val scanner = FakeSubnetScanner()
+        val r = realRunner(fakes, notifier, scanner, FakeWatchedNetworkDao().also(::watchedHome))
+
+        assertEquals(WatchOutcome.Swept(0), r.run())
+        scanner.devices = listOf(LanDevice(ip = "192.168.1.10"), LanDevice(ip = "192.168.1.11"))
+        r.run()
+
+        assertTrue(notifier.batches.isEmpty())
+        assertTrue(fakes.known.observeAlerts().first().isEmpty())
+    }
+
+    @Test
+    fun `removing and watching the network again under a new row id does not flood`() = runTest {
+        val fakes = InventoryFakes()
+        val notifier = RecordingNewDeviceNotifier()
+        val scanner = oneDevice()
+        val dao = FakeWatchedNetworkDao().also(::watchedHome)
+        realRunner(fakes, notifier, scanner, dao).run()
+
+        dao.delete(7)
+        watchedHome(dao) // re-upserted: the fake mints a new row id
+        scanner.devices = scanner.devices + LanDevice(ip = "192.168.1.11")
+        realRunner(fakes, notifier, scanner, dao).run()
+
+        assertEquals(listOf(listOf("192.168.1.11")), notifier.batches.map { b -> b.map { it.ip } })
     }
 }

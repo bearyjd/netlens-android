@@ -86,7 +86,7 @@ class DevicesViewModelSuggestionsTest {
             fakes.repository(
                 notifier = object : NewDeviceNotifier {
                     override fun createChannel() = Unit
-                    override fun notify(device: KnownDeviceEntity) = Unit
+                    override fun notifyNew(devices: List<KnownDeviceEntity>) = Unit
                 },
                 autoMerge = false,
             ),

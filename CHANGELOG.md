@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- **One notification per scan, and a quiet first sweep of a watched network.** Several new devices
+  found in one scan are now one notification that gives the count and lists a few names, instead of
+  one per device; a later scan replaces it rather than stacking. The first background sweep of a
+  newly watched network records its devices without alerting on any of them, so turning on Watch no
+  longer raises an alert for every device on the network. Each new device still gets its own row in
+  the alert history, and the notification channel is unchanged. Tried on a Pixel 8 Pro on a fresh
+  install: watching the network recorded 40 devices with no notification and no alert rows, and the
+  next background run found two new devices and posted one "2 new devices detected" notification
+  with two alert rows. Not tried: how the notification looks in the shade, a run that replaces an
+  unread notification, or a failed first sweep.
 - **Watch this network now works on phones that cannot read the router's hardware address.** When
   Android hides the ARP table (as on a Pixel 8 Pro), NetLens makes one secure handshake with the
   router and recognises the network by the router's certificate key. Before watching, a dialog names

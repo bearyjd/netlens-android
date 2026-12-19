@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     id("netlens.android.library")
     id("netlens.hilt")
+    id("netlens.android.robolectric")
 }
 
 android {

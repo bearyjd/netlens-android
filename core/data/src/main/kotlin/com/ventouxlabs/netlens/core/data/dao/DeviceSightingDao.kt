@@ -12,6 +12,10 @@ interface DeviceSightingDao {
     @Query("SELECT * FROM device_sightings WHERE deviceId = :deviceId ORDER BY lastSeen DESC")
     suspend fun getForDevice(deviceId: Long): List<DeviceSightingEntity>
 
+    /** Whether any device has ever been recorded as seen on [networkKey] (a canonical network key). */
+    @Query("SELECT EXISTS(SELECT 1 FROM device_sightings WHERE networkKey = :networkKey)")
+    suspend fun hasAnyForNetwork(networkKey: String): Boolean
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIfNew(sighting: DeviceSightingEntity): Long
 
