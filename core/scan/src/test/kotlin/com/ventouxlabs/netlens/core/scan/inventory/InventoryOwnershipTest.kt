@@ -1,7 +1,7 @@
 package com.ventouxlabs.netlens.core.scan.inventory
 
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
-import com.ventouxlabs.netlens.core.scan.RecordingNewDeviceNotifier
+import com.ventouxlabs.netlens.core.scan.testing.RecordingNewDeviceNotifier
 import com.ventouxlabs.netlens.core.scan.identity.IdentityHarness
 import com.ventouxlabs.netlens.core.scan.identity.MAC1
 import com.ventouxlabs.netlens.core.scan.identity.MAC1_ID

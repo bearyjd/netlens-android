@@ -5,7 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.testing.FakeKeyValueStore
 import com.ventouxlabs.netlens.core.scan.DefaultAutoMergeSetting
-import com.ventouxlabs.netlens.core.scan.RecordingNewDeviceNotifier
+import com.ventouxlabs.netlens.core.scan.testing.RecordingNewDeviceNotifier
 import com.ventouxlabs.netlens.core.scan.identity.IdentityHarness
 import com.ventouxlabs.netlens.core.scan.identity.MAC1
 import com.ventouxlabs.netlens.core.scan.identity.lan

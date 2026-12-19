@@ -15,7 +15,7 @@ class SnapshotNetworkKeyTest {
     private val repository = fakes.repository(
         object : NewDeviceNotifier {
             override fun createChannel() {}
-            override fun notify(device: KnownDeviceEntity) {}
+            override fun notifyNew(devices: List<KnownDeviceEntity>) {}
         },
         autoMerge = false,
     )

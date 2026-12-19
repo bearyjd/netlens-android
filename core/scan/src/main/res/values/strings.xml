@@ -5,4 +5,10 @@
     <string name="lanscan_notification_new_device_title">New device detected</string>
     <string name="lanscan_notification_new_device_text">%1$s (%2$s)</string>
     <string name="lanscan_notification_unknown_vendor">Unknown vendor</string>
+    <plurals name="lanscan_notification_new_devices_title">
+        <item quantity="one">%d new device detected</item>
+        <item quantity="other">%d new devices detected</item>
+    </plurals>
+    <string name="lanscan_notification_new_devices_more">+%d more</string>
+    <string name="lanscan_notification_new_devices_summary">Tap to review in Devices</string>
 </resources>

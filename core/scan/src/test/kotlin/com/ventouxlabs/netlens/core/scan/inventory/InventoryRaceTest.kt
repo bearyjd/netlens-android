@@ -4,7 +4,7 @@ import com.ventouxlabs.netlens.core.data.dao.DeviceIdentityDao
 import com.ventouxlabs.netlens.core.data.model.DeviceIdentifierEntity
 import com.ventouxlabs.netlens.core.data.model.DeviceObservationEntity
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
-import com.ventouxlabs.netlens.core.scan.RecordingNewDeviceNotifier
+import com.ventouxlabs.netlens.core.scan.testing.RecordingNewDeviceNotifier
 import com.ventouxlabs.netlens.core.scan.identity.IdentityHarness
 import com.ventouxlabs.netlens.core.scan.identity.MAC1
 import com.ventouxlabs.netlens.core.scan.identity.MAC1_ID

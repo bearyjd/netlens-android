@@ -93,7 +93,7 @@ internal class FakeLanScanHistoryDao : LanScanHistoryDao {
 
 internal class FakeNewDeviceNotifier : NewDeviceNotifier {
     override fun createChannel() {}
-    override fun notify(device: KnownDeviceEntity) {}
+    override fun notifyNew(devices: List<KnownDeviceEntity>) {}
 }
 
 /**

@@ -35,9 +35,14 @@ import javax.inject.Singleton
 interface DeviceInventoryRepository {
     /**
      * Persists a scan's devices into the known-device inventory, tagging each row with
-     * [networkId] (null for ad-hoc foreground scans). Fires [NewDeviceNotifier] once per genuinely
-     * new row (a new device, or a newly inserted identifier-conflict row) and never for a re-seen
-     * device or a merge. Shared by foreground LanScan and the background watch.
+     * [networkId] (null for ad-hoc foreground scans). Calls [NewDeviceNotifier.notifyNew] once, after
+     * the whole scan is persisted, with the genuinely new rows (new devices and newly inserted
+     * identifier-conflict rows), and not at all when there are none; never for a re-seen device or a
+     * merge. Shared by foreground LanScan and the background watch.
+     *
+     * The first scan of a watched network ([networkId] non-null and no device ever seen under the
+     * scan's canonical network key) is a baseline: its devices are recorded but raise no
+     * notification and no alert-history row. A scan with [networkId] null is never a baseline.
      *
      * [network] says which network the scan ran on: sightings and NETWORK-scoped identifiers are
      * stored under its canonical key and its label. With no keys every scan shares one fallback key.
@@ -116,15 +121,33 @@ class DeviceInventoryRepositoryImpl @Inject constructor(
         if (devices.isEmpty()) return@withLock
         val now = System.currentTimeMillis()
         val canonical = networkKeys.canonicalize(network.keys, now)
-        val run = ScanRun(networkId, now, canonical, network.label, ResolveOptions(autoMergeSetting.isEnabled()))
-        val first = resolver.resolve(devices, canonical, run.now, run.options)
-        first.newConflictRows.forEach { recordAndNotify(it, DeviceAlertKind.IDENTITY_CONFLICT, run.now) }
-        for (resolved in first.devices) {
-            persist(resolved, first.suggestions.forNewDevice(resolved), run)
+        // Decided before anything of this scan is written: the first row would end the baseline.
+        val baseline = networkId != null && !sightingDao.hasAnyForNetwork(canonical)
+        val run = ScanRun(networkId, now, canonical, network.label, ResolveOptions(autoMergeSetting.isEnabled()), baseline)
+        try {
+            val first = resolver.resolve(devices, canonical, run.now, run.options)
+            first.newConflictRows.forEach { recordAndNotify(it, DeviceAlertKind.IDENTITY_CONFLICT, run) }
+            for (resolved in first.devices) {
+                persist(resolved, first.suggestions.forNewDevice(resolved), run)
+            }
+        } finally {
+            // Also when the scan fails midway: rows already recorded as alerts are still announced.
+            if (run.fresh.isNotEmpty()) newDeviceNotifier.notifyNew(run.fresh.toList())
         }
     }
 
-    private class ScanRun(val networkId: Long?, val now: Long, val canonicalKey: String, val networkLabel: String?, val options: ResolveOptions)
+    private class ScanRun(
+        val networkId: Long?,
+        val now: Long,
+        val canonicalKey: String,
+        val networkLabel: String?,
+        val options: ResolveOptions,
+        /** First scan of a watched network: record devices, raise no alerts. */
+        val baseline: Boolean,
+    ) {
+        /** Rows this scan genuinely created and recorded an alert for, notified together at its end. */
+        val fresh = mutableListOf<KnownDeviceEntity>()
+    }
 
     /**
      * Applies one resolved device. A lost insert race (another writer owns one of its identifiers)
@@ -163,7 +186,7 @@ class DeviceInventoryRepositoryImpl @Inject constructor(
     private suspend fun reResolve(resolved: ResolvedDevice, run: ScanRun): Pair<ResolvedDevice, List<MergeSuggestion.ForNewDevice>> {
         val device = resolved.device.copy(identifiers = resolved.ownedIdentifiers)
         val result = resolver.resolve(listOf(device), run.canonicalKey, run.now, run.options)
-        result.newConflictRows.forEach { recordAndNotify(it, DeviceAlertKind.IDENTITY_CONFLICT, run.now) }
+        result.newConflictRows.forEach { recordAndNotify(it, DeviceAlertKind.IDENTITY_CONFLICT, run) }
         val again = result.devices.single()
         return again.copy(untrustedClaims = again.untrustedClaims + resolved.untrustedClaims) to result.suggestions.forNewDevice(again)
     }
@@ -204,24 +227,25 @@ class DeviceInventoryRepositoryImpl @Inject constructor(
             inserted
         }
         if (id == DeviceIdentityDao.DUPLICATE) return false
-        recordAndNotify(row.copy(id = id), DeviceAlertKind.NEW_DEVICE, run.now)
+        recordAndNotify(row.copy(id = id), DeviceAlertKind.NEW_DEVICE, run)
         suggestions.forEach { resolver.persistSuggestion(id, it, run.now) }
         return true
     }
 
-    private suspend fun recordAndNotify(device: KnownDeviceEntity, kind: DeviceAlertKind, now: Long) {
+    private suspend fun recordAndNotify(device: KnownDeviceEntity, kind: DeviceAlertKind, run: ScanRun) {
+        if (run.baseline) return
         val ip = DisplayText.flatten(device.ip).orEmpty()
         val recorded = knownDeviceDao.recordAlert(
             DeviceAlertEntity(
                 deviceId = device.id,
-                occurredAt = now,
+                occurredAt = run.now,
                 kind = kind,
                 name = DisplayText.flatten(device.hostname) ?: ip,
                 ip = ip,
                 vendor = DisplayText.flatten(device.vendor),
             ),
         )
-        if (recorded) newDeviceNotifier.notify(device)
+        if (recorded) run.fresh.add(device)
     }
 
     private fun List<MergeSuggestion>.forNewDevice(resolved: ResolvedDevice) =

@@ -3,7 +3,7 @@ package com.ventouxlabs.netlens.core.scan.inventory
 import com.ventouxlabs.netlens.core.data.model.DeviceAlertKind
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.scan.NewDeviceNotifier
-import com.ventouxlabs.netlens.core.scan.RecordingNewDeviceNotifier
+import com.ventouxlabs.netlens.core.scan.testing.RecordingNewDeviceNotifier
 import com.ventouxlabs.netlens.core.scan.identity.IdentityHarness
 import com.ventouxlabs.netlens.core.scan.identity.MAC1
 import com.ventouxlabs.netlens.core.scan.identity.MAC1_ID
@@ -46,7 +46,7 @@ class InventoryNotifyTest {
     fun `alert history keeps the original display text even when no notification is posted`() = runTest {
         val silent = object : NewDeviceNotifier {
             override fun createChannel() = Unit
-            override fun notify(device: KnownDeviceEntity) = Unit
+            override fun notifyNew(devices: List<KnownDeviceEntity>) = Unit
         }
         val inventory = h.fakes.repository(silent, autoMerge = true)
         val device = lan("10.0.0.3", MAC1).copy(hostname = "original\nname", vendor = "ven\u202Edor")
