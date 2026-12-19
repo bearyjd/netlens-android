@@ -32,6 +32,33 @@ class InventoryGroupedNotifyTest {
     }
 
     @Test
+    fun `a notifier that throws does not fail the scan or lose the alert rows`() = runTest {
+        val throwing = object : com.ventouxlabs.netlens.core.scan.NewDeviceNotifier {
+            override fun createChannel() {}
+            override fun notifyNew(devices: List<com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity>) = throw IllegalStateException("boom")
+        }
+        val r = h.fakes.repository(throwing, autoMerge = true)
+
+        r.persistScan(listOf(lan("10.0.0.3", MAC1)), networkId = null)
+
+        assertEquals(1, h.known.observeAlerts().first().size)
+    }
+
+    @Test
+    fun `cancellation raised by the notifier still propagates`() = runTest {
+        val cancelling = object : com.ventouxlabs.netlens.core.scan.NewDeviceNotifier {
+            override fun createChannel() {}
+            override fun notifyNew(devices: List<com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity>) =
+                throw kotlinx.coroutines.CancellationException("cancelled")
+        }
+        val r = h.fakes.repository(cancelling, autoMerge = true)
+
+        org.junit.jupiter.api.Assertions.assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+            kotlinx.coroutines.runBlocking { r.persistScan(listOf(lan("10.0.0.3", MAC1)), networkId = null) }
+        }
+    }
+
+    @Test
     fun `exactly one new device is a batch of that one device`() = runTest {
         repo.persistScan(listOf(lan("10.0.0.3", MAC1)), networkId = null)
 

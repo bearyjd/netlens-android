@@ -24,6 +24,7 @@ import com.ventouxlabs.netlens.core.scan.identity.Resolution
 import com.ventouxlabs.netlens.core.scan.model.LanDevice
 import com.ventouxlabs.netlens.core.scan.network.NetworkContext
 import com.ventouxlabs.netlens.core.scan.network.NetworkKeyCanonicalizer
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -132,7 +133,14 @@ class DeviceInventoryRepositoryImpl @Inject constructor(
             }
         } finally {
             // Also when the scan fails midway: rows already recorded as alerts are still announced.
-            if (run.fresh.isNotEmpty()) newDeviceNotifier.notifyNew(run.fresh.toList())
+            // A failing notification must not replace the scan's own failure or cancellation.
+            if (run.fresh.isNotEmpty()) {
+                try {
+                    newDeviceNotifier.notifyNew(run.fresh.toList())
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                }
+            }
         }
     }
 

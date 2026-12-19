@@ -36,6 +36,9 @@ class NewDeviceNotifierImplTest {
     private fun device(id: Long, name: String?, vendor: String? = "Acme", ip: String = "10.0.0.$id") =
         KnownDeviceEntity(id = id, macAddress = null, ip = ip, hostname = name, vendor = vendor, firstSeen = 1, lastSeen = 1)
 
+    /** Names are wrapped in first-strong isolates so a right-to-left name cannot reorder the sentence. */
+    private fun iso(text: String) = "\u2068$text\u2069"
+
     private fun posted() = shadowOf(manager).allNotifications
     private fun Notification.title() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
     private fun Notification.lines() = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES).orEmpty().map { it.toString() }
@@ -46,7 +49,7 @@ class NewDeviceNotifierImplTest {
 
         val n = posted().single()
         assertEquals(app.getString(R.string.lanscan_notification_new_device_title), n.title())
-        assertEquals("printer (Acme)", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals("${iso("printer")} (${iso("Acme")})", n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
     }
 
     @Test
@@ -57,7 +60,7 @@ class NewDeviceNotifierImplTest {
         assertEquals("7 new devices detected", n.title())
         val lines = n.lines()
         assertEquals(NewDeviceNotifierImpl.MAX_LISTED_NAMES + 1, lines.size)
-        assertEquals("dev1 (Acme)", lines.first())
+        assertEquals("${iso("dev1")} (${iso("Acme")})", lines.first())
         assertEquals("+3 more", lines.last())
     }
 
@@ -82,9 +85,17 @@ class NewDeviceNotifierImplTest {
             // Name and vendor are each capped, so the whole line stays bounded.
             assertTrue(line, line.length <= 2 * (NewDeviceNotifierImpl.MAX_NAME_LENGTH + 1) + 8)
         }
-        assertEquals("good SECURITY ALERT: tap here evil (Acme)", lines[0])
+        assertEquals("${iso("good SECURITY ALERT: tap here evil")} (${iso("Acme")})", lines[0])
         // A blank name falls back to the IP, a blank vendor to the unknown-vendor text.
-        assertEquals("10.0.0.3 (Unknown vendor)", lines[2])
+        assertEquals("${iso("10.0.0.3")} (Unknown vendor)", lines[2])
+    }
+
+    @Test
+    fun `a right-to-left name is isolated so it cannot reorder the line around it`() {
+        notifier.notifyNew(listOf(device(1, "\u05D3\u05E0\u05D4"), device(2, "plain")))
+
+        val first = posted().single().lines().first()
+        assertEquals("\u2068\u05D3\u05E0\u05D4\u2069 (\u2068Acme\u2069)", first)
     }
 
     @Test

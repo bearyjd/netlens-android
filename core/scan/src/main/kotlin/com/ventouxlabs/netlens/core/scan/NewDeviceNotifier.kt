@@ -93,9 +93,16 @@ class NewDeviceNotifierImpl @Inject constructor(
     /** "name (vendor)" with every part flattened to one line and length-capped; hostile input. */
     private fun describe(device: KnownDeviceEntity): String {
         val name = cap(DisplayText.flatten(device.hostname)) ?: cap(DisplayText.flatten(device.ip)).orEmpty()
-        val vendor = cap(DisplayText.flatten(device.vendor)) ?: context.getString(R.string.lanscan_notification_unknown_vendor)
-        return context.getString(R.string.lanscan_notification_new_device_text, name, vendor)
+        val vendor = cap(DisplayText.flatten(device.vendor))?.let(::isolate)
+            ?: context.getString(R.string.lanscan_notification_unknown_vendor)
+        return context.getString(R.string.lanscan_notification_new_device_text, isolate(name), vendor)
     }
+
+    /**
+     * Wraps flattened network text so a right-to-left name cannot reorder the translated sentence
+     * around it. After flatten, never before (see DisplayText.flatten).
+     */
+    private fun isolate(text: String): String = "\u2068$text\u2069"
 
     private fun cap(text: String?): String? {
         if (text == null || text.length <= MAX_NAME_LENGTH) return text
