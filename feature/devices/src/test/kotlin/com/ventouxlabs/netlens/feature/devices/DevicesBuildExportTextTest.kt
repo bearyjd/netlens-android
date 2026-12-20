@@ -65,6 +65,7 @@ class DevicesBuildExportTextTest {
             RecordingWatchScheduler(),
             InventoryFakes().networkKeys,
             UnconfinedTestDispatcher(),
+            transactions = com.ventouxlabs.netlens.core.data.testing.FakeTransactionRunner(),
         )
         viewModelStore.put("devices", viewModel)
     }

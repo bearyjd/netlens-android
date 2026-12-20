@@ -93,6 +93,7 @@ class DevicesViewModelTest {
             knownDao, watchedDao, identity, userPreferences,
             RecordingDeviceInventoryRepository(), scheduler, fakes.networkKeys,
             UnconfinedTestDispatcher(),
+            transactions = com.ventouxlabs.netlens.core.data.testing.FakeTransactionRunner(),
         )
         viewModelStore.put("devices", viewModel)
     }
@@ -149,6 +150,11 @@ class DevicesViewModelTest {
         val skipped = DevicesUiState(watchSkippedByVpn = true, masterWatchEnabled = true, watchedNetworks = listOf(watched))
 
         assertTrue(skipped.showWatchSkippedByVpn)
+        val latest = com.ventouxlabs.netlens.core.data.preferences.WatchRunRecord(
+            lastResult = com.ventouxlabs.netlens.core.data.preferences.WatchRunResult.COULD_NOT_VERIFY,
+            lastAttemptAt = 1_000L,
+        )
+        assertFalse(skipped.copy(watchRun = latest).showWatchSkippedByVpn)
         assertFalse(skipped.copy(masterWatchEnabled = false).showWatchSkippedByVpn)
         assertFalse(skipped.copy(watchedNetworks = listOf(watched.copy(watchEnabled = false))).showWatchSkippedByVpn)
         assertFalse(skipped.copy(watchedNetworks = emptyList()).showWatchSkippedByVpn)
@@ -288,6 +294,66 @@ class DevicesViewModelTest {
         advanceUntilIdle()
         assertEquals(R.string.devices_watch_unresolved, viewModel.uiState.value.watchError)
         assertTrue(watchedDao.networks.isEmpty())
+    }
+
+    private val legacy = WatchedNetworkEntity(
+        id = 7, displayName = "Old home", identityKey = "gw-mac:aabbccddeeff", subnet = "192.168.1.0/24",
+    )
+
+    @Test
+    fun `only confirmation replaces the MAC and keeps the watch and sightings key`() = runTest {
+        watchedDao.upsertBlocking(legacy)
+        macLessNetwork()
+        viewModel.rewatch(legacy)
+        assertEquals("Old home", viewModel.uiState.value.watchConfirm?.previousLabel)
+        assertEquals("HomeWiFi", viewModel.uiState.value.watchConfirm?.label)
+        viewModel.cancelWatch()
+        viewModel.confirmWatch()
+        assertEquals(legacy, watchedDao.networks.single())
+        assertEquals(tlsKey.key, fakes.networkKeys.canonicalForKey(tlsKey.key))
+
+        viewModel.rewatch(legacy)
+        viewModel.confirmWatch()
+        assertEquals(legacy.copy(identityKey = tlsKey.key), watchedDao.networks.single())
+        assertEquals(legacy.identityKey, fakes.networkKeys.canonicalForKey(tlsKey.key))
+    }
+
+    @Test
+    fun `rewatch refuses a changed proof or a removed watch without linking history`() = runTest {
+        watchedDao.upsertBlocking(legacy)
+        macLessNetwork()
+        viewModel.rewatch(legacy)
+        identity.gatewayKey = null
+        viewModel.confirmWatch()
+        assertEquals(legacy, watchedDao.networks.single())
+        macLessNetwork()
+        viewModel.rewatch(legacy)
+        watchedDao.delete(legacy.id)
+        viewModel.confirmWatch()
+        assertTrue(watchedDao.networks.isEmpty())
+        assertEquals(tlsKey.key, fakes.networkKeys.canonicalForKey(tlsKey.key))
+    }
+
+    @Test
+    fun `rewatch cannot take a certificate from an existing network`() = runTest {
+        watchedDao.upsertBlocking(legacy)
+        macLessNetwork()
+        fakes.networkKeys.canonicalize(listOf(tlsKey), 1L)
+        viewModel.rewatch(legacy)
+        viewModel.confirmWatch()
+        assertEquals(R.string.devices_rewatch_conflict, viewModel.uiState.value.watchError)
+        assertEquals(legacy, watchedDao.networks.single())
+        assertEquals(tlsKey.key, fakes.networkKeys.canonicalForKey(tlsKey.key))
+    }
+
+    @Test
+    fun `rewatch refuses a different subnet before probing`() = runTest {
+        watchedDao.upsertBlocking(legacy)
+        macLessNetwork()
+        identity.subnet = "10.0.0.0/24"
+        viewModel.rewatch(legacy)
+        assertNull(viewModel.uiState.value.watchConfirm)
+        assertEquals(0, identity.probeCalls)
     }
 
     private val tlsKey = NetworkKey(NetworkKey.Kind.GATEWAY_ID, "tls_key_sha256:" + "ab".repeat(32))
@@ -497,6 +563,7 @@ class DevicesViewModelTest {
             dao, watchedDao, identity, prefs,
             RecordingDeviceInventoryRepository(), standardScheduler, InventoryFakes().networkKeys,
             StandardTestDispatcher(testScheduler),
+            transactions = com.ventouxlabs.netlens.core.data.testing.FakeTransactionRunner(),
         )
         viewModelStore.put("devices-standard", vm)
         return vm to standardScheduler

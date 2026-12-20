@@ -99,6 +99,7 @@ class DevicesViewModelGuardedSaveTest {
             watchScheduler = RecordingWatchScheduler(),
             networkKeys = InventoryFakes().networkKeys,
             defaultDispatcher = UnconfinedTestDispatcher(),
+            transactions = com.ventouxlabs.netlens.core.data.testing.FakeTransactionRunner(),
         )
         viewModelStore.put("devices", viewModel)
     }

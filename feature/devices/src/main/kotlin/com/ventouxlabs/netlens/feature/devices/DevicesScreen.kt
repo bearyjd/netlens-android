@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.data.model.DeviceTags
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
+import com.ventouxlabs.netlens.core.scan.network.NetworkKey
 import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.PermissionStatus
@@ -143,6 +144,7 @@ fun DevicesScreen(
                 showSkippedByVpn = uiState.showWatchSkippedByVpn,
                 showStatus = uiState.showWatchStatus,
                 watchRun = uiState.watchRun,
+                onRewatch = viewModel::rewatch,
                 onWatchThisNetwork = viewModel::watchCurrentNetwork,
                 onToggleNetwork = viewModel::toggleNetworkWatch,
                 onRemoveNetwork = viewModel::removeWatchedNetwork,
@@ -433,6 +435,7 @@ private fun WatchSection(
     showSkippedByVpn: Boolean,
     showStatus: Boolean,
     watchRun: WatchRunRecord,
+    onRewatch: (WatchedNetworkEntity) -> Unit,
     onWatchThisNetwork: () -> Unit,
     onToggleNetwork: (Long, Boolean) -> Unit,
     onRemoveNetwork: (Long) -> Unit,
@@ -534,6 +537,13 @@ private fun WatchSection(
                     TextButton(onClick = { onRemoveNetwork(network.id) }) {
                         Text(stringResource(R.string.devices_watch_remove))
                     }
+                }
+            }
+            if (showStatus && watchRun.lastResult == WatchRunResult.COULD_NOT_VERIFY && network.watchEnabled &&
+                NetworkKey.parse(network.identityKey)?.kind == NetworkKey.Kind.GATEWAY_MAC
+            ) {
+                TextButton(onClick = { onRewatch(network) }) {
+                    Text(stringResource(R.string.devices_rewatch))
                 }
             }
         }

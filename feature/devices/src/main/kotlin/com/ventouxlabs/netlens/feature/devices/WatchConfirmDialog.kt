@@ -24,7 +24,11 @@ internal fun WatchConfirmDialog(confirm: WatchConfirm, onConfirm: () -> Unit, on
         title = { Text(stringResource(R.string.devices_watch_confirm_title)) },
         text = {
             Column {
-                Text(stringResource(R.string.devices_watch_confirm_message, name))
+                if (confirm.previousLabel != null) {
+                    Text(stringResource(R.string.devices_rewatch_message, bidiIsolate(confirm.previousLabel), name))
+                } else {
+                    Text(stringResource(R.string.devices_watch_confirm_message, name))
+                }
                 if (confirm.viaCertificate) {
                     Text(
                         stringResource(R.string.devices_watch_confirm_certificate),
@@ -36,7 +40,7 @@ internal fun WatchConfirmDialog(confirm: WatchConfirm, onConfirm: () -> Unit, on
         },
         confirmButton = {
             TextButton(onClick = onConfirm, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(stringResource(R.string.devices_watch_confirm_action))
+                Text(stringResource(if (confirm.previousLabel == null) R.string.devices_watch_confirm_action else R.string.devices_rewatch))
             }
         },
         dismissButton = {

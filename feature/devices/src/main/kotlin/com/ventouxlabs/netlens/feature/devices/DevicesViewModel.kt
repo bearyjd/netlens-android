@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.ventouxlabs.netlens.core.scan.DeviceInventoryRepository
 import com.ventouxlabs.netlens.core.scan.identity.MergeSuggestion
 import com.ventouxlabs.netlens.core.scan.network.NetworkIdentity
+import com.ventouxlabs.netlens.core.data.TransactionRunner
+import com.ventouxlabs.netlens.feature.devices.model.label
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey
 import com.ventouxlabs.netlens.core.scan.network.NetworkKeyCanonicalizer
 import com.ventouxlabs.netlens.core.scan.network.NetworkKeys
@@ -66,6 +68,7 @@ class DevicesViewModel @Inject constructor(
     private val watchScheduler: WatchScheduler,
     private val networkKeys: NetworkKeyCanonicalizer,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    private val transactions: TransactionRunner,
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -442,7 +445,13 @@ class DevicesViewModel @Inject constructor(
     }
 
     /** The network the confirm dialog is about: kept out of [DevicesUiState] because its keys are not display text. */
-    private class PendingWatch(val keys: List<NetworkKey>, val identityKey: String, val subnet: String, val displayName: String?)
+    private class PendingWatch(
+        val keys: List<NetworkKey>,
+        val identityKey: String,
+        val subnet: String,
+        val displayName: String?,
+        val previous: WatchedNetworkEntity?,
+    )
 
     private var pendingWatch: PendingWatch? = null
     private var watchJob: Job? = null
@@ -453,7 +462,11 @@ class DevicesViewModel @Inject constructor(
      * gateway probed for a certificate key (one handshake). `l3` and the SSID never identify a
      * network, so with no strong key the answer is a refusal, not a fallback.
      */
-    fun watchCurrentNetwork() {
+    fun watchCurrentNetwork() = prepareWatch(null)
+
+    fun rewatch(previous: WatchedNetworkEntity) = prepareWatch(previous)
+
+    private fun prepareWatch(previous: WatchedNetworkEntity?) {
         if (watchJob?.isActive == true) return
         watchJob = viewModelScope.launch {
             pendingWatch = null
@@ -461,6 +474,13 @@ class DevicesViewModel @Inject constructor(
             val subnet = networkIdentity.currentSubnet()
             if (subnet == null) {
                 _uiState.update { it.copy(watchError = R.string.devices_watch_unresolved) }
+                return@launch
+            }
+            if (previous != null && (previous.subnet != subnet ||
+                    NetworkKey.parse(previous.identityKey)?.kind != NetworkKey.Kind.GATEWAY_MAC ||
+                    networkIdentity.currentGatewayMac() != null)
+            ) {
+                _uiState.update { it.copy(watchError = R.string.devices_rewatch_wrong_network) }
                 return@launch
             }
             var keys = networkIdentity.currentNetworkKeys()
@@ -479,11 +499,19 @@ class DevicesViewModel @Inject constructor(
                 _uiState.update { it.copy(watchError = R.string.devices_watch_no_gateway_proof) }
                 return@launch
             }
-            pendingWatch = PendingWatch(keys, strong.key, subnet, NetworkKeys.label(networkIdentity.currentSsid(), null))
+            if (previous != null && (strong.kind != NetworkKey.Kind.GATEWAY_ID || !strong.value.startsWith("tls_key_sha256:") ||
+                    networkIdentity.currentSubnet() != subnet)
+            ) {
+                _uiState.update { it.copy(watchError = R.string.devices_rewatch_wrong_network) }
+                return@launch
+            }
+            val ssid = networkIdentity.currentSsid()
+            pendingWatch = PendingWatch(keys, strong.key, subnet, NetworkKeys.label(ssid, null), previous)
             _uiState.update {
                 it.copy(
                     watchConfirm = WatchConfirm(
-                        label = NetworkKeys.label(networkIdentity.currentSsid(), subnet),
+                        label = NetworkKeys.label(ssid, subnet),
+                        previousLabel = previous?.label(),
                         viaCertificate = strong.kind == NetworkKey.Kind.GATEWAY_ID,
                     ),
                 )
@@ -496,7 +524,20 @@ class DevicesViewModel @Inject constructor(
         val pending = pendingWatch ?: return
         pendingWatch = null
         _uiState.update { it.copy(watchConfirm = null) }
-        viewModelScope.launch {
+        watchJob = viewModelScope.launch {
+            if (pending.previous != null) {
+                val changed = try {
+                    replaceConfirmedWatch(pending, pending.previous)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
+                if (!changed) {
+                    _uiState.update { it.copy(watchError = R.string.devices_rewatch_conflict) }
+                }
+                return@launch
+            }
             networkKeys.canonicalize(pending.keys, System.currentTimeMillis())
             watchedNetworkDao.upsert(
                 WatchedNetworkEntity(
@@ -506,6 +547,27 @@ class DevicesViewModel @Inject constructor(
                     watchEnabled = true,
                 ),
             )
+        }
+    }
+
+    private suspend fun replaceConfirmedWatch(pending: PendingWatch, previous: WatchedNetworkEntity): Boolean {
+        if (networkIdentity.currentSubnet() != pending.subnet || networkIdentity.currentGatewayMac() != null ||
+            networkIdentity.probeGatewayKey()?.key != pending.identityKey || networkIdentity.currentSubnet() != pending.subnet
+        ) return false
+        val mac = NetworkKey.parse(previous.identityKey) ?: return false
+        val certificate = NetworkKey.parse(pending.identityKey) ?: return false
+        val confirmed = listOf(mac, certificate)
+        return transactions.run {
+            // Never re-create a removed watch, replace another row, or join established roots.
+            if (watchedNetworkDao.getByIdentityKey(previous.identityKey) != previous ||
+                watchedNetworkDao.getByIdentityKey(pending.identityKey) != null ||
+                networkKeys.currentIdentity(confirmed) == null
+            ) return@run false
+            // Only explicit confirmation ties the certificate to the old sightings and baseline.
+            val root = networkKeys.canonicalize(confirmed, System.currentTimeMillis())
+            check(networkKeys.canonicalForKey(pending.identityKey) == root)
+            watchedNetworkDao.changeIdentity(previous.id, pending.identityKey)
+            true
         }
     }
 

@@ -22,6 +22,9 @@ interface WatchedNetworkDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(network: WatchedNetworkEntity): Long
 
+    @Query("UPDATE watched_networks SET identityKey = :key WHERE id = :id")
+    suspend fun changeIdentity(id: Long, key: String)
+
     @Query("UPDATE watched_networks SET watchEnabled = :enabled WHERE id = :id")
     suspend fun setWatchEnabled(id: Long, enabled: Boolean)
 

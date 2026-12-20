@@ -161,7 +161,7 @@ class WatchRunnerTest {
         fakes.aliases.insertIfNew(NetworkKeyAliasEntity("gw-mac:aabbccddee00", "gw-mac:aabbccddee00", 1))
         val (r, repo) = runner(identity, watchedDao, keys = fakes.networkKeys)
 
-        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertEquals(WatchOutcome.CouldNotVerify, r.run())
         assertTrue(repo.calls.isEmpty())
     }
 
@@ -178,8 +178,7 @@ class WatchRunnerTest {
         val subnetScanner = FakeSubnetScanner().apply { devices = listOf(LanDevice(ip = "192.168.1.10")) }
         val (r, repo) = runner(background, watchedDao, subnetScanner, keys = fakes.networkKeys)
 
-        // Matching it would need a unicast description fetch from the gateway: a product decision, not made here.
-        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertEquals(WatchOutcome.CouldNotVerify, r.run())
         assertTrue(repo.calls.isEmpty())
     }
 
@@ -467,7 +466,7 @@ class WatchRunnerTest {
         val identity = macLess()
         val (r, repo) = runner(identity, dao, oneDevice())
 
-        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertEquals(WatchOutcome.CouldNotVerify, r.run())
         assertEquals(0, identity.probeCalls)
         assertTrue(repo.calls.isEmpty())
     }
