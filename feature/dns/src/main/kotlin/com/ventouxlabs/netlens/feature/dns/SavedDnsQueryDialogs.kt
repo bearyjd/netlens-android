@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.dns
 
+import com.ventouxlabs.netlens.core.network.HostName
+import com.ventouxlabs.netlens.core.network.DisplayText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -33,7 +35,10 @@ internal fun SaveDnsQueryDialog(
     onSave: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var name by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable(state.draft) {
+        val host = state.draft?.domain
+        mutableStateOf(host?.takeIf { it.length <= 512 }?.let(HostName::sanitize)?.let(DisplayText::flatten).orEmpty())
+    }
     val pending = state.pendingSave
     AlertDialog(
         onDismissRequest = onDismiss,
