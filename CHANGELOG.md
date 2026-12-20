@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Turn on Network Watch to confirm your first network and choose whether to
+  receive notifications. Change the hourly schedule under Advanced.
 - If Android stops exposing a watched router’s hardware address, you can now
   re-watch the network with its certificate and keep the watch’s settings and history.
 - Watch now says “Couldn’t verify this network” when the address range matches a

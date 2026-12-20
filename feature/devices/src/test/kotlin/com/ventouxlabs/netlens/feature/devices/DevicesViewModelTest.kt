@@ -504,6 +504,59 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun `first toggle waits for confirmation before adding a network and scheduling`() = runTest {
+        macLessNetwork()
+        viewModel.toggleWatch(true, isPro = true)
+        assertEquals("HomeWiFi", viewModel.uiState.value.watchConfirm?.label)
+        assertTrue(watchedDao.networks.isEmpty())
+        assertTrue(scheduler.calls.isEmpty())
+        viewModel.cancelWatch()
+        assertFalse(userPreferences.watchMasterEnabled.first())
+        scheduler.beforeApply = { assertEquals(tlsKey.key, watchedDao.networks.single().identityKey) }
+        viewModel.toggleWatch(true, isPro = true)
+        viewModel.confirmWatch()
+        advanceUntilIdle()
+        assertEquals(tlsKey.key, watchedDao.networks.single().identityKey)
+        assertTrue(userPreferences.watchMasterEnabled.first())
+        assertEquals(WatchCadence.ONE_HOUR, scheduler.calls.single().cadence)
+    }
+
+    @Test
+    fun `first toggle re-enables a disabled matching row in place`() = runTest {
+        val saved = legacy.copy(identityKey = tlsKey.key, watchEnabled = false)
+        watchedDao.upsertBlocking(saved)
+        macLessNetwork()
+        viewModel.toggleWatch(true, isPro = true)
+        assertTrue(scheduler.calls.isEmpty())
+        viewModel.confirmWatch()
+        advanceUntilIdle()
+        assertEquals(saved.copy(watchEnabled = true), watchedDao.networks.single())
+        assertTrue(scheduler.calls.single().masterEnabled)
+    }
+
+    @Test
+    fun `resuming a saved watch does not probe or add the current network`() = runTest {
+        watchedDao.upsertBlocking(legacy)
+        macLessNetwork()
+        viewModel.toggleWatch(true, isPro = true)
+        advanceUntilIdle()
+        assertEquals(0, identity.probeCalls)
+        assertEquals(legacy, watchedDao.networks.single())
+        assertTrue(scheduler.calls.single().masterEnabled)
+    }
+
+    @Test
+    fun `free toggle and missing proof leave watch off`() = runTest {
+        macLessNetwork(null)
+        viewModel.toggleWatch(true, isPro = false)
+        assertEquals(0, identity.probeCalls)
+        viewModel.toggleWatch(true, isPro = true)
+        assertEquals(R.string.devices_watch_no_gateway_proof, viewModel.uiState.value.watchError)
+        assertFalse(userPreferences.watchMasterEnabled.first())
+        assertTrue(scheduler.calls.isEmpty())
+    }
+
+    @Test
     fun `setMasterWatch enqueues only when pro and master enabled`() = runTest {
         viewModel.setMasterWatch(enabled = true, isPro = true)
         assertTrue(scheduler.calls.any { it.isPro && it.masterEnabled })
