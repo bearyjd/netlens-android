@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   "About every 15 minutes / hour / 6 hours" as the cadence changes, and showed "not checked yet. Not
   on a watched network at 04:50" after the first background run. A run that checked, a VPN skip and a
   failed run were not tried on a device.
+- Saving a Ping, DNS, Traceroute or TLS target starts with the checked host as
+  its name. You can still edit it before saving.
 - **Host suggestions in Ping.** Under the host field, chips offer, in this order, your router (the
   gateway of the Wi-Fi or Ethernet network you are on; not offered on mobile data or a VPN), the last
   host you pinged and your saved targets, up to five in all. Tapping one only fills the field; nothing runs until you press Start. The
