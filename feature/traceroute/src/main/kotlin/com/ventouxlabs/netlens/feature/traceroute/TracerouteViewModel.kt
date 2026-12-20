@@ -88,6 +88,14 @@ class TracerouteViewModel @Inject constructor(
         savedState[OPENED_TARGET] = arrayListOf(initialHost.orEmpty(), _state.value.host)
     }
 
+    fun runTarget(host: String): Boolean {
+        if (_state.value.isMeasuring || !HostName.canRun(host) ||
+            !com.ventouxlabs.netlens.feature.traceroute.engine.isValidTracerouteHost(host) || !openTarget(host)
+        ) return false
+        startTrace(host)
+        return true
+    }
+
     fun startTrace(typedHost: String) {
         val host = HostName.removeTypingSpaces(typedHost)
         if (host != typedHost) onHostChange(host)

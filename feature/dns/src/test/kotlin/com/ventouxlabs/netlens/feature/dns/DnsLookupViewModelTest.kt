@@ -80,6 +80,15 @@ class DnsLookupViewModelTest {
     }
 
     @Test
+    fun `automatic lookup keeps the selected record types and refuses unknown options`() = runTest {
+        assertFalse(viewModel.runQuery(DnsQueryOptions("example.com", setOf("A", "bogus"))))
+        assertFalse(viewModel.runQuery(DnsQueryOptions("a@b", setOf("A"))))
+        fakeDnsResolver.result = Result.success(listOf(response(DnsRecordType.A, record("A", "192.0.2.1"))))
+        assertTrue(viewModel.runQuery(DnsQueryOptions("example.com", setOf("A"))))
+        assertEquals(setOf(DnsRecordType.A), viewModel.state.value.selectedTypes)
+    }
+
+    @Test
     fun `opening prefills a query without running and survives deep link recreation`() = runTest {
         val savedState = SavedStateHandle()
         val linked = DnsLookupViewModel(fakeDnsResolver, fakeDnsHistoryDao, savedState)

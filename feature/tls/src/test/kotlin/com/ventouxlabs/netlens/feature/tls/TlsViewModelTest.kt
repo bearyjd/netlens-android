@@ -145,6 +145,13 @@ class TlsViewModelTest {
     }
 
     @Test
+    fun `automatic inspection refuses invalid ports and hosts`() = runTest {
+        assertFalse(viewModel.runTarget("a@b", 443))
+        assertFalse(viewModel.runTarget("example.com", 65536))
+        assertEquals(TlsUiState.Idle, viewModel.uiState.value)
+    }
+
+    @Test
     fun `inspect uses custom port`() = runTest {
         val expectedResult = TlsInspectResult(
             host = "example.com",

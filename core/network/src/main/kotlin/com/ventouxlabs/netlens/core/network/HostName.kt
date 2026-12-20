@@ -72,6 +72,25 @@ object HostName {
      */
     fun removeTypingSpaces(input: String): String = input.trim().replace(SPACED_PUNCTUATION, "$1")
 
+    /** Automatic runs must not silently repair or redirect a supplied target. */
+    fun canRun(host: String): Boolean {
+        if (host.length !in 1..254 || sanitize(host) != host) return false
+        if (':' in host) return try {
+            java.net.URI("http://[$host]/")
+            true
+        } catch (_: java.net.URISyntaxException) {
+            false
+        }
+        if (host.all { it.isDigit() || it == '.' }) {
+            val parts = host.split('.')
+            return parts.size == 4 && parts.all { part ->
+                val octet = part.toIntOrNull()
+                octet != null && octet in 0..255 && octet.toString() == part
+            }
+        }
+        return true
+    }
+
     private val SPACED_PUNCTUATION = Regex("[\\s\\p{Z}]*([.:])[\\s\\p{Z}]*")
 
     /**

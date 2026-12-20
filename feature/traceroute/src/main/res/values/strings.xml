@@ -39,4 +39,5 @@
     <string name="traceroute_hop_stats_times">min %1$s · avg %2$s · max %3$s ms</string>
     <string name="traceroute_hop_stats_no_reply">No reply</string>
     <string name="traceroute_hop_not_measured">Not measured: a link-local address cannot be pinged on its own</string>
+    <string name="traceroute_open_and_run">Open and run</string>
 </resources>

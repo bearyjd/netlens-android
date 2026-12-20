@@ -119,6 +119,13 @@ class PingViewModel @Inject constructor(
         _state.update { it.copy(selectedCount = count) }
     }
 
+    fun runFixed(host: String, count: Int): Boolean {
+        if (count !in listOf(4, 8, 16) || !HostName.canRun(host) || !isValidPingHost(host)) return false
+        if (!loadTarget(PingTargetOptions(host, count))) return false
+        startPing(host, count)
+        return true
+    }
+
     fun loadTarget(target: PingTargetOptions): Boolean {
         val current = _state.value
         if (current.isPinging) return false

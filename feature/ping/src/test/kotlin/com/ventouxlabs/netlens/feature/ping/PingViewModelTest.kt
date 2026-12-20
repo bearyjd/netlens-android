@@ -109,6 +109,17 @@ class PingViewModelTest {
     }
 
     @Test
+    fun `automatic ping only starts a bounded fixed run`() = runTest {
+        assertFalse(viewModel.runFixed("router.local", 0))
+        assertFalse(viewModel.runFixed("router.local", Int.MAX_VALUE))
+        assertFalse(viewModel.runFixed("router.local/path", 4))
+        viewModel.onModeChanged(PingMode.CONTINUOUS)
+        assertTrue(viewModel.runFixed("router.local", 8))
+        testScheduler.runCurrent()
+        assertEquals(PingTargetOptions("router.local", 8), viewModel.state.value.resultTarget)
+    }
+
+    @Test
     fun `initial state has defaults`() = runTest {
         viewModel.state.test {
             val state = awaitItem()

@@ -43,7 +43,8 @@ fun NetLensNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
 ) {
-    val navigateToTool: (String, String) -> Unit = { route, query ->
+    val runs = androidx.compose.runtime.remember(navController) { RunRequests<androidx.navigation.NavBackStackEntry>() }
+    fun navigate(route: String, query: String, history: Boolean = false, options: String? = null, prefillOnly: Boolean = false) {
         // The query is network-supplied (an mDNS name, a DNS answer, a traceroute hop), so it is
         // vetted for its destination before it becomes a route — encoding alone keeps the route
         // well-formed but still hands the target tool whatever the network said.
@@ -55,8 +56,15 @@ fun NetLensNavHost(
                 route
             }
             navController.navigate(target) { launchSingleTop = true }
+            if (!prefillOnly) {
+                navController.currentBackStackEntry?.let { entry ->
+                    runs.offer(entry, route, query, history, options)
+                }
+            }
         }
     }
+
+    val navigateToTool: (String, String) -> Unit = { route, query -> navigate(route, query) }
 
     NavHost(
         navController = navController,
@@ -148,6 +156,7 @@ fun NetLensNavHost(
             arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
         ) { entry ->
             DnsLookupScreen(
+                takeRun = { runs.take(entry, it) },
                 onBack = navController::popBackStack,
                 initialDomain = entry.arguments?.getString("query")?.ifEmpty { null },
                 onNavigateToTool = navigateToTool,
@@ -158,6 +167,7 @@ fun NetLensNavHost(
             arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
         ) { entry ->
             PingScreen(
+                takeRun = { runs.take(entry, it) },
                 onBack = navController::popBackStack,
                 initialHost = entry.arguments?.getString("query")?.ifEmpty { null },
             )
@@ -167,9 +177,10 @@ fun NetLensNavHost(
             arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
         ) { entry ->
             TracerouteScreen(
+                takeRun = { runs.take(entry, it) },
                 onBack = navController::popBackStack,
                 initialHost = entry.arguments?.getString("query")?.ifEmpty { null },
-                onNavigateToTool = navigateToTool,
+                onNavigateToTool = { route, query -> navigate(route, query, prefillOnly = true) },
             )
         }
         composable(ToolDestination.Wol.route) { WolScreen(onBack = navController::popBackStack) }
@@ -178,6 +189,7 @@ fun NetLensNavHost(
             arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
         ) { entry ->
             TlsScreen(
+                takeRun = { runs.take(entry, it) },
                 onBack = navController::popBackStack,
                 initialHost = entry.arguments?.getString("query")?.ifEmpty { null },
                 onNavigateToTool = navigateToTool,
@@ -221,6 +233,7 @@ fun NetLensNavHost(
         composable(ToolDestination.Monitor.route) { MonitorScreen(onBack = navController::popBackStack) }
         composable(ToolDestination.History.route) {
             HistoryScreen(
+                onRerun = { navigate(it.toolRoute, it.rerunQuery, history = true, options = it.runOptions) },
                 onBack = navController::popBackStack,
                 onNavigateToTool = navigateToTool,
             )

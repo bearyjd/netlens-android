@@ -62,6 +62,15 @@ class TlsViewModel @Inject constructor(
         _uiState.value = TlsUiState.Idle
     }
 
+    fun runTarget(host: String, port: Int): Boolean {
+        if (_uiState.value is TlsUiState.Loading || port !in 1..65535 ||
+            !com.ventouxlabs.netlens.core.network.HostName.canRun(host) ||
+            !com.ventouxlabs.netlens.feature.tls.engine.isValidTlsHost(host)
+        ) return false
+        inspect(host, port)
+        return true
+    }
+
     fun inspect(host: String, port: Int = 443) {
         inspection?.cancel()
         inspection = viewModelScope.launch {

@@ -72,6 +72,7 @@ internal fun whoisTarget(host: String): String = host.trim().removeSuffix(".")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TlsScreen(
+    takeRun: (String) -> String? = { null },
     onBack: () -> Unit = {},
     initialHost: String? = null,
     onNavigateToTool: (String, String) -> Unit = { _, _ -> },
@@ -87,6 +88,12 @@ fun TlsScreen(
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
     var host by rememberSaveable { mutableStateOf(initialHost ?: "") }
     var portText by rememberSaveable { mutableStateOf("443") }
+    LaunchedEffect(initialHost) {
+        if (initialHost != null) {
+            val port = takeRun(initialHost)?.toIntOrNull()
+            if (port != null && viewModel.runTarget(initialHost, port)) portText = port.toString()
+        }
+    }
     OnNewLinkedValue(initialHost) { linked ->
         host = linked
         portText = "443"
@@ -101,6 +108,14 @@ fun TlsScreen(
         SavedTlsTargetsDialog(
             state = saved,
             canOpen = uiState !is TlsUiState.Loading,
+            onRun = { id ->
+                val target = savedTargetsViewModel.targetToOpen(id)
+                if (target != null && viewModel.runTarget(target.host, target.port)) {
+                    host = target.host
+                    portText = target.port.toString()
+                    showSaved = false
+                }
+            },
             onOpen = { id ->
                 openSavedTlsTarget(id, savedTargetsViewModel, viewModel)?.let { form ->
                     host = form.host

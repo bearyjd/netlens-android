@@ -93,6 +93,7 @@ import com.ventouxlabs.netlens.feature.ping.model.pingTimeline
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PingScreen(
+    takeRun: (String) -> String? = { null },
     onBack: () -> Unit = {},
     initialHost: String? = null,
     modifier: Modifier = Modifier,
@@ -101,7 +102,10 @@ fun PingScreen(
     suggestionsViewModel: PingSuggestionsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(initialHost) {
-        if (initialHost != null) viewModel.applyInitialHost(initialHost)
+        if (initialHost != null) {
+            viewModel.applyInitialHost(initialHost)
+            if (takeRun(initialHost) != null) viewModel.runFixed(initialHost, 4)
+        }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val savedTargetsState by savedTargetsViewModel.state.collectAsStateWithLifecycle()
@@ -120,6 +124,11 @@ fun PingScreen(
         SavedPingTargetsDialog(
             state = savedTargetsState,
             canOpen = !state.isPinging,
+            onRun = { id ->
+                val target = savedTargetsViewModel.targetToOpen(id)
+                val count = target?.packetCount
+                if (count != null && viewModel.runFixed(target.host, count)) showSavedTargets = false
+            },
             onOpen = { id ->
                 val target = savedTargetsViewModel.targetToOpen(id)
                 if (target != null && viewModel.loadTarget(target)) showSavedTargets = false

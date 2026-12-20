@@ -169,6 +169,7 @@ class HistoryViewModel @Inject constructor(
                 timestamp = entry.timestamp,
                 toolFilter = ToolFilter.Dns,
                 toolRoute = "dns",
+                runOptions = entry.recordType,
             )
         }
 
@@ -219,6 +220,7 @@ class HistoryViewModel @Inject constructor(
                 timestamp = entry.timestamp,
                 toolFilter = ToolFilter.Tls,
                 toolRoute = "tls",
+                runOptions = entry.port.toString(),
             )
         }
 

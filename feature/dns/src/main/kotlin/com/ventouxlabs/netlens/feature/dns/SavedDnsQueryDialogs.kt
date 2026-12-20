@@ -75,6 +75,7 @@ internal fun SavedDnsQueriesDialog(
     state: SavedDnsQueriesState,
     canOpen: Boolean,
     onOpen: (String) -> Unit,
+    onRun: (String) -> Unit,
     onRemove: (String) -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
@@ -124,6 +125,12 @@ internal fun SavedDnsQueriesDialog(
                                         stringResource(R.string.dns_target_remove, target.name),
                                     )
                                 }
+                            }
+                            TextButton(
+                                onClick = { onRun(target.id) },
+                                enabled = canOpen && target.id !in state.removing,
+                            ) {
+                                Text(stringResource(R.string.dns_open_and_run))
                             }
                             if (target.id in state.failedRemovals) {
                                 TargetError(R.string.dns_target_remove_failed)

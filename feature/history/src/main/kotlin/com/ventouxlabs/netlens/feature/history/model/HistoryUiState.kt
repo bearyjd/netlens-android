@@ -18,4 +18,5 @@ data class HistoryItem(
     val toolRoute: String,
     /** What Re-run hands to the tool: the value as saved. copy() keeps it when the label is cleaned. */
     val rerunQuery: String = primaryLabel,
+    val runOptions: String? = null,
 )
