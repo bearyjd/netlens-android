@@ -117,7 +117,11 @@ fun NetLensNavHost(
             )
         }
         composable(ToolDestination.Diagnosis.route) {
-            DiagnosisScreen(onBack = navController::popBackStack, onNavigateToTool = navigateToTool)
+            DiagnosisScreen(
+                onBack = navController::popBackStack,
+                onNavigateToTool = navigateToTool,
+                onAddTile = com.ventouxlabs.netlens.tile.rememberAddConnectionTile(),
+            )
         }
         composable(ToolDestination.DnsLeak.route) { DnsLeakScreen(onBack = navController::popBackStack) }
         composable(ToolDestination.IpInfo.route) { IpInfoScreen(onBack = navController::popBackStack, onNavigateToTool = navigateToTool) }

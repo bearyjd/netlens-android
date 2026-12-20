@@ -58,6 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   only what is already on the device. Tried on a Pixel 8 Pro on Wi-Fi: the chips, their order, a tap
   filling the field without starting a run, and the router chip leaving when the network went away
   and coming back when the screen resumed.
+- Launch Diagnosis, Ping, LAN scan or Speed test from the app icon. The new
+  Check connection tile shows Android’s network status without sending traffic.
 - **Host suggestions in DNS Lookup, Traceroute and TLS Inspector.** The same chips as in Ping appear
   under the host or domain field. DNS Lookup and TLS Inspector offer the last host and your saved
   targets; Traceroute also offers your router (Wi-Fi or Ethernet only, and not an IPv6 router address,

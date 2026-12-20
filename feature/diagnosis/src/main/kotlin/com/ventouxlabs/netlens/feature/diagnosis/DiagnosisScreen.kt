@@ -53,6 +53,7 @@ fun DiagnosisScreen(
     onBack: () -> Unit,
     onNavigateToTool: (String, String) -> Unit = { _, _ -> },
     viewModel: DiagnosisViewModel = hiltViewModel(),
+    onAddTile: (() -> Unit)? = null,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val endpoint by viewModel.endpointResult.collectAsStateWithLifecycle()
@@ -66,6 +67,7 @@ fun DiagnosisScreen(
         if (viewModel.uiState.value == DiagnosisState.Ready) viewModel.check()
     }
     DiagnosisContent(
+        onAddTile = onAddTile,
         state = state,
         endpoint = endpoint,
         probing = probing,
@@ -95,6 +97,7 @@ internal fun DiagnosisContent(
     onCopyReport: (String) -> Unit,
     onShareReport: ((String) -> Unit)?,
     onShareCsv: ((String) -> Unit)?,
+    onAddTile: (() -> Unit)? = null,
     onNavigateToTool: (String, String) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
@@ -135,6 +138,9 @@ internal fun DiagnosisContent(
             }
             if (state == DiagnosisState.Checking) LinearProgressIndicator(Modifier.fillMaxWidth())
             verdict?.let { VerdictCard(it) { step -> onNavigateToTool(step.route, step.query) } }
+            if (state is DiagnosisState.Finished && onAddTile != null) {
+                TextButton(onClick = onAddTile) { Text(stringResource(R.string.diagnosis_add_tile)) }
+            }
             Text(stringResource(R.string.diagnosis_endpoint_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.diagnosis_endpoint_intro, DefaultNetworkProbe.HOST, DefaultNetworkProbe.PORT))
             Button(onClick = onCheckEndpoint, enabled = !probing) {

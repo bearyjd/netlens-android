@@ -1,0 +1,42 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="diagnosis"
+        android:icon="@drawable/ic_shortcut_diagnosis"
+        android:shortcutShortLabel="@string/shortcut_diagnosis">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="@string/shortcut_package"
+            android:targetClass="com.ventouxlabs.netlens.MainActivity"
+            android:data="netlens://feature/diagnosis" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="ping"
+        android:icon="@drawable/ic_shortcut_ping"
+        android:shortcutShortLabel="@string/shortcut_ping">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="@string/shortcut_package"
+            android:targetClass="com.ventouxlabs.netlens.MainActivity"
+            android:data="netlens://feature/ping" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="lanscan"
+        android:icon="@drawable/ic_shortcut_lanscan"
+        android:shortcutShortLabel="@string/shortcut_lanscan">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="@string/shortcut_package"
+            android:targetClass="com.ventouxlabs.netlens.MainActivity"
+            android:data="netlens://feature/lanscan" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="speedtest"
+        android:icon="@drawable/ic_shortcut_speedtest"
+        android:shortcutShortLabel="@string/shortcut_speedtest">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="@string/shortcut_package"
+            android:targetClass="com.ventouxlabs.netlens.MainActivity"
+            android:data="netlens://feature/speedtest" />
+    </shortcut>
+</shortcuts>
