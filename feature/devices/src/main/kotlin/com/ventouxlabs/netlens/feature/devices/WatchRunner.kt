@@ -21,6 +21,7 @@ import javax.inject.Inject
 
 sealed interface WatchOutcome {
     data object NoGateway : WatchOutcome
+    data object CouldNotVerify : WatchOutcome
     data object NotWatched : WatchOutcome
     /**
      * Nothing recorded: probes of the watched range go into the active VPN, which either answers
@@ -50,6 +51,7 @@ class WatchRunner @Inject constructor(
             when (outcome) {
                 is WatchOutcome.Swept -> WatchRunResult.SWEPT
                 WatchOutcome.SkippedByVpn -> WatchRunResult.SKIPPED_BY_VPN
+                WatchOutcome.CouldNotVerify -> WatchRunResult.COULD_NOT_VERIFY
                 WatchOutcome.NoGateway, WatchOutcome.NotWatched -> WatchRunResult.NOT_ON_WATCHED_NETWORK
             },
             System.currentTimeMillis(),
@@ -68,22 +70,25 @@ class WatchRunner @Inject constructor(
         // hint is shared by countless networks, so an l3-only match would sweep a hotel into the home inventory.
         // Unvouched keys (none strong, or strong keys that disagree) match nothing.
         var current = networkKeyCanonicalizer.currentIdentity(keys)
-        if (current == null && keys.none { it.isStrong } && currentSubnet != null && enabled.any { it.isGatewayIdRowOn(currentSubnet) }) {
+        val hasCandidate = currentSubnet != null && enabled.any { it.isGatewayIdRowOn(currentSubnet) }
+        // A shared subnet can explain a missed check, but can never authorize a sweep.
+        val unmatched = if (hasCandidate) WatchOutcome.CouldNotVerify else WatchOutcome.NotWatched
+        if (current == null && keys.none { it.isStrong } && currentSubnet != null && hasCandidate) {
             // No MAC (ARP unreadable) but a watched network is recognised by its gateway's certificate
             // and this is its subnet: one handshake, at most once per sweep. Never while a VPN carries the
             // range, so a connection meant for the LAN gateway does not go into the tunnel.
             val (probeSubnet, probePrefix) = parseCidr(currentSubnet) ?: return WatchOutcome.NotWatched
             if (interceptionDetector.routesRangeThroughVpn(probeSubnet, probePrefix)) return skippedByVpn()
-            val proof = networkIdentity.probeGatewayKey() ?: return WatchOutcome.NotWatched
+            val proof = networkIdentity.probeGatewayKey() ?: return unmatched
             keys = networkIdentity.currentNetworkKeys(gatewayProof = proof)
             current = networkKeyCanonicalizer.currentIdentity(keys)
         }
-        if (current == null) return WatchOutcome.NotWatched
+        if (current == null) return unmatched
         // A gateway-id row also needs the same subnet: l3 data is only ever an extra condition, never a grant.
         val watched = enabled.firstOrNull {
             networkKeyCanonicalizer.canonicalForKey(it.identityKey) == current &&
                 (NetworkKey.parse(it.identityKey)?.kind != NetworkKey.Kind.GATEWAY_ID || it.subnet == currentSubnet)
-        } ?: return WatchOutcome.NotWatched
+        } ?: return unmatched
 
         val subnetCidr = currentSubnet ?: watched.subnet
         val (subnet, prefix) = parseCidr(subnetCidr) ?: return WatchOutcome.NotWatched

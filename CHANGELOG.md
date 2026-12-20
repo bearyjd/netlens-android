@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Watch now says “Couldn’t verify this network” when the address range matches a
+  certificate-based watch but NetLens cannot confirm the network’s identity.
 - **One notification per scan, and a quiet first sweep of a watched network.** Several new devices
   found in one scan are now one notification that gives the count and lists a few names, instead of
   one per device; a later scan replaces it rather than stacking. The first background sweep of a

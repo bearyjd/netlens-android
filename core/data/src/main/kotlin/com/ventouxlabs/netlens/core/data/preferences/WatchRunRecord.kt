@@ -13,6 +13,9 @@ enum class WatchRunResult {
 
     /** An error ended the run; the last retry gave up. */
     FAILED,
+
+    /** A certificate-based watch covers this subnet, but no watched identity matched. */
+    COULD_NOT_VERIFY,
 }
 
 /** Epoch millis; null where nothing has happened yet. */

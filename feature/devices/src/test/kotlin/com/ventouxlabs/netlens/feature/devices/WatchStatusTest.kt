@@ -21,7 +21,7 @@ class WatchStatusTest {
 
     @Test
     fun `each run that did not check says why`() {
-        listOf(WatchRunResult.SKIPPED_BY_VPN, WatchRunResult.NOT_ON_WATCHED_NETWORK, WatchRunResult.FAILED).forEach {
+        listOf(WatchRunResult.SKIPPED_BY_VPN, WatchRunResult.NOT_ON_WATCHED_NETWORK, WatchRunResult.COULD_NOT_VERIFY, WatchRunResult.FAILED).forEach {
             assertEquals(it, WatchRunRecord(lastSweptAt = 1, lastAttemptAt = 2, lastResult = it).shownReason())
         }
     }

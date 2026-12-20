@@ -559,6 +559,7 @@ internal fun WatchStatusLine(
     val why = when (run.shownReason()) {
         null, WatchRunResult.SWEPT -> null
         WatchRunResult.SKIPPED_BY_VPN -> stringResource(R.string.devices_watch_status_skipped_vpn, attempt)
+        WatchRunResult.COULD_NOT_VERIFY -> stringResource(R.string.devices_watch_status_unverified, attempt)
         WatchRunResult.NOT_ON_WATCHED_NETWORK -> stringResource(R.string.devices_watch_status_away, attempt)
         WatchRunResult.FAILED -> stringResource(R.string.devices_watch_status_failed, attempt)
     }
