@@ -41,10 +41,11 @@ class DiagnosisVerdictUiTest {
 
     private fun text(resource: Int) = rule.onNodeWithText(context.getString(resource))
 
-    private fun render() {
+    private fun render(addTile: (() -> Unit)? = null) {
         rule.setContent {
             DiagnosisContent(
                 state = state.value,
+                onAddTile = addTile,
                 endpoint = endpoint.value,
                 probing = probing.value,
                 onBack = {},
@@ -56,6 +57,18 @@ class DiagnosisVerdictUiTest {
                 onNavigateToTool = { route, query -> opened.add(route to query) },
             )
         }
+    }
+
+    @Test
+    fun offerTheTileOnlyAfterACheckAndOnlyRequestOnTap() {
+        var requests = 0
+        render { requests++ }
+        text(R.string.diagnosis_add_tile).assertDoesNotExist()
+        rule.runOnIdle { state.value = DiagnosisState.Finished(unvalidated) }
+        text(R.string.diagnosis_add_tile).performScrollTo()
+        assertEquals(0, requests)
+        text(R.string.diagnosis_add_tile).performClick()
+        assertEquals(1, requests)
     }
 
     @Test

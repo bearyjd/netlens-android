@@ -215,3 +215,11 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.hilt.navigation.compose)
 }
+
+// Static shortcuts must target the installed variant, including builds with a test suffix.
+androidComponents.onVariants { variant ->
+    variant.resValues.put(
+        variant.makeResValueKey("string", "shortcut_package"),
+        variant.applicationId.map { com.android.build.api.variant.ResValue(it, "Installed package") },
+    )
+}

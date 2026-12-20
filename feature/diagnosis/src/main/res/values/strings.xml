@@ -84,4 +84,5 @@
     <string name="diagnosis_verdict_other">Also noted</string>
     <string name="diagnosis_details_show">Show details</string>
     <string name="diagnosis_details_hide">Hide details</string>
+    <string name="diagnosis_add_tile">Add Check connection to Quick Settings</string>
 </resources>

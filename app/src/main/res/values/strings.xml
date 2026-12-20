@@ -74,4 +74,16 @@
     <string name="settings_open_source_notices">Open-source notices</string>
     <string name="settings_notices_close">Close</string>
     <string name="settings_version_format">Version %1$s (%2$d)</string>
+    <string name="shortcut_diagnosis">Diagnosis</string>
+    <string name="shortcut_ping">Ping</string>
+    <string name="shortcut_lanscan">LAN scan</string>
+    <string name="shortcut_speedtest">Speed test</string>
+    <string name="tile_connection">Check connection</string>
+    <string name="tile_offline">No network</string>
+    <string name="tile_changed">Network changed</string>
+    <string name="tile_unavailable">Unavailable</string>
+    <string name="tile_portal">Sign in needed</string>
+    <string name="tile_unconfirmed">Not confirmed</string>
+    <string name="tile_online">Internet confirmed</string>
+    <string name="tile_vpn">VPN active</string>
 </resources>
