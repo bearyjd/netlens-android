@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- If Android stops exposing a watched router’s hardware address, you can now
+  re-watch the network with its certificate and keep the watch’s settings and history.
 - Watch now says “Couldn’t verify this network” when the address range matches a
   certificate-based watch but NetLens cannot confirm the network’s identity.
 - **One notification per scan, and a quiet first sweep of a watched network.** Several new devices

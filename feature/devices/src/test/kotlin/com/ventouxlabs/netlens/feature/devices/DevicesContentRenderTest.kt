@@ -114,5 +114,6 @@ class DevicesContentRenderTest {
         render(DevicesUiState(watchConfirm = WatchConfirm("HomeWiFi", viaCertificate = false)))
         render(DevicesUiState(watchConfirm = WatchConfirm("192.168.1.0/24", viaCertificate = true)))
         render(DevicesUiState(watchConfirm = WatchConfirm(null, viaCertificate = true)))
+        render(DevicesUiState(watchConfirm = WatchConfirm("Home", viaCertificate = true, previousLabel = "Home Wi-Fi")))
     }
 }

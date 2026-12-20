@@ -28,6 +28,12 @@ class FakeWatchedNetworkDao : WatchedNetworkDao {
         return id
     }
 
+    override suspend fun changeIdentity(id: Long, key: String) {
+        val index = networks.indexOfFirst { it.id == id }
+        networks[index] = networks[index].copy(identityKey = key)
+        flow.value = networks.toList()
+    }
+
     override suspend fun setWatchEnabled(id: Long, enabled: Boolean) {
         val i = networks.indexOfFirst { it.id == id }
         if (i >= 0) { networks[i] = networks[i].copy(watchEnabled = enabled); flow.value = networks.toList() }

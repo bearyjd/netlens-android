@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.feature.devices.model
 
 import androidx.annotation.StringRes
+import com.ventouxlabs.netlens.core.data.preferences.WatchRunResult
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
 import com.ventouxlabs.netlens.core.data.preferences.WatchRunRecord
@@ -51,7 +52,7 @@ data class DevicesUiState(
         get() = masterWatchEnabled && watchedNetworks.any { it.watchEnabled }
 
     val showWatchSkippedByVpn: Boolean
-        get() = watchSkippedByVpn && masterWatchEnabled && watchedNetworks.any { it.watchEnabled }
+        get() = showWatchStatus && (watchRun.lastResult?.let { it == WatchRunResult.SKIPPED_BY_VPN } ?: watchSkippedByVpn)
 }
 
 /**
@@ -59,4 +60,4 @@ data class DevicesUiState(
  * null when neither survives flattening. [viaCertificate] is true when the router is recognised by its
  * certificate and not by its hardware address.
  */
-data class WatchConfirm(val label: String?, val viaCertificate: Boolean)
+data class WatchConfirm(val label: String?, val viaCertificate: Boolean, val previousLabel: String? = null)

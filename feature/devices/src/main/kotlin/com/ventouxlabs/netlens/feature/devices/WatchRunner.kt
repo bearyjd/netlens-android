@@ -72,7 +72,10 @@ class WatchRunner @Inject constructor(
         var current = networkKeyCanonicalizer.currentIdentity(keys)
         val hasCandidate = currentSubnet != null && enabled.any { it.isGatewayIdRowOn(currentSubnet) }
         // A shared subnet can explain a missed check, but can never authorize a sweep.
-        val unmatched = if (hasCandidate) WatchOutcome.CouldNotVerify else WatchOutcome.NotWatched
+        val missingMac = keys.none { it.isStrong } && currentSubnet != null && enabled.any {
+            it.subnet == currentSubnet && NetworkKey.parse(it.identityKey)?.kind == NetworkKey.Kind.GATEWAY_MAC
+        }
+        val unmatched = if (hasCandidate || missingMac) WatchOutcome.CouldNotVerify else WatchOutcome.NotWatched
         if (current == null && keys.none { it.isStrong } && currentSubnet != null && hasCandidate) {
             // No MAC (ARP unreadable) but a watched network is recognised by its gateway's certificate
             // and this is its subnet: one handshake, at most once per sweep. Never while a VPN carries the
