@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.dns
 
+import com.ventouxlabs.netlens.feature.dns.engine.isValidDnsName
+import com.ventouxlabs.netlens.core.network.HostName
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Column
@@ -214,15 +216,18 @@ internal fun DnsLookupContent(
             )
             // Fills the field and nothing more: a tap never starts a lookup.
             val chips = remember(suggestions, state.domain) { orderHostSuggestions(suggestions, state.domain) }
-            if (chips.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-                // Disabled, not removed, during a lookup: removing the row would move the controls under it.
-                HostSuggestionChips(
-                    suggestions = chips,
-                    onPick = { onDomainChanged(it.host) },
-                    enabled = !state.isLoading,
-                )
-            }
+            Spacer(modifier = Modifier.height(8.dp))
+            // Disabled, not removed, during a lookup: removing the row would move the controls under it.
+            HostSuggestionChips(
+                suggestions = chips,
+                onPaste = { raw ->
+                    val host = HostName.fromClipboard(raw)?.takeIf(::isValidDnsName)
+                    if (host != null) onDomainChanged(host)
+                    host != null
+                },
+                onPick = { onDomainChanged(it.host) },
+                enabled = !state.isLoading,
+            )
         }
 
         item {

@@ -14,6 +14,25 @@ package com.ventouxlabs.netlens.core.network
  */
 object HostName {
 
+    // Only hexadecimal digits, dots and colons can reach here after sanitize.
+    private fun isIpv6Literal(host: String): Boolean = try {
+        java.net.URI("http://[$host]/")
+        true
+    } catch (_: java.net.URISyntaxException) {
+        false
+    }
+
+    /** One pasted host only. Never turn hidden separators into a different destination. */
+    fun fromClipboard(raw: String?): String? {
+        if (raw == null || raw.length > 512) return null
+        val text = raw.trim()
+        if (DisplayText.flatten(text) != text || '%' in text) return null
+        val host = sanitize(text) ?: return null
+        if (':' in host && !isIpv6Literal(host)) return null
+        if (':' !in host && text.startsWith("[")) return null
+        return host
+    }
+
     /**
      * The bare host — surrounding brackets and any IPv6 scope id stripped — or null if it is
      * neither a plain DNS name nor an IP literal.

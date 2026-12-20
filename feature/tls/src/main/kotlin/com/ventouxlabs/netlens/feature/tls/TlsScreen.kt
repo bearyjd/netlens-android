@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.tls
 
+import com.ventouxlabs.netlens.feature.tls.engine.isValidTlsHost
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -257,18 +258,21 @@ internal fun TlsInputForm(
 
         // Fills the host, and the port when the chip carries one; never starts an inspection.
         val chips = remember(suggestions, host) { orderHostSuggestions(suggestions, host) }
-        if (chips.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            // Disabled, not removed, during an inspection: removing the row would move the controls under it.
-            HostSuggestionChips(
-                suggestions = chips,
-                onPick = { picked ->
-                    onHostChange(picked.host)
-                    picked.port?.let { onPortChange(it.toString()) }
-                },
-                enabled = !isRunning,
-            )
-        }
+        Spacer(modifier = Modifier.height(8.dp))
+        // Disabled, not removed, during an inspection: removing the row would move the controls under it.
+        HostSuggestionChips(
+            suggestions = chips,
+            onPaste = { raw ->
+                val host = HostName.fromClipboard(raw)?.takeIf(::isValidTlsHost)
+                if (host != null) onHostChange(host)
+                host != null
+            },
+            onPick = { picked ->
+                onHostChange(picked.host)
+                picked.port?.let { onPortChange(it.toString()) }
+            },
+            enabled = !isRunning,
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 

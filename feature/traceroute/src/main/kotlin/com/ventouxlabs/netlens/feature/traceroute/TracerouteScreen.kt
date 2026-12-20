@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.traceroute
 
+import com.ventouxlabs.netlens.feature.traceroute.engine.isValidTracerouteHost
+import com.ventouxlabs.netlens.core.network.HostName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -225,16 +227,19 @@ internal fun TracerouteContent(
 
         // Fills the field and nothing more: a tap never starts a trace.
         val chips = remember(suggestions, state.host) { orderHostSuggestions(suggestions, state.host) }
-        if (chips.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            // Disabled, not removed, during a trace or a hop measurement: removing the row would move
-            // the controls under it, and a tap would change the host mid-run.
-            HostSuggestionChips(
-                suggestions = chips,
-                onPick = { onHostChange(it.host) },
-                enabled = !state.isBusy && !state.isMeasuring,
-            )
-        }
+        Spacer(modifier = Modifier.height(8.dp))
+        // Disabled, not removed, during a trace or a hop measurement: removing the row would move
+        // the controls under it, and a tap would change the host mid-run.
+        HostSuggestionChips(
+            suggestions = chips,
+            onPaste = { raw ->
+                val host = HostName.fromClipboard(raw)?.takeIf(::isValidTracerouteHost)
+                if (host != null) onHostChange(host)
+                host != null
+            },
+            onPick = { onHostChange(it.host) },
+            enabled = !state.isBusy && !state.isMeasuring,
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 

@@ -4,4 +4,6 @@
     <string name="permission_open_settings">Open settings</string>
     <string name="host_suggestion_gateway">Gateway %1$s</string>
     <string name="host_suggestion_saved_cd">%1$s, %2$s</string>
+    <string name="host_paste">Paste</string>
+    <string name="host_paste_invalid">Copy a single valid host or IP address for this tool.</string>
 </resources>
