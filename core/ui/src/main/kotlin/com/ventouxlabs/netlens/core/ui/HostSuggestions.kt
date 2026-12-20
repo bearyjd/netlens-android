@@ -1,5 +1,8 @@
 package com.ventouxlabs.netlens.core.ui
 
+import android.content.ClipboardManager
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -70,15 +73,33 @@ fun orderHostSuggestions(
 fun HostSuggestionChips(
     suggestions: List<HostSuggestion>,
     onPick: (HostSuggestion) -> Unit,
+    onPaste: (String) -> Boolean,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    if (suggestions.isEmpty()) return
+    val context = LocalContext.current
     FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
+        AssistChip(
+            enabled = enabled,
+            label = { Text(stringResource(R.string.host_paste)) },
+            onClick = {
+                // Read plain text only on tap. Never dereference a clipboard URI.
+                val text = try {
+                    context.getSystemService(ClipboardManager::class.java)?.primaryClip
+                        ?.takeIf { it.itemCount == 1 }?.getItemAt(0)?.text
+                        ?.takeIf { it.length <= 512 }?.toString()
+                } catch (_: SecurityException) {
+                    null
+                }
+                if (text == null || !onPaste(text)) {
+                    Toast.makeText(context, R.string.host_paste_invalid, Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
         suggestions.forEach { suggestion ->
             val target = suggestion.host + suggestion.port?.let { ":$it" }.orEmpty()
             val label = when (suggestion.kind) {

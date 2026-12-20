@@ -53,6 +53,19 @@ class TlsHostChipsTest {
     }
 
     @Test
+    fun pasteReadsOnlyOnTapAndPreservesPortWithoutStarting() {
+        val clipboard = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSystemService(android.content.ClipboardManager::class.java)!!
+        render(suggestions = HostSuggestionSources())
+        rule.waitForIdle()
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("", "example.org"))
+        rule.onNodeWithText("Paste").performClick()
+        assertEquals(listOf("example.org"), hosts)
+        assertEquals(emptyList<String>(), ports)
+        assertEquals(0, inspected)
+    }
+
+    @Test
     fun aSavedChipFillsTheHostAndItsPortAndStartsNothing() {
         render()
         rule.onNodeWithText("Site").performClick()

@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.ping
 
+import com.ventouxlabs.netlens.feature.ping.engine.isValidPingHost
+import com.ventouxlabs.netlens.core.network.HostName
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -277,15 +279,18 @@ internal fun PingContent(
 
         // Fills the field and nothing more: a tap never starts a run.
         val chips = remember(suggestions, state.host) { orderHostSuggestions(suggestions, state.host) }
-        if (chips.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            // Disabled, not removed, during a run: removing the row would move the controls under it.
-            HostSuggestionChips(
-                suggestions = chips,
-                onPick = { onHostChange(it.host) },
-                enabled = !state.isPinging,
-            )
-        }
+        Spacer(modifier = Modifier.height(8.dp))
+        // Disabled, not removed, during a run: removing the row would move the controls under it.
+        HostSuggestionChips(
+            suggestions = chips,
+            onPaste = { raw ->
+                val host = HostName.fromClipboard(raw)?.takeIf(::isValidPingHost)
+                if (host != null) onHostChange(host)
+                host != null
+            },
+            onPick = { onHostChange(it.host) },
+            enabled = !state.isPinging,
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
 
