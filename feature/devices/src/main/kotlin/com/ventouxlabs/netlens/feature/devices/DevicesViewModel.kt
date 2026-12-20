@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -451,6 +452,7 @@ class DevicesViewModel @Inject constructor(
         val subnet: String,
         val displayName: String?,
         val previous: WatchedNetworkEntity?,
+        val enableOnConfirm: Boolean,
     )
 
     private var pendingWatch: PendingWatch? = null
@@ -466,11 +468,24 @@ class DevicesViewModel @Inject constructor(
 
     fun rewatch(previous: WatchedNetworkEntity) = prepareWatch(previous)
 
-    private fun prepareWatch(previous: WatchedNetworkEntity?) {
+    /** Resume saved watches without adding the network we happen to be visiting. */
+    fun toggleWatch(enabled: Boolean, isPro: Boolean) {
+        if (!enabled) {
+            setMasterWatch(false, isPro)
+        } else if (isPro) {
+            prepareWatch(null, enableOnConfirm = true)
+        }
+    }
+
+    private fun prepareWatch(previous: WatchedNetworkEntity?, enableOnConfirm: Boolean = false) {
         if (watchJob?.isActive == true) return
         watchJob = viewModelScope.launch {
             pendingWatch = null
             _uiState.update { it.copy(watchConfirm = null) }
+            if (enableOnConfirm && watchedNetworkDao.getAll().any { it.watchEnabled }) {
+                setMasterWatch(true, isPro = true)
+                return@launch
+            }
             val subnet = networkIdentity.currentSubnet()
             if (subnet == null) {
                 _uiState.update { it.copy(watchError = R.string.devices_watch_unresolved) }
@@ -506,7 +521,7 @@ class DevicesViewModel @Inject constructor(
                 return@launch
             }
             val ssid = networkIdentity.currentSsid()
-            pendingWatch = PendingWatch(keys, strong.key, subnet, NetworkKeys.label(ssid, null), previous)
+            pendingWatch = PendingWatch(keys, strong.key, subnet, NetworkKeys.label(ssid, null), previous, enableOnConfirm)
             _uiState.update {
                 it.copy(
                     watchConfirm = WatchConfirm(
@@ -538,6 +553,15 @@ class DevicesViewModel @Inject constructor(
                 }
                 return@launch
             }
+            if (pending.enableOnConfirm) {
+                // A disabled row must keep its ID and history when explicitly re-enabled.
+                val existing = watchedNetworkDao.getByIdentityKey(pending.identityKey)
+                if (existing != null && existing.subnet == pending.subnet) {
+                    watchedNetworkDao.setWatchEnabled(existing.id, true)
+                    setMasterWatch(true, isPro = true)
+                    return@launch
+                }
+            }
             networkKeys.canonicalize(pending.keys, System.currentTimeMillis())
             watchedNetworkDao.upsert(
                 WatchedNetworkEntity(
@@ -547,6 +571,8 @@ class DevicesViewModel @Inject constructor(
                     watchEnabled = true,
                 ),
             )
+            // WorkManager can run immediately. Store the row before scheduling its first sweep.
+            if (pending.enableOnConfirm) setMasterWatch(true, isPro = true)
         }
     }
 
@@ -605,7 +631,7 @@ class DevicesViewModel @Inject constructor(
     fun setMasterWatch(enabled: Boolean, isPro: Boolean) {
         viewModelScope.launch {
             userPreferences.setWatchMasterEnabled(enabled)
-            watchScheduler.apply(isPro, enabled, uiState.value.cadence)
+            watchScheduler.apply(isPro, enabled, WatchCadence.fromMinutes(userPreferences.watchCadenceMinutes.first()))
         }
     }
 

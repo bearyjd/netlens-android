@@ -1,6 +1,9 @@
 package com.ventouxlabs.netlens.feature.devices
 
 import android.Manifest
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.compose.material3.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Build
@@ -107,6 +110,26 @@ fun DevicesScreen(
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
+    var requestedWatch by rememberSaveable { mutableStateOf(false) }
+    var showRationale by rememberSaveable { mutableStateOf(false) }
+    val notificationGate = rememberPermissionGate(Manifest.permission.POST_NOTIFICATIONS)
+    LaunchedEffect(uiState.masterWatchEnabled, requestedWatch, uiState.watchError) {
+        if (requestedWatch && uiState.watchError != null) requestedWatch = false
+        if (requestedWatch && uiState.masterWatchEnabled) {
+            requestedWatch = false
+            showRationale = isPro && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                notificationGate.status == PermissionStatus.REQUESTABLE
+        }
+    }
+    if (showRationale && isPro && uiState.masterWatchEnabled) {
+        WatchNotificationRationale(
+            onContinue = {
+                showRationale = false
+                notificationGate.request()
+            },
+            onDismiss = { showRationale = false },
+        )
+    }
     var alertsOpen by rememberSaveable { mutableStateOf(false) }
 
     if (alertsOpen) {
@@ -148,7 +171,10 @@ fun DevicesScreen(
                 onWatchThisNetwork = viewModel::watchCurrentNetwork,
                 onToggleNetwork = viewModel::toggleNetworkWatch,
                 onRemoveNetwork = viewModel::removeWatchedNetwork,
-                onMasterToggle = { enabled -> viewModel.setMasterWatch(enabled, isPro) },
+                onMasterToggle = { enabled ->
+                    requestedWatch = enabled
+                    viewModel.toggleWatch(enabled, isPro)
+                },
                 onCadenceChange = { cadence -> viewModel.setCadence(cadence, isPro) },
             )
         },
@@ -164,8 +190,18 @@ fun DevicesScreen(
         onSaveDetails = viewModel::saveDetails,
         onToggleKnown = viewModel::toggleKnown,
         onDelete = viewModel::delete,
-        onConfirmWatch = viewModel::confirmWatch,
-        onCancelWatch = viewModel::cancelWatch,
+        onConfirmWatch = {
+            if (isPro) {
+                viewModel.confirmWatch()
+            } else {
+                requestedWatch = false
+                viewModel.cancelWatch()
+            }
+        },
+        onCancelWatch = {
+            requestedWatch = false
+            viewModel.cancelWatch()
+        },
         snackbarHostState = snackbarHostState,
         alertHistoryAction = {
             IconButton(onClick = { alertsOpen = true }) {
@@ -425,6 +461,21 @@ private fun DeviceRow(device: KnownDeviceEntity, onClick: () -> Unit) {
     HorizontalDivider()
 }
 
+@Composable
+internal fun WatchNotificationRationale(onContinue: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.devices_watch_alert_title)) },
+        text = { Text(stringResource(R.string.devices_watch_alert_reason)) },
+        confirmButton = {
+            TextButton(onClick = onContinue) { Text(stringResource(R.string.devices_watch_continue)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.devices_watch_not_now)) }
+        },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WatchSection(
@@ -443,28 +494,28 @@ private fun WatchSection(
     onCadenceChange: (WatchCadence) -> Unit,
 ) {
     val context = LocalContext.current
-    var notificationsEnabled by remember {
+    var notificationsEnabled by remember(masterEnabled) {
         mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled())
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
-    // Turning the watch on is the moment alerts become useful, so ask for notifications here. When
-    // Android no longer shows the dialog, the chip below opens the system notification settings.
-    val notificationGate = rememberPermissionGate(Manifest.permission.POST_NOTIFICATIONS) {
-        notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
-    }
-
+    var advanced by rememberSaveable { mutableStateOf(false) }
+    val proStatus = LocalProStatus.current
     Column(
         Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(stringResource(R.string.devices_watch_section), style = MaterialTheme.typography.titleMedium)
         if (!isPro) {
-            Text(stringResource(R.string.devices_watch_pro_upsell), style = MaterialTheme.typography.bodyMedium)
+            val activity = generateSequence(context) { (it as? ContextWrapper)?.baseContext }
+                .filterIsInstance<Activity>().firstOrNull()
+            TextButton(onClick = { activity?.let(proStatus::launchPurchase) }, enabled = activity != null) {
+                Text(stringResource(R.string.devices_watch_pro_upsell))
+            }
             return@Column
         }
-        if (!notificationsEnabled) {
+        if (masterEnabled && !notificationsEnabled) {
             AssistChip(
                 onClick = {
                     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -493,14 +544,7 @@ private fun WatchSection(
             Text(stringResource(R.string.devices_watch_master))
             Switch(
                 checked = masterEnabled,
-                onCheckedChange = { enabled ->
-                    onMasterToggle(enabled)
-                    if (enabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                        notificationGate.status == PermissionStatus.REQUESTABLE
-                    ) {
-                        notificationGate.request()
-                    }
-                },
+                onCheckedChange = onMasterToggle,
             )
         }
         if (showStatus) {
@@ -509,18 +553,25 @@ private fun WatchSection(
         if (showSkippedByVpn) {
             WatchSkippedByVpnNotice()
         }
-        Text(stringResource(R.string.devices_watch_cadence), style = MaterialTheme.typography.labelMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            WatchCadence.entries.forEach { option ->
-                FilterChip(
-                    selected = option == cadence,
-                    onClick = { onCadenceChange(option) },
-                    label = { Text(cadenceLabel(option)) },
-                )
+        TextButton(onClick = { advanced = !advanced }) {
+            Text(stringResource(if (advanced) R.string.devices_watch_hide_advanced else R.string.devices_watch_advanced))
+        }
+        if (advanced) {
+            Text(stringResource(R.string.devices_watch_cadence), style = MaterialTheme.typography.labelMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                WatchCadence.entries.forEach { option ->
+                    FilterChip(
+                        selected = option == cadence,
+                        onClick = { onCadenceChange(option) },
+                        label = { Text(cadenceLabel(option)) },
+                    )
+                }
             }
         }
-        OutlinedButton(onClick = onWatchThisNetwork, modifier = Modifier.fillMaxWidth()) {
-            Text(stringResource(R.string.devices_watch_this_network))
+        if (masterEnabled) {
+            OutlinedButton(onClick = onWatchThisNetwork, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.devices_watch_this_network))
+            }
         }
         watchedNetworks.forEach { network ->
             Row(

@@ -110,6 +110,11 @@ class DevicesContentRenderTest {
     }
 
     @Test
+    fun `the notification explanation renders`() {
+        paparazzi.snapshot { WatchNotificationRationale({}, {}) }
+    }
+
+    @Test
     fun `the watch confirm dialog renders for a MAC network and for a certificate network`() {
         render(DevicesUiState(watchConfirm = WatchConfirm("HomeWiFi", viaCertificate = false)))
         render(DevicesUiState(watchConfirm = WatchConfirm("192.168.1.0/24", viaCertificate = true)))

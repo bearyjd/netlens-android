@@ -118,6 +118,12 @@
     <string name="devices_field_os">operating system</string>
     <string name="devices_field_model">model</string>
     <string name="devices_watch_section">Network Watch</string>
+    <string name="devices_watch_advanced">Advanced</string>
+    <string name="devices_watch_hide_advanced">Hide advanced settings</string>
+    <string name="devices_watch_alert_title">Get new-device alerts?</string>
+    <string name="devices_watch_alert_reason">Allow notifications to hear when a new device joins a watched network. Without them, checks continue and you can review alerts in Devices.</string>
+    <string name="devices_watch_continue">Continue</string>
+    <string name="devices_watch_not_now">Not now</string>
     <string name="devices_watch_master">Background new-device alerts</string>
     <string name="devices_watch_this_network">Watch this network</string>
     <string name="devices_watch_cadence">Check every</string>
@@ -125,7 +131,7 @@
     <string name="devices_watch_cadence_30">30 min</string>
     <string name="devices_watch_cadence_60">1 hour</string>
     <string name="devices_watch_cadence_360">6 hours</string>
-    <string name="devices_watch_pro_upsell">Background watch is a Pro feature. Upgrade to get alerts when a new device joins your network.</string>
+    <string name="devices_watch_pro_upsell">Upgrade to Pro for Network Watch</string>
     <string name="devices_watch_remove">Remove</string>
     <string name="devices_watch_notif_prompt">Enable notifications to receive new-device alerts.</string>
     <string name="devices_watch_unresolved">Can\'t watch this network — connect to Wi-Fi and try again.</string>
