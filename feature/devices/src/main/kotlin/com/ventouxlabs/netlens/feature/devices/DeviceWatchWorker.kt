@@ -30,6 +30,7 @@ class DeviceWatchWorker(
             )
             when (entryPoint.watchRunner().run()) {
                 is WatchOutcome.NoGateway,
+                is WatchOutcome.CouldNotVerify,
                 is WatchOutcome.NotWatched,
                 is WatchOutcome.Swept,
                 is WatchOutcome.SkippedByVpn,

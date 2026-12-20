@@ -280,6 +280,22 @@ class WatchRunnerTest {
     }
 
     @Test
+    fun `previously stored watch result names remain readable`() = runTest {
+        val store = FakeDataStore()
+        val preferences = UserPreferencesRepository(store, FakeKeyValueStore())
+        val key = androidx.datastore.preferences.core.stringPreferencesKey("watch_last_result")
+        mapOf(
+            "SWEPT" to WatchRunResult.SWEPT,
+            "SKIPPED_BY_VPN" to WatchRunResult.SKIPPED_BY_VPN,
+            "NOT_ON_WATCHED_NETWORK" to WatchRunResult.NOT_ON_WATCHED_NETWORK,
+            "FAILED" to WatchRunResult.FAILED,
+        ).forEach { (name, result) ->
+            store.edit { it[key] = name }
+            assertEquals(result, preferences.watchRunRecord.first().lastResult)
+        }
+    }
+
+    @Test
     fun `a stored result from a newer build reads as nothing recorded`() = runTest {
         val store = FakeDataStore()
         store.edit { it[androidx.datastore.preferences.core.stringPreferencesKey("watch_last_result")] = "SOMETHING_NEW" }
@@ -418,11 +434,30 @@ class WatchRunnerTest {
     }
 
     @Test
-    fun `a hotel with the same l3 and a different probe key is not watched`() = runTest {
-        val dao = FakeWatchedNetworkDao().also { gwIdRow(it) }
-        val (r, repo) = runner(macLess(probe = otherTlsKey), dao, oneDevice())
+    fun `a later matching certificate on the same subnet wins`() = runTest {
+        val dao = FakeWatchedNetworkDao().also {
+            gwIdRow(it, key = otherTlsKey)
+            it.upsertBlocking(WatchedNetworkEntity(id = 10, displayName = "Home", identityKey = tlsKey.key, subnet = "192.168.1.0/24", watchEnabled = true))
+        }
+        val (r, repo) = runner(macLess(), dao, oneDevice())
 
-        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertEquals(WatchOutcome.Swept(1), r.run())
+        assertEquals(10L, repo.calls.single().networkId)
+    }
+
+    @Test
+    fun `a different certificate on the same subnet records failed verification and keeps the last check`() = runTest {
+        val dao = FakeWatchedNetworkDao().also { gwIdRow(it) }
+        val preferences = preferences().apply { recordWatchRun(WatchRunResult.SWEPT, 1_000L) }
+        val sweep = RecordingSweep()
+        val (r, repo) = runner(macLess(probe = otherTlsKey), dao, sweep, preferences = preferences)
+
+        assertEquals(WatchOutcome.CouldNotVerify, r.run())
+        val record = preferences.watchRunRecord.first()
+        assertEquals(WatchRunResult.COULD_NOT_VERIFY, record.lastResult)
+        assertEquals(1_000L, record.lastSweptAt)
+        assertTrue(record.lastAttemptAt!! > 1_000L)
+        assertEquals(0, sweep.runs)
         assertTrue(repo.calls.isEmpty())
     }
 
@@ -456,7 +491,7 @@ class WatchRunnerTest {
         }
         val (r, repo) = runner(macLess(), dao, oneDevice())
 
-        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertEquals(WatchOutcome.CouldNotVerify, r.run())
         assertTrue(repo.calls.isEmpty())
     }
 
@@ -495,12 +530,12 @@ class WatchRunnerTest {
     }
 
     @Test
-    fun `a probe that proves nothing is not watched`() = runTest {
+    fun `a missing certificate proof reports failed verification without scanning`() = runTest {
         val dao = FakeWatchedNetworkDao().also { gwIdRow(it) }
         val identity = macLess(probe = null)
         val (r, repo) = runner(identity, dao, oneDevice())
 
-        assertEquals(WatchOutcome.NotWatched, r.run())
+        assertEquals(WatchOutcome.CouldNotVerify, r.run())
         assertEquals(1, identity.probeCalls)
         assertTrue(repo.calls.isEmpty())
     }

@@ -143,6 +143,7 @@
     <string name="devices_watch_status_checked">%1$s, last checked %2$s.</string>
     <string name="devices_watch_status_never">%1$s, not checked yet.</string>
     <string name="devices_watch_status_skipped_vpn">Skipped at %1$s: VPN.</string>
+    <string name="devices_watch_status_unverified">Couldn’t verify this network at %1$s.</string>
     <string name="devices_watch_status_away">Not on a watched network at %1$s.</string>
     <string name="devices_watch_status_failed">Failed at %1$s.</string>
     <string name="devices_watch_status_best_effort">Android may run checks late.</string>
