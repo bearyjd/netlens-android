@@ -22,6 +22,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   next background run found two new devices and posted one "2 new devices detected" notification
   with two alert rows. Not tried: how the notification looks in the shade, a run that replaces an
   unread notification, or a failed first sweep.
+- Choose Open and run for a saved target, or rerun a supported History entry.
+  Ping and Traceroute handoffs can start directly. Hop chips still only fill the field.
 - **Watch this network now works on phones that cannot read the router's hardware address.** When
   Android hides the ARP table (as on a Pixel 8 Pro), NetLens makes one secure handshake with the
   router and recognises the network by the router's certificate key. Before watching, a dialog names

@@ -19,7 +19,7 @@ object ToolQuery {
     /** Unknown routes and routes taking no query fail closed to an empty query. */
     fun sanitize(route: String, query: String): String =
         when (ToolDestination.fromRoute(route)?.queryKind) {
-            QueryKind.Host -> HostName.sanitize(query).orEmpty()
+            QueryKind.Host -> if (query.length <= 512) HostName.sanitize(query).orEmpty() else ""
             QueryKind.Url -> sanitizeUrl(query)
             QueryKind.Cidr, QueryKind.Search -> query
             QueryKind.None, null -> ""

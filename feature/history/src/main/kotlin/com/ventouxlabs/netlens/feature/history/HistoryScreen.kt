@@ -72,6 +72,7 @@ fun HistoryScreen(
     onBack: () -> Unit,
     onNavigateToTool: (route: String, query: String) -> Unit = { _, _ -> },
     viewModel: HistoryViewModel = hiltViewModel(),
+    onRerun: (HistoryItem) -> Unit = { onNavigateToTool(it.toolRoute, it.rerunQuery) },
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val detailState by viewModel.detailState.collectAsStateWithLifecycle()
@@ -108,7 +109,7 @@ fun HistoryScreen(
                 onDismiss = viewModel::dismissDetail,
                 onRerun = {
                     viewModel.dismissDetail()
-                    onNavigateToTool(detail.item.toolRoute, detail.item.rerunQuery)
+                    onRerun(detail.item)
                 },
             )
         }

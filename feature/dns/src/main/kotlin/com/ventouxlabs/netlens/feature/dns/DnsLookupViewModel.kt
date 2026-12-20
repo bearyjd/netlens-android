@@ -46,6 +46,15 @@ class DnsLookupViewModel @Inject constructor(
         onDomainChanged(domain)
     }
 
+    fun runQuery(options: DnsQueryOptions): Boolean {
+        if (!com.ventouxlabs.netlens.core.network.HostName.canRun(options.domain) ||
+            !com.ventouxlabs.netlens.feature.dns.engine.isValidDnsName(options.domain) ||
+            knownTypes(options.recordTypes).size != options.recordTypes.size || !openQuery(options)
+        ) return false
+        lookup()
+        return true
+    }
+
     fun openQuery(options: DnsQueryOptions): Boolean {
         if (_state.value.isLoading) return false
         val selected = knownTypes(options.recordTypes)

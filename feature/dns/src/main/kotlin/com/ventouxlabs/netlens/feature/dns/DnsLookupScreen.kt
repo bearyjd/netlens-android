@@ -71,6 +71,7 @@ import com.ventouxlabs.netlens.feature.dns.model.DnsTypeResult
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DnsLookupScreen(
+    takeRun: (String) -> String? = { null },
     onBack: () -> Unit = {},
     initialDomain: String? = null,
     viewModel: DnsLookupViewModel = hiltViewModel(),
@@ -79,7 +80,12 @@ fun DnsLookupScreen(
     suggestionsViewModel: DnsSuggestionsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(initialDomain) {
-        if (initialDomain != null) viewModel.applyInitialDomain(initialDomain)
+        if (initialDomain != null) {
+            viewModel.applyInitialDomain(initialDomain)
+            takeRun(initialDomain)?.let { types ->
+                viewModel.runQuery(com.ventouxlabs.netlens.core.data.preferences.DnsQueryOptions(initialDomain, types.split(',').toSet()))
+            }
+        }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val saved by savedQueriesViewModel.state.collectAsStateWithLifecycle()
@@ -92,6 +98,10 @@ fun DnsLookupScreen(
         SavedDnsQueriesDialog(
             state = saved,
             canOpen = !state.isLoading,
+            onRun = { id ->
+                val query = savedQueriesViewModel.targetToOpen(id)
+                if (query != null && viewModel.runQuery(query)) showSaved = false
+            },
             onOpen = { id ->
                 val query = savedQueriesViewModel.targetToOpen(id)
                 if (query != null && viewModel.openQuery(query)) showSaved = false

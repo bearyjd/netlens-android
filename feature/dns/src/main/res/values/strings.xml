@@ -48,4 +48,5 @@
     <string name="dns_target_read_failed">Couldn’t load saved DNS queries.</string>
     <string name="dns_target_remove_failed">Couldn’t remove this query. Try again.</string>
     <string name="dns_target_options">%1$s · %2$s</string>
+    <string name="dns_open_and_run">Open and run</string>
 </resources>

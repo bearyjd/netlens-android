@@ -70,4 +70,5 @@
     <string name="ping_warning_vpn_answering">The active VPN answers network probes itself, so replies may be fake: an address with nothing at it can still appear to respond. Let this app or the target bypass the VPN, or turn it off, to confirm. This run is not saved to History.</string>
     <string name="ping_warning_vpn_answered_earlier">A VPN answered network probes itself earlier in this run, so some of these replies may be fake. This run is not saved to History.</string>
     <string name="ping_export_warning_vpn_answered">Warning: a VPN answered probes itself during this run, so replies may be fake.</string>
+    <string name="ping_open_and_run">Open and run</string>
 </resources>

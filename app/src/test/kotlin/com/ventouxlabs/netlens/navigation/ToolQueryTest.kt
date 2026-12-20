@@ -6,6 +6,39 @@ import org.junit.jupiter.api.Test
 class ToolQueryTest {
 
     @Test
+    fun `only an offered run for this exact entry and host can be consumed once`() {
+        val runs = RunRequests<Any>()
+        val screen = Any()
+        assertEquals(null, runs.take(screen, "example.com"))
+        runs.offer(screen, "ping", "example.com", false)
+        assertEquals(null, runs.take(Any(), "example.com"))
+        assertEquals("", runs.take(screen, "example.com"))
+        assertEquals(null, runs.take(screen, "example.com"))
+        runs.offer(screen, "traceroute", "example.com", false)
+        assertEquals(null, runs.take(screen, "other.com"))
+        assertEquals(null, runs.take(screen, "example.com"))
+    }
+
+    @Test
+    fun `automatic runs exclude malformed hosts and unrelated tools`() {
+        val runs = RunRequests<Any>()
+        val entry = Any()
+        for (bad in listOf("a@b", "a\u2066b", "a:80", "-x", "1.2.3.999", "a.".repeat(10000))) {
+            runs.offer(entry, "ping", bad, true)
+            assertEquals(null, runs.take(entry, bad))
+        }
+        for (route in listOf("tls", "dns", "portscan", "lanscan", "httptester")) {
+            runs.offer(entry, route, "example.com", false)
+            assertEquals(null, runs.take(entry, "example.com"))
+        }
+        runs.offer(entry, "tls", "example.com", true, "8443")
+        assertEquals("8443", runs.take(entry, "example.com"))
+        runs.offer(entry, "dns", "example.com", true, "A,MX")
+        assertEquals("A,MX", runs.take(entry, "example.com"))
+    }
+
+
+    @Test
     fun `host routes pass an ordinary host through untouched`() {
         listOf("ping", "traceroute", "whois", "dns", "tls", "portscan").forEach { route ->
             assertEquals("192.168.1.10", ToolQuery.sanitize(route, "192.168.1.10"))

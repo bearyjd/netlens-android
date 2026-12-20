@@ -76,6 +76,7 @@ import java.util.Locale
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TracerouteScreen(
+    takeRun: (String) -> String? = { null },
     onBack: () -> Unit = {},
     initialHost: String? = null,
     onNavigateToTool: (String, String) -> Unit = { _, _ -> },
@@ -85,7 +86,10 @@ fun TracerouteScreen(
     suggestionsViewModel: TracerouteSuggestionsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(initialHost) {
-        if (initialHost != null) viewModel.applyInitialHost(initialHost)
+        if (initialHost != null) {
+            viewModel.applyInitialHost(initialHost)
+            if (takeRun(initialHost) != null) viewModel.runTarget(initialHost)
+        }
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val saved by savedTargetsViewModel.state.collectAsStateWithLifecycle()
@@ -104,6 +108,10 @@ fun TracerouteScreen(
         SavedTracerouteTargetsDialog(
             state = saved,
             canOpen = !state.isBusy,
+            onRun = { id ->
+                val host = savedTargetsViewModel.targetToOpen(id)
+                if (host != null && viewModel.runTarget(host)) showSaved = false
+            },
             onOpen = { id ->
                 val host = savedTargetsViewModel.targetToOpen(id)
                 if (host != null && viewModel.openTarget(host)) showSaved = false

@@ -75,6 +75,7 @@ internal fun SavedTlsTargetsDialog(
     state: SavedTlsTargetsState,
     canOpen: Boolean,
     onOpen: (String) -> Unit,
+    onRun: (String) -> Unit,
     onRemove: (String) -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
@@ -124,6 +125,12 @@ internal fun SavedTlsTargetsDialog(
                                         stringResource(R.string.tls_target_remove, target.name),
                                     )
                                 }
+                            }
+                            TextButton(
+                                onClick = { onRun(target.id) },
+                                enabled = canOpen && target.id !in state.removing,
+                            ) {
+                                Text(stringResource(R.string.tls_open_and_run))
                             }
                             if (target.id in state.failedRemovals) {
                                 TargetError(R.string.tls_target_remove_failed)

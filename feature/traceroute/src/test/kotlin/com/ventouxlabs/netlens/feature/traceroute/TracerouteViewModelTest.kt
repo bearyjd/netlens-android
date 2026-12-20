@@ -100,6 +100,15 @@ class TracerouteViewModelTest {
     }
 
     @Test
+    fun `run target validates before tracing`() = runTest {
+        assertFalse(viewModel.runTarget("a@b"))
+        assertTrue(historyDao.inserted.isEmpty())
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1", rttMs = listOf(1f)))
+        assertTrue(viewModel.runTarget("example.com"))
+        assertEquals(listOf("example.com"), historyDao.inserted.map { it.host })
+    }
+
+    @Test
     fun `opening a target fills the host without tracing`() = runTest {
         fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1", rttMs = listOf(1f)))
         viewModel.startTrace("example.com")

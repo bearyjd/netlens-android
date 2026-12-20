@@ -75,6 +75,7 @@ internal fun SavedTracerouteTargetsDialog(
     state: SavedTracerouteTargetsState,
     canOpen: Boolean,
     onOpen: (String) -> Unit,
+    onRun: (String) -> Unit,
     onRemove: (String) -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
@@ -117,6 +118,12 @@ internal fun SavedTracerouteTargetsDialog(
                                         stringResource(R.string.traceroute_target_remove, target.name),
                                     )
                                 }
+                            }
+                            TextButton(
+                                onClick = { onRun(target.id) },
+                                enabled = canOpen && target.id !in state.removing,
+                            ) {
+                                Text(stringResource(R.string.traceroute_open_and_run))
                             }
                             if (target.id in state.failedRemovals) {
                                 TargetError(R.string.traceroute_target_remove_failed)
