@@ -216,10 +216,27 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
 }
 
-// Static shortcuts must target the installed variant, including builds with a test suffix.
+// API 37 can store @string references as literal package names in manifest shortcut intents.
+// Write the installed application ID into the XML before AAPT compiles it.
+abstract class GenerateLauncherShortcuts : DefaultTask() {
+    @get:InputFile @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val template: RegularFileProperty
+    @get:Input abstract val packageName: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val target = outputDir.file("xml/shortcuts.xml").get().asFile
+        target.parentFile.mkdirs()
+        target.writeText(template.get().asFile.readText().replace("__APPLICATION_ID__", packageName.get()))
+    }
+}
+
 androidComponents.onVariants { variant ->
-    variant.resValues.put(
-        variant.makeResValueKey("string", "shortcut_package"),
-        variant.applicationId.map { com.android.build.api.variant.ResValue(it, "Installed package") },
-    )
+    val taskName = "generate" + variant.name.replaceFirstChar { it.uppercase() } + "LauncherShortcuts"
+    val shortcuts = tasks.register<GenerateLauncherShortcuts>(taskName) {
+        template.set(layout.projectDirectory.file("src/main/shortcuts/shortcuts.xml"))
+        packageName.set(variant.applicationId)
+    }
+    variant.sources.res?.addGeneratedSourceDirectory(shortcuts, GenerateLauncherShortcuts::outputDir)
 }

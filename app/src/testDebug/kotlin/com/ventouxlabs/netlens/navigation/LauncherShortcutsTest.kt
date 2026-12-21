@@ -22,6 +22,11 @@ class LauncherShortcutsTest {
         context.resources.getXml(R.xml.shortcuts).use { parser ->
             while (parser.next() != XmlPullParser.END_DOCUMENT) {
                 if (parser.eventType != XmlPullParser.START_TAG || parser.name != "intent") continue
+                // System-server shortcut parsing can keep a resource reference as a literal @number.
+                assertEquals(
+                    context.packageName,
+                    parser.getAttributeValue("http://schemas.android.com/apk/res/android", "targetPackage"),
+                )
                 val intent = Intent.parseIntent(context.resources, parser, parser)
                 assertEquals(context.packageName, intent.component?.packageName)
                 assertEquals(MainActivity::class.java.name, intent.component?.className)
