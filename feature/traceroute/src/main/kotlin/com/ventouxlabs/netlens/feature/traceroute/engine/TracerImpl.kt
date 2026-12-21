@@ -18,7 +18,7 @@ private const val MAX_HOST_LENGTH = 253
 private val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
 
 /** Whether [TracerImpl] will run for [host]. A caller asks before offering a host that Start would refuse. */
-internal fun isValidTracerouteHost(host: String): Boolean =
+fun isValidTracerouteHost(host: String): Boolean =
     // The trailing dot is not part of the name, so it does not count against the limit.
     host.isNotBlank() && host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
         !host.startsWith("-") && HOST_PATTERN.matches(host)

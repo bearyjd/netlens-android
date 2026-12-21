@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Share a host or web URL to NetLens, edit the destination and choose a
+  diagnostic. Nothing starts until you tap Run.
 - Added host and web URL parsing for incoming text shares. Only the destination
   host and explicit port are retained.
 - Turn on Network Watch to confirm your first network and choose whether to

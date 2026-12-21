@@ -19,6 +19,7 @@ import com.ventouxlabs.netlens.feature.whois.model.WhoisResult
 import com.ventouxlabs.netlens.feature.whois.model.WhoisUiState
 import javax.inject.Inject
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.network.HostName
 
 @HiltViewModel
 class WhoisViewModel @Inject constructor(
@@ -151,6 +152,7 @@ class WhoisViewModel @Inject constructor(
     private companion object {
         val IP_REGEX = Regex("^((25[0-5]|2[0-4]\\d|1\\d{2}|[1-9]\\d|\\d)\\.){3}(25[0-5]|2[0-4]\\d|1\\d{2}|[1-9]\\d|\\d)$")
 
-        fun looksLikeIp(input: String): Boolean = IP_REGEX.matches(input)
+        fun looksLikeIp(input: String): Boolean =
+            IP_REGEX.matches(input) || (':' in input && HostName.canRun(input))
     }
 }

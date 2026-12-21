@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NetLens</string>
+    <string name="share_title">Send to NetLens</string>
+    <string name="share_host">Host or IP address</string>
+    <string name="share_invalid">Enter one host or IP address, or share a single HTTP or HTTPS URL.</string>
+    <string name="share_ping">Ping · 4 packets</string>
+    <string name="share_dns">DNS · A and AAAA records</string>
+    <string name="share_tls">TLS · Port %1$s</string>
+    <string name="share_traceroute">Traceroute</string>
+    <string name="share_reverse">Reverse DNS</string>
+    <string name="share_whois">WHOIS · Send domain to registry</string>
+    <string name="share_run">Run</string>
 
     <string name="posture_hero_score_subtitle">%1$d/100 — %2$d of %3$d factors scored</string>
 

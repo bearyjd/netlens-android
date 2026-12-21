@@ -17,6 +17,10 @@ internal class RunRequests<T : Any> {
         pending = Triple(entry, host, settings)
     }
 
+    fun offerShare(entry: T, request: ShareRun) {
+        pending = Triple(entry, request.host, request.options)
+    }
+
     fun take(entry: T, host: String): String? {
         val request = pending ?: return null
         if (request.first !== entry) return null
