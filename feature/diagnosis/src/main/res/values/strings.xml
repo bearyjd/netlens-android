@@ -85,4 +85,16 @@
     <string name="diagnosis_details_show">Show details</string>
     <string name="diagnosis_details_hide">Hide details</string>
     <string name="diagnosis_add_tile">Add Check connection to Quick Settings</string>
+    <string name="diagnosis_summary_preview">Preview summary with tool history</string>
+    <string name="diagnosis_summary_created">Prepared %1$s</string>
+    <string name="diagnosis_saved_heading">Latest saved tool results</string>
+    <string name="diagnosis_saved_timing">These results may be from other networks or destinations. They do not affect the diagnosis.</string>
+    <string name="diagnosis_saved_empty">No saved results for Ping, DNS, TLS or Traceroute.</string>
+    <string name="diagnosis_saved_unreadable">Saved data unavailable</string>
+    <string name="diagnosis_saved_ping">Ping · %1$s · %2$d replies from %3$d packets</string>
+    <string name="diagnosis_saved_average">Average round trip %1$.1f ms</string>
+    <string name="diagnosis_saved_dns">DNS · %1$s · Answer count %2$s</string>
+    <string name="diagnosis_saved_tls_ok">TLS · %1$s · Recorded certificate check passed.</string>
+    <string name="diagnosis_saved_tls_failed">TLS · %1$s · Recorded certificate check failed.</string>
+    <string name="diagnosis_saved_trace">Traceroute · %1$s · Hop numbers %2$s</string>
 </resources>

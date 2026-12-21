@@ -9,6 +9,8 @@ android {
 
 dependencies {
     implementation(project(":core:network"))
+    implementation(project(":core:data"))
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.compose.material.icons)
     implementation(libs.core.ktx)
 

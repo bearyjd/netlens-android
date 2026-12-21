@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Preview a connection diagnosis alongside the latest saved Ping, DNS, TLS
+  and Traceroute statistics. The summary omits hosts and IP addresses.
 - See what changed between the latest two saved LAN scans of the same
   verified network. Uncertain observations are counted separately.
 - Share a host or web URL to NetLens, edit the destination and choose a

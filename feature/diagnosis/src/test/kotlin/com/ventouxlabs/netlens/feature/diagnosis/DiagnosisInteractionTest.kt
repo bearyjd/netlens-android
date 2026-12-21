@@ -160,12 +160,48 @@ class DiagnosisInteractionTest {
 
     private fun control(resource: Int) = rule.onNodeWithText(context.getString(resource))
 
-    private fun render(shareEnabled: Boolean = true) {
+    @Test
+    fun historyIsReadOnlyOnRequestAndThePreviewIsFrozen() {
+        state.value = DiagnosisState.Finished(network)
+        var reads = 0
+        render {
+            reads++
+            SavedResults(trace = SavedResults.Trace(1, listOf(1, 2, 3)))
+        }
+        rule.runOnIdle { assertEquals(0, reads) }
+        control(R.string.diagnosis_summary_preview).performScrollTo().performClick()
+        rule.onNodeWithText("1, 2, 3", substring = true).assertExists()
+        rule.runOnIdle {
+            assertTrue(shared.isEmpty())
+            assertTrue(copied.isEmpty())
+            endpoint.value = firstEndpoint
+        }
+        control(R.string.diagnosis_report_copy).performClick()
+        control(R.string.diagnosis_report_share).performClick()
+        rule.runOnIdle {
+            assertEquals(1, reads)
+            assertEquals(copied.single(), shared.single())
+            assertTrue(shared.single().contains("1, 2, 3"))
+            assertTrue(shared.single().contains(context.getString(R.string.diagnosis_saved_timing)))
+        }
+    }
+
+    @Test
+    fun summaryCopyIsAvailableWithoutShareEntitlement() {
+        state.value = DiagnosisState.Finished(network)
+        render(shareEnabled = false)
+        control(R.string.diagnosis_summary_preview).performScrollTo().performClick()
+        control(R.string.diagnosis_report_copy).assertIsDisplayed()
+        control(R.string.diagnosis_report_share).assertDoesNotExist()
+    }
+
+    private fun render(shareEnabled: Boolean = true, readSaved: suspend () -> SavedResults = { SavedResults() }) {
         rule.setContent {
             // The share sheet needs the activity context the screen uses, not the application one.
             val activity = LocalContext.current
             DiagnosisContent(
                 state = state.value,
+                readSaved = readSaved,
                 endpoint = endpoint.value,
                 probing = false,
                 onBack = {},

@@ -26,12 +26,13 @@ class DiagnosisViewModel internal constructor(
     private val readEvidence: () -> DefaultNetworkEvidence,
     private val runProbe: suspend () -> DefaultNetworkProbeResult,
     private val io: CoroutineDispatcher,
+    internal val readSaved: suspend () -> SavedResults = { SavedResults() },
 ) : ViewModel() {
     // The network classes are final and read real connectivity state, so tests build the ViewModel
     // through the constructor above with plain functions instead.
     @Inject
-    constructor(reader: DefaultNetworkEvidenceReader, probe: DefaultNetworkProbe) :
-        this(reader::read, probe::run, Dispatchers.IO)
+    internal constructor(reader: DefaultNetworkEvidenceReader, probe: DefaultNetworkProbe, history: DiagnosisHistory) :
+        this(reader::read, probe::run, Dispatchers.IO, history::read)
 
     private val state = MutableStateFlow<DiagnosisState>(DiagnosisState.Ready)
     val uiState = state.asStateFlow()
