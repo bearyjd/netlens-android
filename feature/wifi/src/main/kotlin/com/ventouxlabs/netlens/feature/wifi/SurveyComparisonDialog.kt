@@ -19,13 +19,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.ventouxlabs.netlens.core.data.model.WifiSurveySessionSummary
 import com.ventouxlabs.netlens.core.network.DisplayText
-import com.ventouxlabs.netlens.feature.wifi.engine.SurveyApComparison
 import com.ventouxlabs.netlens.feature.wifi.engine.SurveyComparison
 import java.text.DateFormat
 import java.util.Date
@@ -47,6 +47,18 @@ internal fun SurveyComparisonDialog(
             result = compare(first.id, second.id)
             loading = false
         }
+    }
+    val ready = result?.takeIf { first != null && second != null && !loading }
+    var exporting by remember(firstId, secondId) { mutableStateOf(false) }
+    if (exporting && ready != null) {
+        val resources = LocalContext.current.resources
+        WifiReportDialog(
+            title = stringResource(R.string.wifi_survey_compare_title),
+            csv = remember(ready) { comparisonCsv(ready) },
+            text = remember(ready) { comparisonText(resources, ready) },
+            onClose = { exporting = false },
+        )
+        return
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -76,10 +88,14 @@ internal fun SurveyComparisonDialog(
                 }
                 loading -> LinearProgressIndicator()
                 else -> {
-                    val ready = result
                     if (ready == null) Text(stringResource(R.string.wifi_survey_compare_unavailable))
                     else SurveyComparisonContent(ready)
                 }
+            }
+        },
+        dismissButton = {
+            if (ready != null) {
+                TextButton(onClick = { exporting = true }) { Text(stringResource(R.string.wifi_export_preview)) }
             }
         },
         confirmButton = {
@@ -114,13 +130,7 @@ internal fun SurveyComparisonContent(result: SurveyComparison) {
             Text(spot.label, style = MaterialTheme.typography.titleSmall)
             Text(stringResource(R.string.wifi_survey_compare_signal, spot.earlierRssi, spot.laterRssi, spot.changeDb))
             Text(
-                stringResource(
-                    when (spot.servingAp) {
-                        SurveyApComparison.SAME -> R.string.wifi_survey_compare_same_ap
-                        SurveyApComparison.DIFFERENT -> R.string.wifi_survey_compare_different_ap
-                        SurveyApComparison.UNKNOWN -> R.string.wifi_survey_compare_unknown_ap
-                    },
-                ),
+                stringResource(spot.servingAp.labelResource()),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -131,5 +141,5 @@ internal fun SurveyComparisonContent(result: SurveyComparison) {
 private fun surveyLabel(name: String, startedAt: Long): String {
     val safeName = DisplayText.flatten(name) ?: stringResource(R.string.wifi_survey_compare_unnamed)
     val time = remember(startedAt) { DateFormat.getDateTimeInstance().format(Date(startedAt)) }
-    return stringResource(R.string.wifi_survey_compare_session, safeName, time)
+    return stringResource(R.string.wifi_survey_compare_session, "\u2068$safeName\u2069", time)
 }

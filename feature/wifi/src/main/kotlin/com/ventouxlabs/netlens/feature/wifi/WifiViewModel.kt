@@ -165,7 +165,7 @@ class WifiViewModel @Inject constructor(
 
     /** SSIDs are chosen by whoever runs the access point, so they must not forge export rows. */
     private fun exportSsid(ssid: String, labels: WifiExportLabels): String =
-        DisplayText.flatten(ssid) ?: labels.hiddenSsid
+        DisplayText.flatten(ssid)?.let { "\u2068$it\u2069" } ?: labels.hiddenSsid
 
     override fun onCleared() {
         super.onCleared()

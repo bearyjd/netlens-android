@@ -5,6 +5,7 @@ import com.ventouxlabs.netlens.core.network.DefaultNetworkProbeResult
 import com.ventouxlabs.netlens.core.network.EndpointDns
 import com.ventouxlabs.netlens.core.network.EndpointTls
 import com.ventouxlabs.netlens.core.network.EvidenceTransport
+import com.ventouxlabs.netlens.core.network.export.csvCell
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull

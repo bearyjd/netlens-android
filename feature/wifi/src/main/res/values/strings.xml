@@ -107,4 +107,15 @@
     <string name="wifi_survey_compare_different_ap">Different access points recorded</string>
     <string name="wifi_survey_compare_unknown_ap">Access point comparison unavailable</string>
     <string name="wifi_survey_ap_changed_between_spots">Different access point from the previous capture</string>
+    <string name="wifi_csv_button">CSV</string>
+    <string name="wifi_csv_title">Wi-Fi networks CSV</string>
+    <string name="wifi_csv_privacy">Includes network names from all bands. Hardware addresses and coordinates are omitted.</string>
+    <string name="wifi_compare_privacy">Includes survey and spot names. Hardware addresses and coordinates are omitted.</string>
+    <string name="wifi_export_preview">Preview export</string>
+    <string name="wifi_export_show_text">Show text</string>
+    <string name="wifi_export_show_csv">Show CSV</string>
+    <string name="wifi_report_copy">Copy</string>
+    <string name="wifi_report_share">Share</string>
+    <string name="wifi_csv_failed">Could not prepare the CSV file.</string>
+    <string name="wifi_csv_cache">Sharing saves a CSV copy in the app’s private cache.</string>
 </resources>

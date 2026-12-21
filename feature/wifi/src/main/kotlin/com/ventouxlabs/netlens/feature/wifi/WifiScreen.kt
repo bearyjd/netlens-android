@@ -39,11 +39,14 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -97,6 +100,12 @@ fun WifiScreen(
     val proStatus = LocalProStatus.current
     val isPro by proStatus.isPro.collectAsStateWithLifecycle()
 
+    // Freeze only the previewed rows. A refresh must not change what Copy or Share sends.
+    var networkPreview by remember { mutableStateOf<String?>(null) }
+    networkPreview?.let { csv ->
+        WifiReportDialog(stringResource(R.string.wifi_csv_title), csv) { networkPreview = null }
+    }
+
     val gate = rememberPermissionGate(Manifest.permission.ACCESS_FINE_LOCATION) { granted ->
         viewModel.onPermissionResult(granted)
     }
@@ -138,6 +147,11 @@ fun WifiScreen(
                     val buildExport: () -> String = when (state.selectedTab) {
                         WifiTab.NETWORKS -> ({ viewModel.buildExportText(networkLabels) })
                         WifiTab.SURVEY -> ({ surveyViewModel.buildExportText(surveyLabels) })
+                    }
+                    if (state.selectedTab == WifiTab.NETWORKS && exportable && state.permissionGranted) {
+                        TextButton(onClick = { networkPreview = networkCsv(state) }) {
+                            Text(stringResource(R.string.wifi_csv_button))
+                        }
                     }
                     ResultActions(
                         hasResults = exportable,
