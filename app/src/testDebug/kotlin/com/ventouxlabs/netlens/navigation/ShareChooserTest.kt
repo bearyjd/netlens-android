@@ -47,6 +47,20 @@ class ShareChooserTest {
     }
 
     @Test
+    fun browserPreviewNeverSuppliesTheDestination() {
+        val preview = ClipData.newRawUri("preview", Uri.parse("content://preview.invalid/thumbnail"))
+        val intent = share().apply { clipData = preview }
+        assertEquals(SharedHost("example.org", 8443), intent.sharedHost())
+        assertNull(Intent(intent).putExtra(Intent.EXTRA_STREAM, Uri.EMPTY).sharedHost())
+        assertNull(Intent(intent).putExtra(Intent.EXTRA_TEXT, "invalid host").sharedHost())
+        assertNull(Intent(intent).apply { removeExtra(Intent.EXTRA_TEXT) }.sharedHost())
+        assertNull(share().apply { clipData = ClipData.newIntent("nested", Intent()) }.sharedHost())
+        assertNull(share().apply {
+            clipData = ClipData.newRawUri("other", Uri.parse("https://other.example"))
+        }.sharedHost())
+    }
+
+    @Test
     fun receiptSelectionEditingAndRestorationNeverRun() {
         val requests = mutableListOf<ShareRun>()
         val restore = StateRestorationTester(rule)

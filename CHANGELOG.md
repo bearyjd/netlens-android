@@ -128,6 +128,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   outside the range do not count toward that limit.
 
 ### Fixed
+- Fixed Send to NetLens opening with an empty host when a browser included a
+  link preview alongside the shared URL.
 - Fixed launcher shortcuts that appeared in the menu but targeted an invalid
   package on Android API 37.
 - Ping's pause handling is tighter. Pause lengths and the one-hour limit on a continuous run no

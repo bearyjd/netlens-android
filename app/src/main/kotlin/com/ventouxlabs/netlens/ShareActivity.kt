@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -30,8 +31,11 @@ internal fun Intent.sharedHost(): SharedHost? = try {
     when {
         action != Intent.ACTION_SEND || type != "text/plain" -> null
         data != null || hasExtra(Intent.EXTRA_STREAM) -> null
-        clip != null && (clip.itemCount != 1 || clip.getItemAt(0).uri != null ||
-            clip.getItemAt(0).intent != null) -> null
+        clip != null && clip.itemCount != 1 -> null
+        clip?.getItemAt(0)?.intent != null -> null
+        // Browsers can attach a content URI for the share sheet thumbnail. Never
+        // resolve it or coerce clip data to text. Only EXTRA_TEXT supplies a host.
+        clip?.getItemAt(0)?.uri?.let { it.scheme != ContentResolver.SCHEME_CONTENT } == true -> null
         else -> SharedHost.parse(getCharSequenceExtra(Intent.EXTRA_TEXT))
     }
 } catch (_: RuntimeException) {
