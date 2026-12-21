@@ -754,6 +754,7 @@ internal fun SavedInventoriesTabContent(
     var pendingDelete by remember { mutableStateOf<com.ventouxlabs.netlens.core.data.model.LanScanInventoryEntry?>(null) }
     var compareFrom by rememberSaveable { mutableStateOf<Long?>(null) }
     var compareTo by rememberSaveable { mutableStateOf<Long?>(null) }
+    val summary = rememberSavedSummary(inventories)
     val first = inventories.firstOrNull { it.id == compareFrom }
     val second = inventories.firstOrNull { it.id == compareTo }
     if (first != null && second != null) {
@@ -812,6 +813,15 @@ internal fun SavedInventoriesTabContent(
             }
         }
         items(inventories, key = { it.id }) { inventory ->
+            // Keep the list anchored to its first row while decoding finishes. Inserting a
+            // new keyed row above it would put the summary off screen on first display.
+            if (inventory.id == inventories.first().id && first == null && summary != null) {
+                SavedScanSummaryCard(summary) {
+                    compareFrom = summary.earlierId
+                    compareTo = summary.laterId
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
