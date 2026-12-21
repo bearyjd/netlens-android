@@ -32,6 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.DefaultNetworkProbe
 import com.ventouxlabs.netlens.core.network.DefaultNetworkProbeResult
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import kotlinx.coroutines.launch
 
 @Composable
 fun DiagnosisScreen(
@@ -73,6 +76,7 @@ fun DiagnosisScreen(
         probing = probing,
         onBack = onBack,
         onCheck = viewModel::check,
+        readSaved = viewModel.readSaved,
         onCheckEndpoint = viewModel::checkEndpoint,
         onNavigateToTool = onNavigateToTool,
         onCopyReport = { report -> ResultExporter.copyToClipboard(context, title, report) },
@@ -99,8 +103,11 @@ internal fun DiagnosisContent(
     onShareCsv: ((String) -> Unit)?,
     onAddTile: (() -> Unit)? = null,
     onNavigateToTool: (String, String) -> Unit = { _, _ -> },
+    readSaved: suspend () -> SavedResults = { SavedResults() },
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var loadingSummary by remember { mutableStateOf(false) }
     var preview by rememberSaveable { mutableStateOf<String?>(null) }
     var previewIsCsv by rememberSaveable { mutableStateOf(false) }
     val evidence = (state as? DiagnosisState.Finished)?.evidence
@@ -133,7 +140,7 @@ internal fun DiagnosisContent(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(R.string.diagnosis_intro))
-            Button(onClick = onCheck, enabled = state != DiagnosisState.Checking) {
+            Button(onClick = onCheck, enabled = !loadingSummary && state != DiagnosisState.Checking) {
                 Text(stringResource(R.string.diagnosis_check))
             }
             if (state == DiagnosisState.Checking) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -143,7 +150,7 @@ internal fun DiagnosisContent(
             }
             Text(stringResource(R.string.diagnosis_endpoint_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.diagnosis_endpoint_intro, DefaultNetworkProbe.HOST, DefaultNetworkProbe.PORT))
-            Button(onClick = onCheckEndpoint, enabled = !probing) {
+            Button(onClick = onCheckEndpoint, enabled = !loadingSummary && !probing) {
                 Text(stringResource(R.string.diagnosis_endpoint_action))
             }
             if (probing) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -157,7 +164,30 @@ internal fun DiagnosisContent(
                 endpoint?.let { EvidenceCard(endpointSection(it, context::getString)) }
             }
             if (evidence != null || endpoint != null) {
-                val canPreview = !probing && state != DiagnosisState.Checking
+                val canPreview = !loadingSummary && !probing && state != DiagnosisState.Checking
+                if (verdict != null) {
+                    OutlinedButton(
+                        onClick = {
+                            if (!loadingSummary) {
+                                loadingSummary = true
+                                val requestedAt = System.currentTimeMillis()
+                                scope.launch {
+                                    try {
+                                        val results = readSaved()
+                                        previewIsCsv = false
+                                        preview = diagnosisSummary(context, verdict, requestedAt, results)
+                                    } finally {
+                                        loadingSummary = false
+                                    }
+                                }
+                            }
+                        },
+                        enabled = canPreview,
+                    ) {
+                        Text(stringResource(R.string.diagnosis_summary_preview))
+                    }
+                    if (loadingSummary) LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
                 OutlinedButton(
                     onClick = {
                         previewIsCsv = false
