@@ -39,9 +39,10 @@ import com.ventouxlabs.netlens.ui.home.HomeScreen
 import com.ventouxlabs.netlens.ui.settings.SettingsScreen
 
 @Composable
-fun NetLensNavHost(
+internal fun NetLensNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
+    shareChooser: (@Composable ((ShareRun) -> Unit) -> Unit)? = null,
 ) {
     val runs = androidx.compose.runtime.remember(navController) { RunRequests<androidx.navigation.NavBackStackEntry>() }
     fun navigate(route: String, query: String, history: Boolean = false, options: String? = null, prefillOnly: Boolean = false) {
@@ -68,9 +69,20 @@ fun NetLensNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = "home",
+        startDestination = if (shareChooser == null) "home" else "share",
         modifier = modifier,
     ) {
+        if (shareChooser != null) {
+            composable("share") { chooserEntry ->
+                shareChooser { request ->
+                    if (navController.currentBackStackEntry === chooserEntry) {
+                        val route = request.tool.route
+                        navController.navigate("$route?query=${Uri.encode(request.host)}")
+                        navController.currentBackStackEntry?.let { runs.offerShare(it, request) }
+                    }
+                }
+            }
+        }
         composable("home") {
             HomeScreen(
                 onToolClick = { tool ->
@@ -204,6 +216,7 @@ fun NetLensNavHost(
             arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
         ) { entry ->
             WhoisScreen(
+                takeRun = { runs.take(entry, it) },
                 onBack = navController::popBackStack,
                 initialQuery = entry.arguments?.getString("query")?.ifEmpty { null },
                 onNavigateToTool = navigateToTool,

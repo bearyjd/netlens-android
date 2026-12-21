@@ -143,7 +143,7 @@ private val HOST_PATTERN = Regex(
 )
 
 /** Whether [TlsInspectorImpl] will inspect [host]. Chips offer only hosts that pass. */
-internal fun isValidTlsHost(host: String): Boolean =
+fun isValidTlsHost(host: String): Boolean =
     host.isNotBlank() &&
         // The dot is not part of the name, so it does not count against the limit.
         host.removeSuffix(".").length <= MAX_HOST_LENGTH &&

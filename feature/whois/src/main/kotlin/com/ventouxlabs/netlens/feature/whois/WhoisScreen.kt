@@ -63,9 +63,13 @@ fun WhoisScreen(
     initialQuery: String? = null,
     onNavigateToTool: (String, String) -> Unit = { _, _ -> },
     viewModel: WhoisViewModel = hiltViewModel(),
+    takeRun: (String) -> String? = { null },
 ) {
     LaunchedEffect(initialQuery) {
-        if (initialQuery != null) viewModel.onQueryChanged(initialQuery)
+        if (initialQuery != null) {
+            viewModel.onQueryChanged(initialQuery)
+            if (takeRun(initialQuery) != null) viewModel.lookup(initialQuery)
+        }
     }
     val query by viewModel.query.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()

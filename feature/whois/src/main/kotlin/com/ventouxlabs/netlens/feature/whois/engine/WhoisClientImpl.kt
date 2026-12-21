@@ -12,6 +12,12 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import javax.inject.Inject
 
+private val HOSTNAME_REGEX = Regex(
+    "^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,}$"
+)
+
+fun isValidWhoisDomain(domain: String): Boolean = HOSTNAME_REGEX.matches(domain)
+
 class WhoisClientImpl @Inject constructor() : WhoisClient {
 
     override suspend fun query(domain: String): WhoisResult = withContext(Dispatchers.IO) {
@@ -33,7 +39,7 @@ class WhoisClientImpl @Inject constructor() : WhoisClient {
     private fun validateDomain(domain: String) {
         require(domain.isNotBlank()) { "Domain must not be blank" }
         require(!domain.startsWith("-")) { "Domain must not start with a dash" }
-        require(HOSTNAME_REGEX.matches(domain)) {
+        require(isValidWhoisDomain(domain)) {
             "Invalid domain format: $domain"
         }
     }
@@ -153,10 +159,6 @@ class WhoisClientImpl @Inject constructor() : WhoisClient {
             }
             return server
         }
-
-        val HOSTNAME_REGEX = Regex(
-            "^([a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\\.)+[a-zA-Z]{2,}$"
-        )
 
         val REGISTRAR_PATTERNS = listOf(
             Regex("^\\s*Registrar:\\s*(.+)", RegexOption.IGNORE_CASE),

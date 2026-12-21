@@ -21,7 +21,7 @@ import javax.inject.Inject
 internal fun parseDnsName(domain: String): Name = Name.fromString(if (domain.endsWith(".")) domain else "$domain.")
 
 /** True when a lookup of [domain] would get past name parsing, the check [DnsResolverImpl.lookup] applies first. */
-internal fun isValidDnsName(domain: String): Boolean =
+fun isValidDnsName(domain: String): Boolean =
     domain.isNotBlank() && runCatching { parseDnsName(domain) }.isSuccess
 
 class DnsResolverImpl internal constructor(

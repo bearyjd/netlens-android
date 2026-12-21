@@ -194,6 +194,18 @@ class WhoisViewModelTest {
     }
 
     @Test
+    fun `IPv6 literal uses reverse DNS only`() = runTest {
+        fakeRdnsResolver.result = RdnsResult(ip = "::1", hostnames = listOf("localhost"))
+        viewModel.state.test {
+            awaitItem()
+            viewModel.lookup("::1")
+            val result = awaitStateWhere { it is WhoisUiState.Success } as WhoisUiState.Success
+            assertNull(result.whois)
+            assertEquals("::1", result.rdns?.ip)
+        }
+    }
+
+    @Test
     fun `lookup IP address with rdns failure transitions to Error`() = runTest {
         fakeRdnsResolver.error = RuntimeException("Reverse DNS failed")
 
