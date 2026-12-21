@@ -28,7 +28,9 @@ class ShareActivityTest {
         assertNull(Intent(send).setAction(Intent.ACTION_SEND_MULTIPLE).resolveActivity(manager))
 
         Robolectric.buildActivity(ShareActivity::class.java, send).use { controller ->
-            val activity = controller.setup().get()
+            // onCreate clears the intent. Attaching a real Compose window outside a Compose
+            // rule here can leave later Robolectric tests waiting for frames indefinitely.
+            val activity = controller.create().get()
             assertNull(activity.intent.extras)
             assertNull(activity.intent.data)
         }
