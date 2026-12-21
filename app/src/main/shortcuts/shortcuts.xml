@@ -5,7 +5,7 @@
         android:shortcutShortLabel="@string/shortcut_diagnosis">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="@string/shortcut_package"
+            android:targetPackage="__APPLICATION_ID__"
             android:targetClass="com.ventouxlabs.netlens.MainActivity"
             android:data="netlens://feature/diagnosis" />
     </shortcut>
@@ -15,7 +15,7 @@
         android:shortcutShortLabel="@string/shortcut_ping">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="@string/shortcut_package"
+            android:targetPackage="__APPLICATION_ID__"
             android:targetClass="com.ventouxlabs.netlens.MainActivity"
             android:data="netlens://feature/ping" />
     </shortcut>
@@ -25,7 +25,7 @@
         android:shortcutShortLabel="@string/shortcut_lanscan">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="@string/shortcut_package"
+            android:targetPackage="__APPLICATION_ID__"
             android:targetClass="com.ventouxlabs.netlens.MainActivity"
             android:data="netlens://feature/lanscan" />
     </shortcut>
@@ -35,7 +35,7 @@
         android:shortcutShortLabel="@string/shortcut_speedtest">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetPackage="@string/shortcut_package"
+            android:targetPackage="__APPLICATION_ID__"
             android:targetClass="com.ventouxlabs.netlens.MainActivity"
             android:data="netlens://feature/speedtest" />
     </shortcut>
