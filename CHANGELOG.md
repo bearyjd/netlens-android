@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Added host and web URL parsing for incoming text shares. Only the destination
+  host and explicit port are retained.
 - Turn on Network Watch to confirm your first network and choose whether to
   receive notifications. Change the hourly schedule under Advanced.
 - If Android stops exposing a watched router’s hardware address, you can now
