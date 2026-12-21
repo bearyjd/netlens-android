@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- See what changed between the latest two saved LAN scans of the same
+  verified network. Uncertain observations are counted separately.
 - Share a host or web URL to NetLens, edit the destination and choose a
   diagnostic. Nothing starts until you tap Run.
 - Added host and web URL parsing for incoming text shares. Only the destination
