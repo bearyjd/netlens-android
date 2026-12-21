@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Preview and copy Wi-Fi networks as CSV or compare two saved surveys and
+  export the comparison as text or CSV. Pro users can share from the preview.
+  These exports omit hardware addresses and coordinates.
 - Preview a connection diagnosis alongside the latest saved Ping, DNS, TLS
   and Traceroute statistics. The summary omits hosts and IP addresses.
 - See what changed between the latest two saved LAN scans of the same

@@ -62,11 +62,11 @@ class ExportTextResourcesTest {
         assertEquals(
             listOf(
                 "WiFi Analyzer Results:",
-                "Connected: Home (-45dBm, 144Mbps)",
+                "Connected: \u2068Home\u2069 (-45dBm, 144Mbps)",
                 "Networks found: 1",
                 "Captured: time unknown",
                 "--- 2.4 GHz ---",
-                "Home  Ch 6  -45dBm  WPA2",
+                "\u2068Home\u2069  Ch 6  -45dBm  WPA2",
             ),
             viewModel.buildExportText(networkLabels).lines(),
         )

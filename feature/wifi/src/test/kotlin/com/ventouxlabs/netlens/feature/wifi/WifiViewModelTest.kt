@@ -201,12 +201,12 @@ class WifiViewModelTest {
 
         val text = viewModel.buildExportText(labels)
         assertTrue(text.contains("WiFi Analyzer Results:"))
-        assertTrue(text.contains("Connected: MyWifi (-45dBm, 144Mbps)"))
+        assertTrue(text.contains("Connected: \u2068MyWifi\u2069 (-45dBm, 144Mbps)"))
         assertTrue(text.contains("Networks found: 2"))
         assertTrue(text.contains("--- 2.4 GHz ---"))
-        assertTrue(text.contains("MyWifi  Ch 6  -45dBm  WPA2"))
+        assertTrue(text.contains("\u2068MyWifi\u2069  Ch 6  -45dBm  WPA2"))
         assertTrue(text.contains("--- 5 GHz ---"))
-        assertTrue(text.contains("Office5G  Ch 36  -65dBm  WPA2"))
+        assertTrue(text.contains("\u2068Office5G\u2069  Ch 36  -65dBm  WPA2"))
     }
 
     @Test
@@ -378,10 +378,10 @@ class WifiViewModelTest {
 
         val lines = viewModel.buildExportText(labels).lines()
 
-        assertTrue(lines.any { it.startsWith("Connected: home rows (") })
-        assertTrue(lines.any { it.startsWith("two rows  Ch ") })
-        assertTrue(lines.any { it.startsWith("five rows  Ch ") })
-        assertTrue(lines.any { it.startsWith("six rows  Ch ") })
+        assertTrue(lines.any { it.startsWith("Connected: \u2068home rows\u2069 (") })
+        assertTrue(lines.any { it.startsWith("\u2068two rows\u2069  Ch ") })
+        assertTrue(lines.any { it.startsWith("\u2068five rows\u2069  Ch ") })
+        assertTrue(lines.any { it.startsWith("\u2068six rows\u2069  Ch ") })
         assertTrue(lines.any { it.startsWith("(hidden)  Ch ") })
     }
 

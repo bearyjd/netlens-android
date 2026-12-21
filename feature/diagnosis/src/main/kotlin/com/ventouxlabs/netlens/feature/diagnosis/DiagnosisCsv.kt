@@ -3,7 +3,7 @@ package com.ventouxlabs.netlens.feature.diagnosis
 import com.ventouxlabs.netlens.core.network.DefaultNetworkEvidence
 import com.ventouxlabs.netlens.core.network.DefaultNetworkProbe
 import com.ventouxlabs.netlens.core.network.DefaultNetworkProbeResult
-import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.network.export.csvCell
 import com.ventouxlabs.netlens.core.network.EndpointDns
 import com.ventouxlabs.netlens.core.network.EndpointTls
 
@@ -40,20 +40,6 @@ internal fun diagnosisCsv(
     }
     return rows.joinToString("\r\n") { row -> row.joinToString(",", transform = ::csvCell) }
 }
-
-/**
- * Quotes a cell (RFC 4180) and stops a spreadsheet from evaluating it: a value that starts like a
- * formula gets a leading apostrophe. Flattening first removes the tabs, line breaks and invisible
- * characters that could otherwise hide that first character.
- */
-internal fun csvCell(value: String): String {
-    val flat = DisplayText.flatten(value).orEmpty()
-    val safe = if (flat.firstOrNull() in FORMULA_PREFIXES) "'$flat" else flat
-    return "\"" + safe.replace("\"", "\"\"") + "\""
-}
-
-// The last four are the full-width forms, which some spreadsheets also read as operators.
-private val FORMULA_PREFIXES = setOf('=', '+', '-', '@', '\uFF1D', '\uFF0B', '\uFF0D', '\uFF20')
 
 private enum class Outcome(val token: String) {
     PASSED("passed"),

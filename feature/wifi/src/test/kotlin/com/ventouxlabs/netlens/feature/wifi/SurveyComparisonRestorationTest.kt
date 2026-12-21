@@ -54,13 +54,18 @@ class SurveyComparisonRestorationTest {
         rule.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.ScrollToIndex))
             .performScrollToNode(hasText(compareTitle))
         rule.onNodeWithText(compareTitle).performClick()
-        rule.onNodeWithText("Earlier walk ·", substring = true).performClick()
+        rule.onNodeWithText("\u2068Earlier walk\u2069 ·", substring = true).performClick()
         restoration.emulateSavedInstanceStateRestore()
-        rule.onNodeWithText("Choose a survey to compare with Earlier walk", substring = true).assertIsDisplayed()
-        rule.onNodeWithText("Later walk ·", substring = true).performClick()
+        rule.onNodeWithText("Choose a survey to compare with \u2068Earlier walk\u2069", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("\u2068Later walk\u2069 ·", substring = true).performClick()
         rule.onNodeWithText("Landing").assertIsDisplayed()
 
         restoration.emulateSavedInstanceStateRestore()
+        rule.onNodeWithText("Landing").assertIsDisplayed()
+        rule.onNodeWithText(text(R.string.wifi_export_preview)).performClick()
+        rule.onNodeWithText(text(R.string.wifi_export_show_csv)).performClick()
+        rule.onNodeWithText(comparisonCsv(result)).assertExists()
+        rule.onNodeWithText(text(R.string.wifi_survey_compare_close)).performClick()
         rule.onNodeWithText("Landing").assertIsDisplayed()
         rule.runOnIdle { assertEquals(listOf(1L to 2L, 1L to 2L), requests) }
     }
