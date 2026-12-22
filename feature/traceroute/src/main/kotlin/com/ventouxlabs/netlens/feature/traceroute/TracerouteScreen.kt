@@ -67,9 +67,15 @@ import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.orderHostSuggestions
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
-import com.ventouxlabs.netlens.feature.traceroute.engine.isLinkLocalIpv6
+import com.ventouxlabs.netlens.feature.traceroute.engine.addressesToPing
+import com.ventouxlabs.netlens.feature.traceroute.engine.isPingable
+import com.ventouxlabs.netlens.feature.traceroute.engine.routeProbes
 import com.ventouxlabs.netlens.feature.traceroute.model.HopAnomaly
+import com.ventouxlabs.netlens.feature.traceroute.model.HopLocation
 import com.ventouxlabs.netlens.feature.traceroute.model.HopStats
+import com.ventouxlabs.netlens.feature.traceroute.model.LaterAddress
+import com.ventouxlabs.netlens.feature.traceroute.model.MAX_LATER_ADDRESSES_PER_HOP
+import com.ventouxlabs.netlens.feature.traceroute.model.MAX_LATER_ADDRESSES_PER_TRACE
 import com.ventouxlabs.netlens.feature.traceroute.model.MAX_ROUNDS
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
@@ -279,10 +285,13 @@ internal fun TracerouteContent(
         }
 
         if (state.completedHost != null && state.hops.isNotEmpty() && !state.vpnAnswering) {
+            val canMeasure = remember(state.hops) {
+                addressesToPing(state.hops).isNotEmpty() || routeProbes(state.hops).isNotEmpty()
+            }
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
                 onClick = onMeasure,
-                enabled = !state.isBusy && !state.isMeasuring && state.rounds < MAX_ROUNDS,
+                enabled = !state.isBusy && !state.isMeasuring && state.rounds < MAX_ROUNDS && canMeasure,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.traceroute_button_measure))
@@ -302,7 +311,11 @@ internal fun TracerouteContent(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = stringResource(R.string.traceroute_measure_note),
+                    text = stringResource(
+                        R.string.traceroute_measure_note,
+                        MAX_LATER_ADDRESSES_PER_HOP,
+                        MAX_LATER_ADDRESSES_PER_TRACE,
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -429,42 +442,8 @@ private fun HopRow(
                                 )
                             }
                             hop.stats?.let { stats -> HopStatsText(stats) }
-                            if (measured && hop.stats == null && hop.ip?.let(::isLinkLocalIpv6) == true) {
-                                Text(
-                                    text = stringResource(R.string.traceroute_hop_not_measured),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            hop.location?.let { loc ->
-                                val locationText = listOfNotNull(
-                                    loc.city.ifEmpty { null },
-                                    loc.country.ifEmpty { null },
-                                ).joinToString(", ")
-                                if (locationText.isNotEmpty()) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Icon(
-                                            imageVector = Icons.Default.Place,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(12.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        Spacer(modifier = Modifier.width(2.dp))
-                                        Text(
-                                            text = locationText,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                        if (loc.org.isNotEmpty()) {
-                                            Text(
-                                                text = " · ${loc.org}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.outline,
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            if (measured && hop.ip != null && !isPingable(hop.ip)) NotMeasuredText()
+                            hop.location?.let { loc -> HopLocationRow(loc) }
                         }
 
                         hop.rttMs.firstOrNull()?.let { rtt ->
@@ -488,6 +467,9 @@ private fun HopRow(
                         }
                     }
                 }
+
+                // Outside the branch above: a hop that timed out in the trace can answer in a round.
+                hop.laterAddresses.forEach { later -> LaterAddressBlock(later) }
 
                 if (hop.anomalies.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -515,6 +497,66 @@ private fun HopRow(
                 AssistChip(
                     onClick = { onNavigateToTool("whois", hop.ip) },
                     label = { Text(stringResource(R.string.traceroute_action_whois)) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LaterAddressBlock(later: LaterAddress) {
+    Column(modifier = Modifier.padding(start = 40.dp, top = 6.dp)) {
+        Text(
+            text = stringResource(R.string.traceroute_hop_later_address),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = later.ip,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontFamily = MaterialTheme.typography.labelSmall.fontFamily,
+            ),
+        )
+        later.stats?.let { HopStatsText(it) }
+        if (!isPingable(later.ip)) NotMeasuredText()
+        later.location?.let { HopLocationRow(it) }
+    }
+}
+
+@Composable
+private fun NotMeasuredText() {
+    Text(
+        text = stringResource(R.string.traceroute_hop_not_measured),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun HopLocationRow(loc: HopLocation) {
+    val locationText = listOfNotNull(
+        loc.city.ifEmpty { null },
+        loc.country.ifEmpty { null },
+    ).joinToString(", ")
+    if (locationText.isNotEmpty()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Default.Place,
+                contentDescription = null,
+                modifier = Modifier.size(12.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.width(2.dp))
+            Text(
+                text = locationText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (loc.org.isNotEmpty()) {
+                Text(
+                    text = " · ${loc.org}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.outline,
                 )
             }
         }

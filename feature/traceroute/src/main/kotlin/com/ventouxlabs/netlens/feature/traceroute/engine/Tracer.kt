@@ -15,7 +15,17 @@ interface Tracer {
      * answered, or when [address] is not a literal, so no name is ever resolved or passed on.
      */
     suspend fun roundTrip(address: String): Float?
+
+    /**
+     * What answers one probe sent towards [target], an IP literal, with a hop limit of [ttl]. Null
+     * when nothing did, when [target] may not be pinged, or when the answer was that the destination
+     * is unreachable: the router that says so need not be [ttl] hops away.
+     */
+    suspend fun probe(target: String, ttl: Int): TtlAnswer?
 }
+
+/** The address that answered a probe. [arrived] when it is the destination's own echo reply. */
+data class TtlAnswer(val ip: String, val arrived: Boolean)
 
 /** Ping gave up before sending anything, for example because the name has no address. */
 class PingFailedException(output: String) : Exception(output.trim())
