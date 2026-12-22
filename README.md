@@ -65,40 +65,73 @@ DNS queries** to restore its domain and record types, then tap **Lookup** to run
 Lookups use the current DNS resolver setting. Saved queries survive automatic
 History cleanup and **Clear All**.
 
-### Saved TLS targets (unreleased)
+### New since v1.7.0 (unreleased)
 
-After a successful inspection, choose **Save TLS target** in the toolbar. Open one from
-**Saved TLS targets** to fill in the host and port, then tap **Inspect**. Saved targets survive
-automatic History cleanup and **Clear All**.
+These features are on `master` and in the [changelog](CHANGELOG.md), but not in a published release.
+Several have not been tried on a phone yet; the changelog says which.
 
-### Saved Traceroute targets (unreleased)
+**Start faster**
 
-After a trace finishes, choose **Save Traceroute target** in the toolbar. Open one from
-**Saved Traceroute targets** to fill in the host, then tap **Trace**. Saved targets survive
-automatic History cleanup and **Clear All**.
+- **Home** can suggest a first step: Connection Diagnosis when there is no network, or LAN Scan on
+  Wi-Fi or Ethernet with no scan in History. Tapping the row only opens the tool.
+- **App shortcuts:** long-press the NetLens icon to open Diagnosis, Ping, LAN Scan or Speed Test.
+- **Check connection tile:** a Quick Settings tile that shows Android's own network status without
+  sending traffic. Add it from Connection Diagnosis on Android 13 or later, or from the Quick Settings
+  editor.
+- **Send to NetLens:** share a host or web address from another app, edit the host, and choose a
+  diagnostic. Only the host and an explicit port are kept, and nothing starts until you tap **Run**.
+- **Host suggestions:** chips under the host field in Ping, DNS Lookup, Traceroute and TLS Inspector
+  offer the last host and your saved targets, and your router in Ping and Traceroute. **Paste** reads
+  the clipboard only when you tap it. A chip only fills the field.
+- **Saved Traceroute and TLS targets:** save from the toolbar after a finished run. **Open** fills the
+  form and **Open and run** starts it. They survive History cleanup and **Clear All**, like Ping
+  targets and DNS queries.
+- **Permissions** are asked for when you use the feature that needs them. If you have blocked one,
+  the screen says so and offers **Open settings**.
 
-### New in development
+**Connection Diagnosis**
 
-These features are in the working tree and are not part of v1.7.0:
+Opens with a plain-language verdict (for example "Android has not confirmed internet access") and
+buttons that open the next tool with the test host filled in. It runs when the screen opens and sends no
+traffic. The optional DNS and TLS test to `www.google.com:443` runs only from its own button. Preview,
+copy or share (Pro) a report as text or CSV, or a summary with your latest saved Ping, DNS, TLS and
+Traceroute statistics. The reports leave out Wi-Fi names and IP addresses.
 
-- **LAN Scan:** swipe or tap the suggested subnet to fill it and start a scan. Use **Saved → Compare**
-  to compare two snapshots when NetLens has matching network evidence.
-- **Devices:** open **Alert history** to review recent detections, including when Android notifications are off.
-- **Connection Diagnosis:** opens with a plain-language verdict (for example "Android has not
-  confirmed internet access" or "Name lookup (DNS) failed") and next-step buttons that open Ping, DNS
-  Lookup, Traceroute, TLS Inspector or VPN Status with the test host filled in. **Show details** has the
-  raw values. The check runs when the screen opens and sends no traffic; the optional DNS and TLS test
-  to the disclosed endpoint stays behind its own button. Preview a report without Wi-Fi names or IP
-  addresses.
-- **Permissions:** Wi-Fi Analyzer, Cell Tower, LAN Scan (**Use my location**) and Devices alerts ask
-  when you use the feature. If you have blocked a permission, the screen says so and offers **Open
-  settings**.
-- **Host suggestions:** chips under the host field offer the last host and your saved targets in Ping,
-  DNS Lookup, Traceroute and TLS Inspector, and your router (on Wi-Fi or Ethernet) in Ping and
-  Traceroute. A saved TLS target also fills its port. A chip only fills the field; nothing runs until
-  you start the tool.
-- **WiFi Analyzer:** use **Coverage → Compare surveys** to compare signal at uniquely named spots.
-  Saved captures can show different serving access points without claiming continuous roam tracking.
+**LAN Throughput**
+
+Measure TCP upload or download speed to an iPerf3 server you run on your own Wi-Fi network. Enter its
+private IPv4 address; the test is refused while a VPN is the default network. 64-bit devices only.
+
+**LAN Scan and Devices**
+
+- Swipe or tap the suggested subnet to fill it and start a scan.
+- **Saved → Compare** compares two snapshots of a network, and a summary shows what changed between the
+  latest two saved scans of the same verified network.
+- **Alert history** lists recent detections, including when Android notifications are off.
+- **Watch** (Pro) also works on phones that hide the router's hardware address, if the router has a
+  self-signed certificate NetLens can recognise. It says when it last checked, treats the first sweep as a quiet baseline, and sends one
+  notification per scan.
+- **Check ports** and **Wake** on a saved device open Port Scanner or Wake-on-LAN filled in. Nothing is
+  scanned or sent until you start it there.
+
+**Wi-Fi Analyzer**
+
+- A channel crowding card (Pro) rates each 20 MHz channel in the selected band from the networks your
+  phone could hear. It does not measure traffic or predict speed.
+- The network list shows when its results were captured and whether a refresh failed.
+- **Coverage → Compare surveys** compares signal at uniquely named spots. Preview networks as CSV or a
+  survey comparison as text or CSV; sharing needs Pro.
+
+**Results you can read more from**
+
+- **Ping:** pause and resume a continuous run, and see which kind of missing reply it was.
+- **Traceroute:** **Measure hops** adds loss and timing per hop, and lists other addresses that answer
+  there.
+- **DNS Lookup:** what the server replied for each record type; **Show details** has flags and authority
+  records.
+- **TLS Inspector:** warns when the certificate is not for the name you entered.
+- **History:** **Re-run** opens the tool and, where it takes one, fills in the saved host, address or URL.
+  Ping, Traceroute, DNS Lookup and TLS Inspector then start by themselves; the others wait for you.
 
 ## Building
 
@@ -154,6 +187,7 @@ core/scan            — LAN scan engines + device-inventory repository (shared 
 core/billing         — ProStatus interface (FOSS / Google Play flavors)
 core/ui              — Shared UI: tokens (status colors, spacing), permission gate, host suggestions, result actions
 core/oui             — MAC address vendor lookup
+core/iperf           — Native iPerf3 engine for LAN Throughput
 widget               — Glance home screen widget
 build-logic/         — Convention plugins (Android, Compose, Hilt)
 ```

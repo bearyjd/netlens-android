@@ -15,7 +15,7 @@ app (single Activity)
 │                        per-tool index lives in features.md, not duplicated here)
 ├── widget              (Glance home screen widget; pure derivations extracted to
 │                        WidgetSnapshot.kt / WidgetRefresh.kt for JVM testing)
-├── core:network        (connectivity, SSRF guard, ResultExporter, DisplayText.flatten —
+├── core:network        (connectivity, SSRF guard, ResultExporter, csvCell, DisplayText.flatten —
 │                        sanitises network-supplied names at ingestion; ProbeInterceptionDetector —
 │                        spots a VPN that answers probes itself, ask it before trusting unbound probes;
 │                        both its answers describe unbound traffic)
@@ -32,13 +32,15 @@ app (single Activity)
 │                        + LanNetworkBinder (process-wide, reference-counted, singleton;
 │                        user-started scans only, never background work)
 │                        + DeviceInventoryRepository + NewDeviceNotifier
+│                        + NetworkIdentity / GatewayIdentityProbe (names a network by its router's
+│                        MAC, or by its self-signed certificate key when Android hides the MAC)
 │                        + port/service domain: PortScanner, PortResult, PortRiskLevel,
 │                        WellKnownPorts, ServiceLauncher, ServiceIntentLauncher)
 ├── core:billing        (ProStatus interface, LocalProStatus)
 ├── core:ui             (StatusColors, Spacing, StampChip, StatItem, UiText,
 │                        ResultActions — the shared TopAppBar copy/share row, 14 screens;
 │                        PermissionGate — PermissionStatus, rememberPermissionGate,
-│                        openAppSettings; HostSuggestions — orderHostSuggestions, host chips)
+│                        openAppSettings; HostSuggestions — orderHostSuggestions, host chips, tap-only Paste)
 ├── core:oui            (MAC vendor lookup)
 └── baselineprofile     (Macrobenchmark profile generation)
 
@@ -58,6 +60,11 @@ strings on lanscan's runtime classpath. Anything two features both need goes in 
 ## Entry Points
 
 - `MainActivity` — single `@AndroidEntryPoint` Activity
+- `ShareActivity` — "Send to NetLens": takes one `ACTION_SEND` `text/plain` text, keeps only the host and
+  explicit port, and shows `ShareChooser`; nothing runs before **Run**
+- `ConnectionTileService` ("Check connection", passive) and `PostureTileService` — Quick Settings tiles
+- Launcher shortcuts — `app/src/main/shortcuts/shortcuts.xml`, generated per variant with a literal package
+  in `app/build.gradle.kts`; each opens a `netlens://feature/…` link
 - `NetLensApp` — root Composable, hosts scaffold + NavHost
 - `NetLensNavHost` — routes `ToolDestination` enum entries to screens
 - `HomeScreen` — grid grouped by `ToolCategory`
@@ -94,6 +101,12 @@ Flavor sources: `app/src/foss/` and `app/src/gplay/` (BillingModule + GplayProSt
 ## Navigation
 
 String-based routes via `ToolDestination` enum. Cross-tool navigation via `onNavigateToTool: (route, query) -> Unit`. Deep links resolved in `MainActivity.onNewIntent`.
+
+`ToolDestination.queryKind` says what a route's `query` holds. `ToolQuery.sanitize` vets hosts, URLs and
+MACs for links and handoffs alike, and a value that fails leaves the field empty; CIDR and search text pass
+through unchanged. A route only fills a field (IP Calculator also calculates, offline). Starting a run
+goes through `RunRequests`: an in-memory request tied to one navigation entry and host and consumed once,
+which a link cannot create. Wake-on-LAN also takes a `broadcast` argument, set only by a History re-run.
 
 ## SDK Targets
 

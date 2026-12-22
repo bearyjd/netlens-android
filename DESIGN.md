@@ -2,7 +2,7 @@
 
 Source-of-truth reference for visual decisions in the NetLens Android app. Read this
 before changing UI in any feature module. Conventions described here are derived
-from the existing code (`app/.../ui/theme/`) and observed usage across the 22
+from the existing code (`app/.../ui/theme/`) and observed usage across the
 feature modules; the design system is intentionally compact and Material 3 native.
 
 ## Product Context

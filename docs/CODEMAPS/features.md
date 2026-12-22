@@ -28,7 +28,7 @@ Pro-gating: share-export buttons gated via `LocalProStatus.current`.
 | feature:dnsleak | DnsLeakScreen | Security | no | — |
 | feature:tls | TlsScreen | Security | yes | TlsHistoryDao |
 | feature:httptester | HttpTesterScreen | Security | no | HttpTesterHistoryDao |
-| feature:wol | WolScreen | Tools | no | WolHistoryDao |
+| feature:wol | WolScreen | Tools | no (opened filled in from Devices, History or a link) | WolHistoryDao |
 | feature:monitor | MonitorScreen | Tools | no | EndpointDao |
 | feature:ipcalc | IpCalcScreen | Tools | no | — |
 | feature:netlog | NetLogScreen | Tools | no | NetworkEventDao |
@@ -49,8 +49,28 @@ Connection Diagnosis runs the passive check when it opens and leads with a verdi
 handoffs through `onNavigateToTool`); the endpoint check stays behind its button. Ping, DNS Lookup,
 Traceroute and TLS Inspector show last and saved host chips (Ping and Traceroute also the gateway) from
 their own `*SuggestionsViewModel`, ordered by `orderHostSuggestions` in `core:ui`; chips only fill the
-field, and a saved TLS chip also fills the port. Permission prompts for Wi-Fi, Cell Tower, LAN Scan and Devices
+field, and a saved TLS chip also fills the port. A Paste chip reads the clipboard only on tap. Permission prompts for Wi-Fi, Cell Tower, LAN Scan and Devices
 go through `rememberPermissionGate` in `core:ui`.
+
+**Connection Diagnosis reports:** text (`DiagnosisReport.kt`), CSV (`DiagnosisCsv.kt`) and a summary with the
+latest saved Ping, DNS, TLS and Traceroute statistics (`diagnosisSummary` in `DiagnosisHistory.kt`). None
+includes hosts, IP addresses or Wi-Fi names.
+
+**LAN Scan:** `latestSavedSummary` (`SavedScanSummary.kt`) shows what changed between the latest two saved
+scans of the same verified network.
+
+**Devices:** `DeviceDetailSheet` opens Port Scan and Wake-on-LAN filled in; both buttons are disabled while
+the sheet has unsaved edits. Watch identity and scheduling are described in the
+[December 19 handoff](../handoffs/watch-by-identity-2026-12-19.md).
+
+**Wi-Fi Analyzer:** `ChannelRater` rates each 20 MHz channel of one band from the last scan, by signal and
+overlap. `WifiReportDialog` previews the network CSV and the survey comparison; Copy is free, Share is Pro.
+
+**Traceroute:** **Measure hops** (`MeasuringRound.kt`) repeats the trace's probe once per hop and pings each
+known address, up to 10 rounds. Addresses found later are kept at their hop, up to 3 per hop and 10 per
+trace. History keeps the original trace.
+
+**Home:** `StartHereRow` suggests Connection Diagnosis or LAN Scan; it only opens the tool.
 
 **DNS Lookup:** `DnsResolver` returns one `DnsTypeResult` per requested type: a `Response` (response
 code, flags, server, elapsed time, answer and authority records) or a `TransportError`.
