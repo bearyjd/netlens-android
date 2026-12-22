@@ -1,6 +1,6 @@
 # NetLens Privacy Policy
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-22_
 
 NetLens ("the app") is a network diagnostics toolkit for Android. This policy
 explains what data the app accesses, what it does with it, and what it never
@@ -55,7 +55,15 @@ Wi-Fi names and IP addresses. Its CSV option (after version 1.8.0) carries the
 same results; sharing it first writes the previewed text to a file in the app's
 private cache so the app you choose can read it. Closing the preview writes no
 file. Shared files stay in the cache until you clear it, Android reclaims the
-space, or you uninstall the app.
+space, or you uninstall the app. After version 1.7.0, the Wi-Fi network list and
+Wi-Fi survey comparison can be exported too. These include Wi-Fi network names or
+the spot names you typed, but no hardware addresses or coordinates; shared CSV
+files are kept in the cache in the same way.
+
+After version 1.7.0, two features take text from outside the app. **Paste** reads
+the clipboard only when you tap it, and fills in the host. **Send to NetLens**
+receives text you share from another app and keeps only the host and port. Neither
+starts a request until you do, and the original text is not saved.
 
 Uninstalling the app deletes this data. NetLens has no server component and
 no account system, so there is nothing for the developer to retain after
@@ -103,6 +111,12 @@ when your target's traffic goes into a VPN, Ping may also ping `198.51.100.254`
 and `203.0.113.254` for the same reason, when a run starts, again before it is
 saved, and periodically during a continuous run. Traceroute does the same after
 version 1.8.0, before a trace starts and again when it has finished.
+
+Watching a network in Devices (after version 1.7.0) may open one secure
+connection to your own router, on your local network, when Android hides the
+router's hardware address. NetLens reads only the router's certificate, to
+recognise the network, and sends no other data. This happens when you turn on
+Watch for a network and at most once in each background check.
 
 LAN Throughput (from version 1.8.0) contacts no third party. A test sends
 generated data between your phone and the iPerf3 server you enter, which must be
