@@ -1,38 +1,43 @@
 package com.ventouxlabs.netlens.navigation
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.test.core.app.ActivityScenario
-import androidx.test.core.app.ApplicationProvider
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
 import com.ventouxlabs.netlens.MainActivity
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The real activity and nav host: the `wol` route's query has to reach the screen's MAC field. */
-@OptIn(ExperimentalTestApi::class)
+/** The real nav host and Hilt graph: the `wol` route's query has to reach the screen's MAC field. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp")
 class WolPrefillNavigationTest {
-    @get:Rule val rule = createEmptyComposeRule()
+    @get:Rule val rule = createComposeRule()
 
     @Test
-    fun aWakeOnLanLinkFillsTheMacField() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        val link = Intent(context, MainActivity::class.java)
-            .setData(Uri.parse("netlens://feature/wol?query=aa:bb:cc:dd:ee:10"))
-        ActivityScenario.launch<MainActivity>(link).use {
-            val filled = hasSetTextAction() and hasText("AA:BB:CC:DD:EE:10")
-            rule.waitUntilAtLeastOneExists(filled, timeoutMillis = 10_000)
-            rule.onNode(filled).assertIsDisplayed()
+    fun theRoutesMacReachesTheField() {
+        // Only created, never shown: hiltViewModel() needs a Hilt activity as its context. Launching
+        // it would start the whole home screen, which leaves later Compose tests waiting for idle.
+        Robolectric.buildActivity(MainActivity::class.java).use { host ->
+            val activity = host.create().get()
+            lateinit var nav: NavHostController
+            rule.setContent {
+                CompositionLocalProvider(LocalContext provides activity) {
+                    nav = rememberNavController()
+                    // An empty share chooser stands in for the home screen as the start destination.
+                    NetLensNavHost(nav, shareChooser = {})
+                }
+            }
+            rule.runOnIdle { nav.navigate("wol?query=AA%3ABB%3ACC%3ADD%3AEE%3A10") }
+            rule.onNode(hasSetTextAction() and hasText("AA:BB:CC:DD:EE:10")).assertIsDisplayed()
         }
     }
 }

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.ViewModelStore
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.data.model.UserDetails
 import com.ventouxlabs.netlens.core.data.model.userDetails
@@ -24,6 +25,7 @@ import com.ventouxlabs.netlens.core.scan.network.FakeNetworkIdentity
 import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
 import com.ventouxlabs.netlens.feature.devices.model.DeviceDetailsEdit
 import kotlinx.coroutines.Dispatchers
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Rule
@@ -45,6 +47,10 @@ class DeviceSheetReturnTest {
     val folder = TemporaryFolder()
 
     private val known = FakeKnownDeviceDao()
+    private val viewModelStore = ViewModelStore()
+
+    @After
+    fun tearDown() = viewModelStore.clear()
 
     private fun nameField(value: String) = rule.onNode(hasSetTextAction() and hasText("Custom name") and hasText(value))
 
@@ -64,6 +70,7 @@ class DeviceSheetReturnTest {
             defaultDispatcher = Dispatchers.Main.immediate,
             transactions = FakeTransactionRunner(),
         )
+        viewModelStore.put("devices", viewModel)
         known.seed(
             KnownDeviceEntity(
                 id = 7, macAddress = "aa:bb:cc:dd:ee:10", hostname = "nas", ip = "192.168.1.20", vendor = null,
