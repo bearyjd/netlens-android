@@ -23,7 +23,16 @@ class WolPrefillNavigationTest {
     @get:Rule val rule = createComposeRule()
 
     @Test
-    fun theRoutesMacReachesTheField() {
+    fun theRoutesMacReachesTheField() = open("wol?query=AA%3ABB%3ACC%3ADD%3AEE%3A10") {
+        rule.onNode(hasSetTextAction() and hasText("AA:BB:CC:DD:EE:10")).assertIsDisplayed()
+    }
+
+    @Test
+    fun openedOnItsOwnTheBroadcastAddressIsTheDefault() = open("wol") {
+        rule.onNode(hasSetTextAction() and hasText("255.255.255.255")).assertIsDisplayed()
+    }
+
+    private fun open(route: String, check: () -> Unit) {
         // Only created, never shown: hiltViewModel() needs a Hilt activity as its context. Launching
         // it would start the whole home screen, which leaves later Compose tests waiting for idle.
         Robolectric.buildActivity(MainActivity::class.java).use { host ->
@@ -36,8 +45,8 @@ class WolPrefillNavigationTest {
                     NetLensNavHost(nav, shareChooser = {})
                 }
             }
-            rule.runOnIdle { nav.navigate("wol?query=AA%3ABB%3ACC%3ADD%3AEE%3A10") }
-            rule.onNode(hasSetTextAction() and hasText("AA:BB:CC:DD:EE:10")).assertIsDisplayed()
+            rule.runOnIdle { nav.navigate(route) }
+            check()
         }
     }
 }

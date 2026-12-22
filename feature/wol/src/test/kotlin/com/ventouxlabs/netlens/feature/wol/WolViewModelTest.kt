@@ -102,6 +102,33 @@ class WolViewModelTest {
     }
 
     @Test
+    fun `a wake from History brings its broadcast address, and the next device does not inherit it`() {
+        viewModel.prefillMac("AA:BB:CC:DD:EE:10", "192.168.1.255")
+        assertEquals("192.168.1.255", viewModel.state.value.broadcastIp)
+        assertNull(sender.lastMac)
+
+        // The same device sent to another address is a new prefill.
+        assertTrue(viewModel.prefillMac("AA:BB:CC:DD:EE:10", "10.0.0.255"))
+        assertEquals("10.0.0.255", viewModel.state.value.broadcastIp)
+
+        viewModel.prefillMac("AA:BB:CC:DD:EE:20")
+        assertEquals("255.255.255.255", viewModel.state.value.broadcastIp)
+    }
+
+    @Test
+    fun `the broadcast address survives process death with its prefill or its edit`() {
+        viewModel.prefillMac("AA:BB:CC:DD:EE:10", "192.168.1.255")
+        val untouched = restoredViewModel()
+        untouched.prefillMac("AA:BB:CC:DD:EE:10", "192.168.1.255")
+        assertEquals("192.168.1.255", untouched.state.value.broadcastIp)
+
+        viewModel.onBroadcastIpChanged("10.0.0.255")
+        val edited = restoredViewModel()
+        edited.prefillMac("AA:BB:CC:DD:EE:10", "192.168.1.255")
+        assertEquals("10.0.0.255", edited.state.value.broadcastIp)
+    }
+
+    @Test
     fun `an already applied prefill reports nothing to scroll to`() {
         // The screen scrolls to the top on true, so a recreated screen must get false.
         assertTrue(viewModel.prefillMac("AA:BB:CC:DD:EE:10"))

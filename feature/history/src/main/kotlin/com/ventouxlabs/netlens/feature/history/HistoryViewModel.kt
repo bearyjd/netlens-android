@@ -259,6 +259,7 @@ class HistoryViewModel @Inject constructor(
                 toolRoute = "wol",
                 // The tool takes a MAC, and a label can be any text, even another device's MAC.
                 rerunQuery = entry.mac,
+                runOptions = entry.broadcastIp,
             )
         }
 

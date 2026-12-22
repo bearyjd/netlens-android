@@ -164,6 +164,19 @@ class ToolQueryTest {
     }
 
     @Test
+    fun `a saved broadcast address passes only as a dotted IPv4 address`() {
+        listOf("255.255.255.255", "192.168.1.255", "10.0.0.0").forEach {
+            assertEquals(it, ToolQuery.sanitizeIpv4(it))
+        }
+        listOf(
+            null, "", "192.168.1", "192.168.1.256", "192.168.1.255.1", "192.168.01.255", "nas.local", "fe80::1",
+            "192.168.1.255&query=x", "192.168.1.255\n", " 192.168.1.255", "192.168.1.\u0661",
+        ).forEach {
+            assertEquals(null, ToolQuery.sanitizeIpv4(it), "<$it> should be dropped")
+        }
+    }
+
+    @Test
     fun `a URL carrying hidden characters is dropped`() {
         for (hidden in listOf("\u202E", "\u2028", "\n", "\u200B")) {
             assertEquals("", ToolQuery.sanitize("httptester", "http://evil.example/${hidden}gpj.exe"))

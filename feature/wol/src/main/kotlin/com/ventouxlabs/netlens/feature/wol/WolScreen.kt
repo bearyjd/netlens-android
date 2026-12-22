@@ -66,12 +66,13 @@ import com.ventouxlabs.netlens.core.ui.resolve
 fun WolScreen(
     onBack: () -> Unit = {},
     initialMac: String? = null,
+    initialBroadcastIp: String? = null,
     viewModel: WolViewModel = hiltViewModel(),
 ) {
     val listState = rememberLazyListState()
-    LaunchedEffect(initialMac) {
+    LaunchedEffect(initialMac, initialBroadcastIp) {
         // A MAC can also arrive by link while this screen is open and scrolled down.
-        if (initialMac != null && viewModel.prefillMac(initialMac)) listState.scrollToItem(0)
+        if (initialMac != null && viewModel.prefillMac(initialMac, initialBroadcastIp)) listState.scrollToItem(0)
     }
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }

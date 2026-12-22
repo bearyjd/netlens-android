@@ -7,16 +7,16 @@
 > | N0 16 KB | Static alignment passed; CI loads the x86_64 library under 16 KB page-size emulation (#292) | arm64-v8a load on a 16 KB device or image |
 > | N1 permission gate | Merged (#330, #332) | |
 > | N2 Diagnosis verdict | Merged (#333, #334) | The report was not merged into one dialog with a format toggle |
-> | N3 quick paths | Merged: host chips (#335 to #338), Paste (#352), Open and run, History rerun and Ping handoffs (#353), host as save name (#354) | Phone check of autostart and Paste in DNS, TLS and Traceroute |
+> | N3 quick paths | Merged: host chips (#335 to #338), Paste (#352), Open and run, History rerun and Ping handoffs (#353), host as save name (#354) | Phone check of Paste in every tool, and of autostart in DNS, TLS and Traceroute (Ping autostart was [tried on a Pixel 8 Pro](../handoffs/pixel-watch-host-shortcuts-2026-12-21.md)) |
 > | N4 one-toggle Watch | Merged: run status (#340), certificate identity (#342 to #345), quiet first sweep and one notification per run (#347), verification status (#349), re-watch (#350), first toggle (#351) | Doze timing, a real router swap or certificate change |
 > | X1 shortcuts and tile | Merged (#355, fix #356); tried on a Pixel 8 Pro | A second launcher |
-> | X2 Send to NetLens | Merged (#357 to #359) | Phone check |
+> | X2 Send to NetLens | Merged (#357 to #359); a shared page and a Ping run were [tried on a Pixel 8 Pro](../handoffs/share-preview-2026-12-21.md) | Other browsers, DNS, TLS, Traceroute and WHOIS runs, the GPlay build |
 > | X3 What changed and summary | Merged (#360, #361). No gateway, DNS or channel diffs, and no include-IPs toggle | Phone and TalkBack check |
 > | X4 Wi-Fi export | Merged (#362). Devices already had a custom name field, so no alias work | Phone check |
 > | X5 Android 17 | Desk part merged (#363): [readiness notes](android17-readiness-2026-12-22.md) | Device matrix on a target-37 build, Certificate Transparency check, compileSdk 36 blocker (Paparazzi) |
 > | X6 Start here | Merged (#367) | Phone check |
 > | L1 result words | Partly done (#364): one shared word, "Not tested", used by one screen | The other three labels, and the check with 3 to 5 people |
-> | L2 port check, L3 Wake-on-LAN from a device | Merged (#368): see the [December 22 handoff](../handoffs/roadmap-run-2026-12-22.md) | Phone check, three minor review findings, the Android 17 permission matrix for the broadcast. Port Scan does not limit targets to the local network |
+> | L2 port check, L3 Wake-on-LAN from a device | Merged (#368): see the [December 22 handoff](../handoffs/roadmap-run-2026-12-22.md) | Phone check, the Android 17 permission matrix for the broadcast. Port Scan does not limit targets to the local network |
 > | L4 Wi-Fi RTT | Not started | |
 > | L5 Live Update ping | Not started | |
 

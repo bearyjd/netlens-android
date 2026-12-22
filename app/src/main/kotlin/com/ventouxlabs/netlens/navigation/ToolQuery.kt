@@ -26,6 +26,12 @@ object ToolQuery {
             QueryKind.None, null -> ""
         }
 
+    private const val OCTET = "(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])"
+    private val IPV4 = Regex("$OCTET(?:\\.$OCTET){3}")
+
+    /** A dotted IPv4 address as saved, or null for anything else. */
+    fun sanitizeIpv4(address: String?): String? = address?.takeIf { IPV4.matches(it) }
+
     /** Six hex octets with one separator (`:` or `-`), as `AA:BB:CC:DD:EE:FF`. */
     private val MAC = Regex("[0-9A-Fa-f]{2}([:-])[0-9A-Fa-f]{2}(?:\\1[0-9A-Fa-f]{2}){4}")
 
