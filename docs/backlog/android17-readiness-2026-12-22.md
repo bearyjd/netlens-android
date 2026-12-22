@@ -111,3 +111,24 @@ For each cell record the error the code sees (`EPERM`, timeout, empty result) an
 text the user sees. That evidence decides the reachability classifier ("host down"
 against "blocked by permission"), which ships with the bump together with the
 "Local network access" state card, as the proposal says.
+
+### Building and running the matrix build
+
+A target-37 FOSS debug build compiles (2026-12-22) with three uncommitted edits:
+`compileSdk = 37` and `targetSdk = 37` in both convention plugins, plus
+`<uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />` in
+`app/src/main/AndroidManifest.xml`. AGP 8.10.1 warns that compileSdk 37 is
+unsupported but builds. `aapt2 dump badging` shows `targetSdkVersion:'37'` and the
+permission. The package is `com.ventouxlabs.netlens.debug`, so it installs beside the
+release app without touching its signing or data. Do not merge these edits.
+
+The app never requests the permission at runtime yet, so set each column with adb:
+
+```bash
+adb install -r app-foss-debug.apk
+adb shell pm grant  com.ventouxlabs.netlens.debug android.permission.ACCESS_LOCAL_NETWORK   # granted
+adb shell pm revoke com.ventouxlabs.netlens.debug android.permission.ACCESS_LOCAL_NETWORK   # denied / mid-scan
+```
+
+If `pm grant` refuses it as not changeable, that already answers whether it is a
+runtime permission. Record that too.
