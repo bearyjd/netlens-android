@@ -36,13 +36,23 @@ class ChannelRaterTest {
             Range("40 MHz with the upper channel as primary", 5200, 40, 0, 0, listOf(36, 40)),
             Range("80 MHz with the last channel as primary", 5240, 80, 0, 0, listOf(36, 40, 44, 48)),
             Range("80 MHz above the 5.6 GHz gap", 5765, 80, 0, 0, listOf(149, 153, 157, 161)),
+            Range("5 GHz channel few countries allow", 5845, 20, 0, 0, listOf(169)),
+            Range("80 MHz reaching past channel 165", 5825, 80, 0, 0, listOf(165, 169, 173, 177)),
+            Range("80 MHz from channel 100", 5500, 80, 0, 0, listOf(100, 104, 108, 112)),
+            Range("80 MHz up to channel 144", 5720, 80, 0, 0, listOf(132, 136, 140, 144)),
+            Range("160 MHz from channel 100", 5500, 160, 0, 0, (100..128 step 4).toList()),
             Range("160 MHz", 5260, 160, 0, 0, listOf(36, 40, 44, 48, 52, 56, 60, 64)),
             Range("160 MHz reported as an 80 MHz centre", 5180, 160, 5210, 5250, listOf(36, 40, 44, 48, 52, 56, 60, 64)),
             Range("80+80 MHz", 5180, 160, 5210, 5775, listOf(36, 40, 44, 48, 149, 153, 157, 161)),
             Range("160 MHz where no such block exists", 5660, 160, 0, 0, listOf(132), partial = 1),
             Range("6 GHz 80 MHz", 6135, 80, 0, 0, listOf(33, 37, 41, 45)),
             Range("6 GHz 160 MHz", 5955, 160, 0, 0, (1..29 step 4).toList()),
-            Range("320 MHz at its reported centre", 6135, 320, 6265, 0, (33..93 step 4).toList()),
+            Range("6 GHz channel 2", 5935, 20, 0, 0, listOf(2)),
+            Range("320 MHz with its centre first, as documented", 6135, 320, 6265, 0, (33..93 step 4).toList()),
+            Range("320 MHz with the primary 160 MHz centre first, upper half", 6135, 320, 6185, 6105, (1..61 step 4).toList()),
+            Range("320 MHz with the primary 160 MHz centre first, lower half", 6055, 320, 6025, 6105, (1..61 step 4).toList()),
+            Range("320 MHz with only the primary 160 MHz centre", 6135, 320, 6185, 0, listOf(37), partial = 1),
+            Range("320 MHz whose centre does not fit the primary", 6135, 320, 6185, 6745, listOf(37), partial = 1),
             Range("320 MHz without a centre", 6135, 320, 0, 0, listOf(37), partial = 1),
             Range("unknown width", 5180, 0, 0, 0, listOf(36), partial = 1),
             Range("width no Wi-Fi channel has", 5180, 60, 0, 0, listOf(36), partial = 1),
@@ -60,6 +70,9 @@ class ChannelRaterTest {
         listOf(
             Triple("nothing heard", listOf(network(2462)), ChannelCrowding.NONE_SEEN),
             Triple("one strong network", listOf(strong), ChannelCrowding.LIGHT),
+            Triple("one network at full signal", listOf(network(2437, level = -30)), ChannelCrowding.LIGHT),
+            Triple("two medium networks", List(2) { network(2437, level = -60) }, ChannelCrowding.MODERATE),
+            Triple("three good networks", List(3) { network(2437, level = -45) }, ChannelCrowding.MODERATE),
             Triple("below the graph axis still counts as seen", listOf(network(2437, level = -99)), ChannelCrowding.LIGHT),
             Triple("two strong networks", List(2) { strong }, ChannelCrowding.MODERATE),
             Triple("three strong networks", List(3) { strong }, ChannelCrowding.HEAVY),
@@ -69,6 +82,13 @@ class ChannelRaterTest {
             val six = rate(*networks.toTypedArray()).channels.single { it.channel == 6 }
             assertEquals(expected, six.crowding, name)
         }
+    }
+
+    @Test
+    fun `rarely allowed channels are not listed unless heard`() {
+        assertEquals(13, rate(network(2472)).channels.last().channel)
+        assertEquals(165, rate(network(5825)).channels.last().channel)
+        assertEquals(1, rate(network(5955)).channels.first().channel)
     }
 
     @Test

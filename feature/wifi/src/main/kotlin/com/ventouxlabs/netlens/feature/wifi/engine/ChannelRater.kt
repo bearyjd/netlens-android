@@ -27,14 +27,20 @@ object ChannelRater {
 
     private const val CHANNEL_MHZ = 20
     private const val HALF_CHANNEL_MHZ = CHANNEL_MHZ / 2
-    private const val MODERATE_FROM = 1f
+    /** The most one network can add to a channel, so it takes at least two to pass it. */
+    private const val MODERATE_ABOVE = 1f
     private const val HEAVY_FROM = 2.5f
-    private const val CHANNEL_14_MHZ = 2484
 
     private val TWO_GHZ_CHANNELS = (2412..2472 step 5).toList()
     private val FIVE_GHZ_CHANNELS =
         (5180..5320 step 20).toList() + (5500..5720 step 20) + (5745..5825 step 20)
     private val SIX_GHZ_CHANNELS = (5955..7115 step 20).toList()
+
+    /** Frequency to number of channels few countries allow; listed only where a network covers them. */
+    private val RARE_CHANNELS = mapOf(2484 to 14, 5845 to 169, 5865 to 173, 5885 to 177, 5935 to 2)
+
+    /** Centres of the 320 MHz channels, which start every 160 MHz. */
+    private val CENTRES_320 = 6105..6905 step 160
 
     /** Runs of 5 and 6 GHz spectrum in which wide channels sit at fixed multiples of their width. */
     private val BLOCK_RUNS = listOf(
@@ -51,7 +57,7 @@ object ChannelRater {
         if (onBand.isEmpty()) return null
 
         val ranges = onBand.map { it to occupiedRange(it) }
-        val channels = channelFrequencies(band, onBand).map { frequency ->
+        val channels = channelFrequencies(band, ranges.map { it.second }).map { frequency ->
             val channel = primary(frequency)
             var score = 0f
             var count = 0
@@ -61,7 +67,8 @@ object ChannelRater {
                 count++
                 score += SignalQuality.normalize(network.level) * overlapMhz / CHANNEL_MHZ
             }
-            ChannelRating(ChannelCalculator.frequencyToChannel(frequency), crowding(score, count), count)
+            val number = RARE_CHANNELS[frequency] ?: ChannelCalculator.frequencyToChannel(frequency)
+            ChannelRating(number, crowding(score, count), count)
         }
         return BandRating(band, channels, ranges.count { (_, range) -> !range.complete })
     }
@@ -69,28 +76,27 @@ object ChannelRater {
     private fun crowding(score: Float, count: Int): ChannelCrowding = when {
         count == 0 -> ChannelCrowding.NONE_SEEN
         score >= HEAVY_FROM -> ChannelCrowding.HEAVY
-        score >= MODERATE_FROM -> ChannelCrowding.MODERATE
+        score > MODERATE_ABOVE -> ChannelCrowding.MODERATE
         else -> ChannelCrowding.LIGHT
     }
 
-    private fun channelFrequencies(band: WifiBand, networks: List<WifiNetwork>): List<Int> = when (band) {
-        WifiBand.ALL -> emptyList()
-        // Channel 14 exists only in Japan, so it is listed only where it was heard.
-        WifiBand.TWO_GHZ ->
-            if (networks.any { it.frequency == CHANNEL_14_MHZ }) {
-                TWO_GHZ_CHANNELS + CHANNEL_14_MHZ
-            } else {
-                TWO_GHZ_CHANNELS
-            }
-        WifiBand.FIVE_GHZ -> FIVE_GHZ_CHANNELS
-        WifiBand.SIX_GHZ -> SIX_GHZ_CHANNELS
+    private fun channelFrequencies(band: WifiBand, ranges: List<OccupiedRange>): List<Int> {
+        val usual = when (band) {
+            WifiBand.ALL -> emptyList()
+            WifiBand.TWO_GHZ -> TWO_GHZ_CHANNELS
+            WifiBand.FIVE_GHZ -> FIVE_GHZ_CHANNELS
+            WifiBand.SIX_GHZ -> SIX_GHZ_CHANNELS
+        }
+        val spans = ranges.flatMap { it.spans }
+        val rare = RARE_CHANNELS.keys.filter { frequency -> spans.any { primary(frequency) in it } }
+        return (usual + rare).sorted()
     }
 
     /**
      * [WifiNetwork.frequency] is the primary 20 MHz channel, not the middle of a wide one. Up to
      * 160 MHz the 5/6 GHz blocks are fixed, so the primary gives the range; that avoids centre
-     * frequencies, whose meaning for 160 MHz differs between Android versions. 40 MHz on 2.4 GHz
-     * and 320 MHz can sit in two places and need the reported centre.
+     * frequencies, whose meaning for 160 MHz varies. 40 MHz on 2.4 GHz and 320 MHz can sit in two
+     * places and need a reported centre.
      */
     private fun occupiedRange(network: WifiNetwork): OccupiedRange {
         val primary = primary(network.frequency)
@@ -99,14 +105,25 @@ object ChannelRater {
         val spans = when {
             width == CHANNEL_MHZ -> listOf(primary)
             width == 160 && isSplit(network) -> splitSpans(primary, network)
-            (twoGhz && width == 40) || width == 320 -> centred(network.centerFrequency0, width)
+            twoGhz && width == 40 -> centred(network.centerFrequency0, width)
                 .takeIf { primary in it }
+                ?.let(::listOf)
+            width == 320 -> centre320(network)?.let { centred(it, width) }
+                ?.takeIf { primary in it }
                 ?.let(::listOf)
             !twoGhz && (width == 40 || width == 80 || width == 160) -> block(primary, width)?.let(::listOf)
             else -> null
         }
         return OccupiedRange(spans ?: listOf(primary), complete = spans != null)
     }
+
+    /**
+     * The ScanResult docs put the 320 MHz centre in `centerFreq0`, but AOSP fills that with the
+     * centre of the primary 160 MHz half and `centerFreq1` with the real one. A 160 MHz centre is
+     * never also a 320 MHz one, so the channel layout tells them apart.
+     */
+    private fun centre320(network: WifiNetwork): Int? =
+        listOf(network.centerFrequency1, network.centerFrequency0).firstOrNull { it in CENTRES_320 }
 
     /** 80+80 MHz: the two centres are further apart than halves of one 160 MHz channel can be. */
     private fun isSplit(network: WifiNetwork): Boolean =

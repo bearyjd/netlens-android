@@ -1,9 +1,13 @@
 package com.ventouxlabs.netlens.feature.wifi
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -44,6 +48,28 @@ class ChannelRatingScreenTest {
         // Once in the screen status and once beside the rating.
         rule.onAllNodesWithText("(2m ago)", substring = true).assertCountEquals(2)
         rule.onAllNodesWithText(text(R.string.wifi_rating_earlier)).assertCountEquals(0)
+    }
+
+    @Test
+    fun ratingFollowsANewScanOnTheSameBand() {
+        var state by mutableStateOf(fresh)
+        rule.setContent {
+            WifiContent(state, state.networks, onBandSelected = {}, isPro = true, onRetry = {})
+        }
+        rule.onNodeWithContentDescription("Channel 36: light crowding, 1 network").assertIsDisplayed()
+
+        val moved = network.copy(frequency = 5745, channelNumber = 149, channelWidth = 20)
+        rule.runOnIdle { state = fresh.copy(networks = listOf(moved)) }
+
+        rule.onNodeWithContentDescription("Channel 149: light crowding, 1 network").assertIsDisplayed()
+        rule.onAllNodesWithContentDescription("Channel 36", substring = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun ratingDuringARefreshSaysItIsEarlier() {
+        show(fresh.copy(refreshStatus = RefreshStatus.RUNNING))
+
+        rule.onNodeWithText(text(R.string.wifi_rating_earlier)).assertIsDisplayed()
     }
 
     @Test
