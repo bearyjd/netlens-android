@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.wol
 
+import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,15 +15,12 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import com.ventouxlabs.netlens.core.data.dao.WolHistoryDao
-import com.ventouxlabs.netlens.core.data.model.WolHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.WolTarget
 import com.ventouxlabs.netlens.core.ui.UiText
+import com.ventouxlabs.netlens.feature.wol.dao.FakeWolHistoryDao
 import com.ventouxlabs.netlens.feature.wol.dao.FakeWolTargetDao
 import com.ventouxlabs.netlens.feature.wol.engine.FakeWolSender
 import com.ventouxlabs.netlens.feature.wol.model.WolUiState
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class WolViewModelTest {
@@ -30,14 +28,24 @@ class WolViewModelTest {
     private lateinit var dao: FakeWolTargetDao
     private lateinit var sender: FakeWolSender
     private lateinit var viewModel: WolViewModel
+    private lateinit var savedState: SavedStateHandle
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         dao = FakeWolTargetDao()
         sender = FakeWolSender()
-        viewModel = WolViewModel(sender, dao, FakeWolHistoryDao())
+        savedState = SavedStateHandle()
+        viewModel = WolViewModel(sender, dao, FakeWolHistoryDao(), savedState)
     }
+
+    /** A fresh ViewModel over the same saved state: what survives process death sees. */
+    private fun restoredViewModel() = WolViewModel(
+        sender,
+        dao,
+        FakeWolHistoryDao(),
+        SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) }),
+    )
 
     @AfterEach
     fun tearDown() {
@@ -71,6 +79,48 @@ class WolViewModelTest {
             val updated = awaitItem()
             assertEquals("AA:BB:CC:DD:EE:FF", updated.macInput)
         }
+    }
+
+    @Test
+    fun `a prefilled MAC lands in the field and sends nothing`() = runTest {
+        viewModel.prefillMac("AA:BB:CC:DD:EE:10")
+
+        assertEquals("AA:BB:CC:DD:EE:10", viewModel.state.value.macInput)
+        assertNull(viewModel.state.value.lastSentStatus)
+        assertNull(sender.lastMac)
+    }
+
+    @Test
+    fun `the same prefill again keeps what was typed, a new one replaces it`() {
+        viewModel.prefillMac("AA:BB:CC:DD:EE:10")
+        viewModel.onMacInputChanged("112233445566")
+        viewModel.prefillMac("AA:BB:CC:DD:EE:10")
+        assertEquals("11:22:33:44:55:66", viewModel.state.value.macInput)
+
+        viewModel.prefillMac("AA:BB:CC:DD:EE:20")
+        assertEquals("AA:BB:CC:DD:EE:20", viewModel.state.value.macInput)
+    }
+
+    @Test
+    fun `an already applied prefill reports nothing to scroll to`() {
+        // The screen scrolls to the top on true, so a recreated screen must get false.
+        assertTrue(viewModel.prefillMac("AA:BB:CC:DD:EE:10"))
+        assertFalse(viewModel.prefillMac("AA:BB:CC:DD:EE:10"))
+        assertFalse(restoredViewModel().prefillMac("AA:BB:CC:DD:EE:10"))
+        assertTrue(viewModel.prefillMac("AA:BB:CC:DD:EE:20"))
+    }
+
+    @Test
+    fun `the field survives process death with its prefill or its edit`() {
+        viewModel.prefillMac("AA:BB:CC:DD:EE:10")
+        val untouched = restoredViewModel()
+        untouched.prefillMac("AA:BB:CC:DD:EE:10")
+        assertEquals("AA:BB:CC:DD:EE:10", untouched.state.value.macInput)
+
+        viewModel.onMacInputChanged("112233445566")
+        val edited = restoredViewModel()
+        edited.prefillMac("AA:BB:CC:DD:EE:10")
+        assertEquals("11:22:33:44:55:66", edited.state.value.macInput)
     }
 
     @Test
@@ -300,14 +350,4 @@ class WolViewModelTest {
             cancelAndConsumeRemainingEvents()
         }
     }
-}
-
-private class FakeWolHistoryDao : WolHistoryDao {
-    override fun getRecent(limit: Int): Flow<List<WolHistoryEntry>> = flowOf(emptyList())
-    override fun search(query: String, limit: Int): Flow<List<WolHistoryEntry>> = flowOf(emptyList())
-    override suspend fun getById(id: Long): WolHistoryEntry? = null
-    override suspend fun insert(entry: WolHistoryEntry) {}
-    override suspend fun deleteById(id: Long) {}
-    override suspend fun deleteOlderThan(before: Long) {}
-    override suspend fun deleteAll() {}
 }

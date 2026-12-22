@@ -1,6 +1,7 @@
 plugins {
     id("netlens.android.feature")
     id("netlens.android.screenshot")
+    id("netlens.android.robolectric")
 }
 
 android {
@@ -21,4 +22,7 @@ dependencies {
     testImplementation(project(":core:scan-testing"))
     testImplementation(project(":core:data-testing"))
     testImplementation(project(":core:network-testing"))
+    // Compose UI tests live in src/testDebug: the test activity is only in the debug manifest.
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

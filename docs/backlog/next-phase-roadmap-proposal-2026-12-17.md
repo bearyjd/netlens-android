@@ -16,7 +16,7 @@
 > | X5 Android 17 | Desk part merged (#363): [readiness notes](android17-readiness-2026-12-22.md) | Device matrix on a target-37 build, Certificate Transparency check, compileSdk 36 blocker (Paparazzi) |
 > | X6 Start here | Merged (#367) | Phone check |
 > | L1 result words | Partly done (#364): one shared word, "Not tested", used by one screen | The other three labels, and the check with 3 to 5 people |
-> | L2 port check, L3 Wake-on-LAN from a device | Built on a local branch and held, not merged: see the [December 22 handoff](../handoffs/roadmap-run-2026-12-22.md) | Review, CI, phone check |
+> | L2 port check, L3 Wake-on-LAN from a device | Merged (#368): see the [December 22 handoff](../handoffs/roadmap-run-2026-12-22.md) | Phone check, three minor review findings, the Android 17 permission matrix for the broadcast. Port Scan does not limit targets to the local network |
 > | L4 Wi-Fi RTT | Not started | |
 > | L5 Live Update ping | Not started | |
 

@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -48,7 +50,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,8 +65,14 @@ import com.ventouxlabs.netlens.core.ui.resolve
 @Composable
 fun WolScreen(
     onBack: () -> Unit = {},
+    initialMac: String? = null,
     viewModel: WolViewModel = hiltViewModel(),
 ) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(initialMac) {
+        // A MAC can also arrive by link while this screen is open and scrolled down.
+        if (initialMac != null && viewModel.prefillMac(initialMac)) listState.scrollToItem(0)
+    }
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val statusMessage = uiState.lastSentStatus?.resolve()
@@ -101,13 +113,48 @@ fun WolScreen(
             }
         },
     ) { padding ->
+        val quickSend: LazyListScope.() -> Unit = {
+            item {
+                Text(
+                    text = stringResource(R.string.wol_label_quick_send),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = if (initialMac != null) 8.dp else 0.dp, bottom = 4.dp),
+                )
+            }
+
+            item {
+                ManualSendSection(
+                    macInput = uiState.macInput,
+                    broadcastIp = uiState.broadcastIp,
+                    port = uiState.port,
+                    onMacChanged = viewModel::onMacInputChanged,
+                    onBroadcastIpChanged = viewModel::onBroadcastIpChanged,
+                    onPortChanged = { text ->
+                        text.toIntOrNull()?.let { viewModel.onPortChanged(it) }
+                    },
+                    onSend = {
+                        viewModel.sendWol(
+                            uiState.macInput,
+                            uiState.broadcastIp,
+                            uiState.port,
+                        )
+                    },
+                )
+            }
+        }
+
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // Opened for one device: its filled-in form goes first, not below every saved target,
+            // where the nearest Send button would wake a different machine.
+            if (initialMac != null) quickSend()
+
             item {
                 Text(
                     text = stringResource(R.string.wol_label_saved_targets),
@@ -139,34 +186,9 @@ fun WolScreen(
                 )
             }
 
-            item { Spacer(modifier = Modifier.height(16.dp)) }
-
-            item {
-                Text(
-                    text = stringResource(R.string.wol_label_quick_send),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-            }
-
-            item {
-                ManualSendSection(
-                    macInput = uiState.macInput,
-                    broadcastIp = uiState.broadcastIp,
-                    port = uiState.port,
-                    onMacChanged = viewModel::onMacInputChanged,
-                    onBroadcastIpChanged = viewModel::onBroadcastIpChanged,
-                    onPortChanged = { text ->
-                        text.toIntOrNull()?.let { viewModel.onPortChanged(it) }
-                    },
-                    onSend = {
-                        viewModel.sendWol(
-                            uiState.macInput,
-                            uiState.broadcastIp,
-                            uiState.port,
-                        )
-                    },
-                )
+            if (initialMac == null) {
+                item { Spacer(modifier = Modifier.height(16.dp)) }
+                quickSend()
             }
 
             item { Spacer(modifier = Modifier.height(80.dp)) }
@@ -303,14 +325,12 @@ private fun ManualSendSection(
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            OutlinedTextField(
+            MacAddressTextField(
                 value = macInput,
                 onValueChange = onMacChanged,
-                label = { Text(stringResource(R.string.wol_label_mac_address)) },
-                placeholder = { Text(stringResource(R.string.wol_placeholder_mac)) },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
             )
+
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
@@ -368,13 +388,10 @@ private fun AddTargetDialog(
                     singleLine = true,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
+                MacAddressTextField(
                     value = mac,
                     onValueChange = onMacChanged,
-                    label = { Text(stringResource(R.string.wol_label_mac_address)) },
-                    placeholder = { Text(stringResource(R.string.wol_placeholder_mac)) },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                 )
             }
         },
@@ -391,5 +408,45 @@ private fun AddTargetDialog(
                 Text(stringResource(R.string.wol_button_cancel))
             }
         },
+    )
+}
+
+private fun sanitizeMacHex(input: String): String =
+    input.filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+        .uppercase()
+        .take(12)
+
+private val MacAddressVisualTransformation = VisualTransformation { text ->
+    val raw = text.text.take(12)
+    val formatted = raw.chunked(2).joinToString(":")
+    val offsetMapping = object : OffsetMapping {
+        override fun originalToTransformed(offset: Int): Int {
+            val clamped = offset.coerceIn(0, raw.length)
+            return if (clamped <= 0) 0 else clamped + (clamped - 1) / 2
+        }
+
+        override fun transformedToOriginal(offset: Int): Int {
+            val clamped = offset.coerceIn(0, formatted.length)
+            return if (clamped <= 0) 0 else (clamped - clamped / 3).coerceIn(0, raw.length)
+        }
+    }
+    TransformedText(AnnotatedString(formatted), offsetMapping)
+}
+
+@Composable
+private fun MacAddressTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val rawValue = sanitizeMacHex(value)
+    OutlinedTextField(
+        value = rawValue,
+        onValueChange = { input -> onValueChange(sanitizeMacHex(input)) },
+        visualTransformation = MacAddressVisualTransformation,
+        label = { Text(stringResource(R.string.wol_label_mac_address)) },
+        placeholder = { Text(stringResource(R.string.wol_placeholder_mac)) },
+        modifier = modifier,
+        singleLine = true,
     )
 }

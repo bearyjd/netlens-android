@@ -154,7 +154,7 @@ internal fun NetLensNavHost(
             DevicesScreen(
                 onBack = navController::popBackStack,
                 initialQuery = entry.arguments?.getString("query")?.ifEmpty { null },
-                onNavigateToTool = navigateToTool,
+                onNavigateToTool = { route, query -> navigate(route, query, prefillOnly = true) },
             )
         }
         composable(
@@ -199,7 +199,15 @@ internal fun NetLensNavHost(
                 onNavigateToTool = { route, query -> navigate(route, query, prefillOnly = true) },
             )
         }
-        composable(ToolDestination.Wol.route) { WolScreen(onBack = navController::popBackStack) }
+        composable(
+            route = ToolDestination.Wol.navPattern,
+            arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
+        ) { entry ->
+            WolScreen(
+                onBack = navController::popBackStack,
+                initialMac = entry.arguments?.getString("query")?.ifEmpty { null },
+            )
+        }
         composable(
             route = ToolDestination.Tls.navPattern,
             arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),

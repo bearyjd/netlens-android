@@ -112,6 +112,15 @@ class DeepLinkRouterTest {
     }
 
     @Test
+    fun `a Wake-on-LAN link carries only a unicast MAC`() {
+        assertEquals("AA:BB:CC:DD:EE:10", linkQuery("wol", "aa:bb:cc:dd:ee:10"))
+        for (bad in listOf("FF:FF:FF:FF:FF:FF", "00:00:00:00:00:00", "01:00:5E:00:00:FB", "nas.local")) {
+            assertNull(linkQuery("wol", bad), bad)
+            assertEquals("wol", resolveRoute("netlens", "feature", "wol", bad), bad)
+        }
+    }
+
+    @Test
     fun `resolveRoute maps settings`() {
         assertEquals(ToolDestination.Settings.route, resolveRoute("netlens", "feature", "settings"))
     }

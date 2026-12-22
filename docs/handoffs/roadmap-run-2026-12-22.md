@@ -2,7 +2,7 @@
 
 From the [next-phase proposal](../backlog/next-phase-roadmap-proposal-2026-12-17.md), which is still
 a proposal, not adopted; its progress table has each item's status. Nothing was released or tagged,
-and nothing here was tried on a phone.
+and nothing in the five PRs below was tried on a phone.
 
 ## Merged
 
@@ -14,26 +14,25 @@ Each had `build-and-test` and `release-build` green on the merged head.
 | #365 | competitive roadmap | Per-band Wi-Fi channel crowding card; 320 MHz width in the channel graph |
 | #366 | competitive roadmap | Traceroute measuring rounds list other addresses that answer at a hop |
 | #367 | X6 | "Start here" row on Home |
+| #368 | L2, L3 | "Check ports" and "Wake" on a saved device; a MAC query for Wake-on-LAN links and History |
 
-## Held
+Contributor PR #348 (MAC address typing in Wake-on-LAN printed characters in reverse order) was
+also merged, before #368, with both checks green. Its description reports a test on a device. It
+added no changelog entry, and none has been added since.
 
-**L2 and L3, Port Scan and Wake-on-LAN from a saved device.** Blocking review findings remained
-after two correction rounds, so there is no merge. The work is on the local branch
-`feat/device-actions` (head `3d80dab1`, not pushed, worktree `~/.cache/netlens-wt/device-actions`).
-The last round's notes record two blocking findings about the missing changelog entry, both
-accepted. The text to add before merging:
+## Port check and Wake from a device (#368)
 
-> - Open Port Scan or Wake-on-LAN from a saved device. "Check ports" fills in the device's IP address
->   and "Wake" fills in its MAC address; nothing is scanned or sent until you tap the button on that
->   screen. "Wake" appears only when the device has a MAC address that can be woken. Save or undo
->   unsaved changes to the device first.
-> - Wake-on-LAN links (`netlens://feature/wol?query=<MAC>`) can fill in a MAC address, and running a
->   Wake-on-LAN entry again from History now fills in its MAC address. Neither sends anything until
->   you tap Send. When a MAC address is filled in this way, the Quick Send form is shown above your
->   saved targets.
+The adversarial review ran before `master` (with #348) was merged into the branch, so it did not
+cover the combined `WolScreen.kt`. CI passed on the merged head. Three minor findings are open:
 
-Also from the build notes: Port Scan does not limit targets to the local network (policy unchanged),
-which L2 asked to confirm; and open PR #348 touches `WolScreen.kt`, so expect a small conflict.
+- No test covers the Devices-to-tools wiring in `NetLensNavHost`.
+- The unsaved-edit guard is tested only through the Custom name field.
+- "Run again" on a Wake-on-LAN History entry fills in the MAC address but not the recorded
+  broadcast address, so the default is used.
+
+Port Scan does not limit targets to the local network. L2 asked to confirm this; the policy is
+unchanged, and the new action passes the saved device's IP address and waits for a tap. L3 depends
+on the Android 17 permission matrix (UDP broadcast), which has not been run.
 
 ## Not built
 
@@ -66,14 +65,19 @@ asking. L5 (Live Update ping) has unverified eligibility and needs a device firs
 - **Traceroute (#366):** that the phone's ping header can be read (IPv4 and IPv6), a changing route,
   Stop during a long round, a passing VPN and one that answers probes itself, Copy and Share.
 - **DNS Leak (#364):** "Not tested" before the first run.
-- **If L2/L3 merges:** both buttons only fill fields; "Wake" hidden for unusable MACs; the link and
-  History paths send nothing; a real machine wakes.
+- **Device actions (#368):** "Check ports" and "Wake" open the right screen filled in, start
+  nothing, and Back returns to the same device sheet. "Wake" is hidden for a missing, multicast,
+  broadcast or all-zero MAC, and a real machine wakes after Send. The unsaved-changes hint and
+  disabled buttons at large font and with TalkBack. A `netlens://feature/wol?query=<MAC>` link with
+  the screen open and scrolled down brings the filled form into view; a broadcast or malformed MAC
+  leaves the field empty. History "run again" fills the MAC and sends nothing. An edited prefilled
+  MAC survives rotation and process death.
 - Earlier checks listed in the [review handoff](unreleased-review-2026-12-07.md#open-checks-and-work)
   and the December 20 and 21 handoffs are unchanged by this run.
 
 ## Only the maintainer can do
 
-- **v1.8.0:** choose the commit (Unreleased now runs through #367), then sign, confirm the
+- **v1.8.0:** choose the commit (Unreleased now runs through #368), then sign, confirm the
   certificate, tag and submit to F-Droid. See the
   [review handoff](unreleased-review-2026-12-07.md#remaining-release-steps).
 - **Wording test (L1):** 3 to 5 people, before adding more shared words.

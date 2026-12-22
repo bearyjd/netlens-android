@@ -16,7 +16,7 @@ class QueryKindConsistencyTest {
                 assertEquals("", ToolQuery.sanitize(dest.route, "192.168.1.1"), "${dest.route} sanitize")
             } else {
                 assertEquals(
-                    dest.queryKind != QueryKind.Host && dest.queryKind != QueryKind.Url,
+                    dest.queryKind == QueryKind.Cidr || dest.queryKind == QueryKind.Search,
                     ToolQuery.sanitize(dest.route, "x@evil/../?") == "x@evil/../?",
                     "${dest.route} sanitize kind",
                 )
@@ -26,7 +26,7 @@ class QueryKindConsistencyTest {
 
     @Test
     fun `routes taking no query are the expected ones`() {
-        listOf("ipinfo", "mdns", "wol").forEach {
+        listOf("ipinfo", "mdns", "speedtest").forEach {
             assertTrue(!ToolDestination.fromRoute(it)!!.acceptsQuery, it)
         }
     }

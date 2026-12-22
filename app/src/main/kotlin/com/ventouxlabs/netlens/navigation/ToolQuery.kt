@@ -21,9 +21,24 @@ object ToolQuery {
         when (ToolDestination.fromRoute(route)?.queryKind) {
             QueryKind.Host -> if (query.length <= 512) HostName.sanitize(query).orEmpty() else ""
             QueryKind.Url -> sanitizeUrl(query)
+            QueryKind.Mac -> sanitizeMac(query)
             QueryKind.Cidr, QueryKind.Search -> query
             QueryKind.None, null -> ""
         }
+
+    /** Six hex octets with one separator (`:` or `-`), as `AA:BB:CC:DD:EE:FF`. */
+    private val MAC = Regex("[0-9A-Fa-f]{2}([:-])[0-9A-Fa-f]{2}(?:\\1[0-9A-Fa-f]{2}){4}")
+
+    /**
+     * Only an address one network card can hold. The low bit of the first octet marks a group
+     * address, which covers multicast and broadcast; all-zero means "no address".
+     */
+    private fun sanitizeMac(mac: String): String {
+        if (!MAC.matches(mac)) return ""
+        val octets = mac.split(':', '-').map { it.toInt(16) }
+        if (octets.first() and 1 != 0 || octets.all { it == 0 }) return ""
+        return mac.replace('-', ':').uppercase()
+    }
 
     /**
      * Accepts `scheme://host[:port][/rest]` only when the host survives [HostName.sanitize].

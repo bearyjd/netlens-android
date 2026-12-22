@@ -190,6 +190,10 @@ fun DevicesScreen(
         onSaveDetails = viewModel::saveDetails,
         onToggleKnown = viewModel::toggleKnown,
         onDelete = viewModel::delete,
+        onNavigateToTool = { route, query ->
+            viewModel.dropUndoneDraft()
+            onNavigateToTool(route, query)
+        },
         onConfirmWatch = {
             if (isPro) {
                 viewModel.confirmWatch()
@@ -233,6 +237,7 @@ internal fun DevicesContent(
     onSaveDetails: (Long, UserDetails, DeviceDetailsEdit) -> Unit,
     onToggleKnown: (Long) -> Unit,
     onDelete: (Long) -> Unit,
+    onNavigateToTool: (String, String) -> Unit,
     onConfirmWatch: () -> Unit = {},
     onCancelWatch: () -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
@@ -248,6 +253,7 @@ internal fun DevicesContent(
             onSaveDetails = { base, edit -> onSaveDetails(selected.id, base, edit) },
             onToggleKnown = { onToggleKnown(selected.id) },
             onDelete = { onDelete(selected.id) },
+            onNavigateToTool = onNavigateToTool,
             knownTags = state.availableTags,
             draft = state.detailDraft,
             saving = state.detailSaving,

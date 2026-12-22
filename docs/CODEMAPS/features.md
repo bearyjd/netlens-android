@@ -19,7 +19,7 @@ Pro-gating: share-export buttons gated via `LocalProStatus.current`.
 | feature:traceroute | TracerouteScreen | Connectivity | yes | TracerouteHistoryDao |
 | feature:speedtest | SpeedTestScreen | Connectivity | no | SpeedTestHistoryDao |
 | feature:lanscan | LanScanScreen | Discovery | yes | LanScanHistoryDao |
-| feature:devices | DevicesScreen | Discovery | no | KnownDeviceDao, WatchedNetworkDao |
+| feature:devices | DevicesScreen | Discovery | yes (hands off to Port Scan, WoL) | KnownDeviceDao, WatchedNetworkDao |
 | feature:mdns | MdnsScreen | Discovery | no | MdnsHistoryDao |
 | feature:wifi | WifiScreen | Discovery | no | — |
 | feature:portscan | PortScanScreen | Discovery | yes | PortScanHistoryDao |
