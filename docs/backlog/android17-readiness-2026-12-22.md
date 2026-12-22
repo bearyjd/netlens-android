@@ -1,0 +1,112 @@
+# X5 Android 17 readiness spike (desk part)
+
+Scope: X5 in the [next-phase proposal](next-phase-roadmap-proposal-2026-12-17.md).
+This is the spike, not the bump. targetSdk stays 36 until the Play deadline for 37
+is published. Nothing here was run on a phone or emulator: no device was attached and
+no system image is installed on the build host. Every "device check" row is still open.
+
+## What is settled
+
+- **Permission name.** `android.permission.ACCESS_LOCAL_NETWORK` is in the API 37.0
+  and 37.1 `android.jar` and absent from API 36 (checked in the installed SDK). The
+  manifest does not declare it today, which is correct for target 36.
+- **Share grants.** Both FileProvider shares already set an explicit
+  `FLAG_GRANT_READ_URI_PERMISSION` and a `ClipData` on the inner `ACTION_SEND`:
+  `DiagnosisCsvShare.kt` and `WifiReportDialog.kt`. `ResultExporter` shares text only
+  (no URI). Nothing to change.
+- **Widget bitmap limits.** Every Glance `ImageProvider` uses a resource drawable; no
+  widget code passes a `Bitmap`. RemoteViews bitmap-memory limits do not apply.
+- **Orientation and resizability.** No activity sets `screenOrientation`,
+  `resizeableActivity` or `requestedOrientation`. The large-screen rule that ignores
+  those attributes has nothing to override. Layout quality on a tablet or a
+  desktop window is still a device check (below).
+- **CT and the TLS inspector.** `TlsInspectorImpl` uses the platform socket factory
+  and trust (the name check runs after the handshake, see the TLS learnings), and the
+  network security config sets only `cleartextTrafficPermitted="false"`. If the
+  platform enforces Certificate Transparency for the target, a certificate without
+  SCTs would fail the handshake instead of being shown. Whether 37 enforces CT by
+  default is **unverified**; check it with a target-37 build against a host with a
+  CT-less public certificate. If it does, the inspector must report "rejected by
+  Certificate Transparency" as a finding, not a connection failure.
+- **compileSdk.** App code builds at 36; Paparazzi 1.3.5 does not. See the
+  [compileSdk section](#compilesdk-35-against-targetsdk-36).
+
+## Local-network surface
+
+Every path that reaches a LAN address. At target 37, a denied permission is expected
+to look like a timeout or `EPERM`. No main-source file handles `EPERM` or `EACCES`
+today, so every row below would report a denial as "down", "closed" or "no devices".
+
+| Path | Primitive | Code | Expected under denial | Notes |
+|---|---|---|---|---|
+| LAN scan sweep | `InetAddress.isReachable` (ICMP or TCP 7) | `core/scan/.../SubnetScannerImpl.kt:36` | Every host "down" | The highest-impact false negative |
+| ARP read | `/proc/net/arp` file read | `core/scan/.../ArpTableReader.kt:41` | Probably unaffected (not a socket) | Readability already varies by release and state |
+| mDNS (scan and tool) | `NsdManager` discover/resolve | `core/scan/.../LanMdnsScannerImpl.kt`, `feature/mdns/.../MdnsScannerImpl.kt` | Unknown: system service, not an app socket | Device check |
+| SSDP | `DatagramSocket` multicast M-SEARCH | `core/scan/.../SsdpScanner.kt:53` | No replies (timeout) | |
+| NetBIOS | `DatagramSocket` unicast UDP 137 | `core/scan/.../NetBiosProber.kt:22` | No names | |
+| Port scan | TCP `Socket.connect` | `core/scan/.../PortScannerImpl.kt:48` | All "closed/filtered" | |
+| Gateway identity probe | TCP + TLS to gateway | `core/scan/.../GatewayIdentityProbe.kt:87` | No certificate key | Watch then falls back to `CouldNotVerify` |
+| Wake-on-LAN | UDP broadcast | `feature/wol/.../WolSenderImpl.kt:54` | Send fails or silently drops | L3 depends on this |
+| LAN throughput | native iperf3 sockets | `core/iperf/NativeIperf.kt` | Connect failure | Unverified whether gating covers native sockets |
+| Ping, traceroute | `ping` subprocess (ICMP datagram) | `feature/ping/.../PingerImpl.kt:41`, `feature/traceroute/.../TracerImpl.kt:153` | **Unverified**: ICMP gating not documented | Kill rule: "may be blocked", never "down" |
+| Widget latency | `ping` subprocess + TCP 53 | `widget/.../PingMeasurement.kt:14`, `WidgetRefreshWorker.kt:361` | Missing latency | Only when the target resolver/gateway is on the LAN |
+| TLS, WHOIS, HTTP, speed test | TCP to user-chosen host | `feature/tls`, `feature/whois`, `feature/speedtest` | Fails only for a LAN target | Public targets unaffected |
+
+Background: `DeviceWatchWorker` runs a lite LAN sweep from WorkManager. Desk reading of
+`WatchRunner` shows a denied sweep cannot forge an alert: an unverifiable network
+gives `CouldNotVerify` and an empty sweep adds no new devices. Whether the permission
+can be granted for background use at all is a device check.
+
+## compileSdk 35 against targetSdk 36
+
+The repo compiles against 35 and targets 36. Raising both convention plugins to
+`compileSdk = 36` (AGP 8.10.1, JDK 17, 2026-12-22) gave:
+
+- `assembleFossDebug` and `assembleGplayDebug`: pass. No source change needed.
+- Unit tests: everything except Paparazzi passes. **All 98 Paparazzi render tests
+  fail** in 13 modules with `NoSuchElementException` in
+  `Renderer.configureBuildProperties`. The same `ResultActionsRenderTest` passes
+  4 of 4 at compileSdk 35, so the bump is the cause. Paparazzi 1.3.5 is the last
+  stable release; only 2.0.0 alphas (alpha06 latest) exist.
+- Paparazzi 2.0.0-alpha06 could not be tried: its Gradle plugin needs a JVM 21 to run
+  Gradle, and CI, release and F-Droid builds pin JDK 17.
+
+So compileSdk 36 is blocked by test tooling, not by app code. Options, for the
+maintainer: (a) stay on 35 until a stable Paparazzi supports 36; (b) move the build
+JVM to 21 and adopt a 2.0 alpha, which also touches the F-Droid recipe; (c) drop the
+Paparazzi smoke tests in favour of Robolectric compose tests. Staying on 35 is safe
+while the target is 36; compileSdk must reach 37 before the target can.
+
+Separately, `:app:lintFossDebug` fails with two errors on master too (lint is not in
+the CI gate), unrelated to the bump:
+
+- `StartActivityAndCollapseDeprecated` at `PostureTileService.kt:71`: a false positive.
+  The `Intent` overload is only called below API 34, but `@Suppress("DEPRECATION")`
+  does not silence this lint ID; it needs `@SuppressLint`.
+- `CoarseFineLocation` at `app/src/main/AndroidManifest.xml:9`: lint wants
+  `ACCESS_COARSE_LOCATION` declared with FINE. Wi-Fi scan results need FINE, so this
+  is a choice for the maintainer, not a mechanical fix: adding COARSE changes the
+  runtime dialog and Play's Data safety answer.
+
+## Device matrix still to run (target-37 build)
+
+Needs a phone or emulator on Android 17 with a debug build where only `targetSdk`
+is raised to 37 (do not merge that change).
+
+| Check | Permission granted | Denied | Revoked mid-scan |
+|---|---|---|---|
+| LAN scan (sweep, ARP, mDNS, SSDP, NetBIOS) | | | |
+| Port scan to a LAN host | | | |
+| Ping and traceroute to the gateway | | | |
+| Ping to a public host (expect unaffected) | | | |
+| Wake-on-LAN broadcast | | | |
+| LAN throughput (iperf3) | | | |
+| Device Watch in background | | | |
+| Widget refresh latency | | | |
+| TLS inspector on a CT-less public cert | n/a | n/a | n/a |
+| Tablet / desktop window: every top-level screen | n/a | n/a | n/a |
+
+For each cell record the error the code sees (`EPERM`, timeout, empty result) and the
+text the user sees. That evidence decides the reachability classifier ("host down"
+against "blocked by permission"), which ships with the bump together with the
+"Local network access" state card, as the proposal says.
