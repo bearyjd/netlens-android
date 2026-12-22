@@ -17,18 +17,23 @@ Each had `build-and-test` and `release-build` green on the merged head.
 | #368 | L2, L3 | "Check ports" and "Wake" on a saved device; a MAC query for Wake-on-LAN links and History |
 
 Contributor PR #348 (MAC address typing in Wake-on-LAN printed characters in reverse order) was
-also merged, before #368, with both checks green. Its description reports a test on a device. It
-added no changelog entry, and none has been added since.
+also merged, before #368, with both checks green. Its description reports a test on a device. Its
+changelog entry and typing tests (`MacTypingTest`) came in the follow-up below.
 
 ## Port check and Wake from a device (#368)
 
 The adversarial review ran before `master` (with #348) was merged into the branch, so it did not
-cover the combined `WolScreen.kt`. CI passed on the merged head. Three minor findings are open:
+cover the combined `WolScreen.kt`. CI passed on the merged head. A follow-up PR closed the three minor findings:
 
-- No test covers the Devices-to-tools wiring in `NetLensNavHost`.
-- The unsaved-edit guard is tested only through the Custom name field.
-- "Run again" on a Wake-on-LAN History entry fills in the MAC address but not the recorded
-  broadcast address, so the default is used.
+- `SavedItemNavigationTest` covers Devices to Port Scan and Wake-on-LAN, and History to Wake-on-LAN,
+  through the real nav host.
+- The unsaved-edit guard is tested through every field.
+- "Re-run" on a Wake-on-LAN History entry also restores the recorded broadcast address. The port is
+  not recorded in History, so the form keeps the default, 9. A link cannot set the broadcast address.
+
+Older behaviour, not changed: the add and edit dialog for a saved Wake-on-LAN target has no
+broadcast or port field and saves whatever the Quick Send form holds, so editing a target's name can
+replace its broadcast address and port.
 
 Port Scan does not limit targets to the local network. L2 asked to confirm this; the policy is
 unchanged, and the new action passes the saved device's IP address and waits for a tap. L3 depends
@@ -45,7 +50,9 @@ asking. L5 (Live Update ping) has unverified eligibility and needs a device firs
   in `centerFreq1`, unlike the public `ScanResult` documentation. The rater accepts either.
 - **Channel graph:** wide networks are centred on the primary channel, so graph and card can
   disagree. Fixing it changes every width, so it is a separate task.
-- **5 GHz 173 and 177:** the existing band filter does not treat them as 5 GHz; they are not rated.
+- **5 GHz 173 and 177:** the existing band filter ends at 5850 MHz, so a network whose primary channel
+  is 173 or 177 is left out of the 5 GHz rating. Channels it covers can then be listed under "No
+  networks seen", which is misleading.
 - **Traceroute:** if a route gets shorter and a probe is lost, the destination can be listed under
   more than one hop across rounds (`withAnswers` in `MeasuringRound.kt`).
 - **Home:** no test covers the offline half of the stale-suggestion reset, or `HomeScreen` passing
@@ -59,18 +66,21 @@ asking. L5 (Live Update ping) has unverified eligibility and needs a device firs
 ## Open phone checks
 
 - **Home (#367):** the row on Wi-Fi with no scan, offline, mobile data, VPN and Ethernet; no stale
-  or flashed row after returning; large font, dark theme and TalkBack.
+  or flashed row after returning, and the row back after clearing LAN Scan History; large font, dark theme and TalkBack.
 - **Wi-Fi card (#365):** plausible channels in each band, a 320 MHz router if available, layout at
-  large font, TalkBack, and "Based on earlier results" after a failed refresh.
+  large font, TalkBack, "Based on earlier results" after a failed refresh, and whether the graph and
+  card agree for wide networks.
 - **Traceroute (#366):** that the phone's ping header can be read (IPv4 and IPv6), a changing route,
-  Stop during a long round, a passing VPN and one that answers probes itself, Copy and Share.
+  Stop, a new trace or a saved target during a long round, a passing VPN and one that answers probes
+  itself, large font, TalkBack, Copy and Share.
 - **DNS Leak (#364):** "Not tested" before the first run.
 - **Device actions (#368):** "Check ports" and "Wake" open the right screen filled in, start
   nothing, and Back returns to the same device sheet. "Wake" is hidden for a missing, multicast,
-  broadcast or all-zero MAC, and a real machine wakes after Send. The unsaved-changes hint and
+  broadcast or all-zero MAC, and a real machine wakes after Send, including one re-run from History
+  with a subnet broadcast address. The unsaved-changes hint and
   disabled buttons at large font and with TalkBack. A `netlens://feature/wol?query=<MAC>` link with
   the screen open and scrolled down brings the filled form into view; a broadcast or malformed MAC
-  leaves the field empty. History "run again" fills the MAC and sends nothing. An edited prefilled
+  leaves the field empty. History "Re-run" fills the MAC and broadcast address and sends nothing. An edited prefilled
   MAC survives rotation and process death.
 - Earlier checks listed in the [review handoff](unreleased-review-2026-12-07.md#open-checks-and-work)
   and the December 20 and 21 handoffs are unchanged by this run.

@@ -67,8 +67,8 @@ class HistoryViewModelTest {
     }
 
     @Test
-    fun `re-running a Wake-on-LAN entry hands over its MAC, never its label`() = runTest {
-        val sent = WolHistoryEntry(id = 1, timestamp = 1, mac = "AA:BB:CC:DD:EE:10", broadcastIp = "255.255.255.255")
+    fun `re-running a Wake-on-LAN entry hands over its MAC and broadcast address, never its label`() = runTest {
+        val sent = WolHistoryEntry(id = 1, timestamp = 1, mac = "AA:BB:CC:DD:EE:10", broadcastIp = "192.168.1.255")
         repo.recent.value = CombinedHistoryResults(
             wolSends = listOf(sent, sent.copy(id = 2, label = "NAS"), sent.copy(id = 3, label = "02:00:00:00:00:01")),
         )
@@ -77,6 +77,7 @@ class HistoryViewModelTest {
 
         assertEquals(3, items.size)
         assertEquals(setOf("AA:BB:CC:DD:EE:10"), items.map { it.rerunQuery }.toSet())
+        assertEquals(setOf("192.168.1.255"), items.map { it.runOptions }.toSet())
     }
 
     @Test

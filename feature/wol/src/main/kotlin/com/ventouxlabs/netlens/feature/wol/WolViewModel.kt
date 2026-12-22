@@ -29,7 +29,12 @@ class WolViewModel @Inject constructor(
     private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(WolUiState(macInput = savedState[KEY_MAC] ?: ""))
+    private val _state = MutableStateFlow(
+        WolUiState(
+            macInput = savedState[KEY_MAC] ?: "",
+            broadcastIp = savedState[KEY_BROADCAST] ?: DEFAULT_BROADCAST,
+        ),
+    )
     val state: StateFlow<WolUiState> = _state.asStateFlow()
 
     init {
@@ -53,16 +58,21 @@ class WolViewModel @Inject constructor(
      * nor a restored navigation argument overwrites what the user typed since. Same rule and reasons
      * as `PortScanViewModel.prefillHost`.
      *
+     * @param broadcastIp the address a wake in History was sent to. Without one the field goes back to
+     * the default, so a newly filled device never keeps the address of the one before it.
      * @return whether the field was filled, so the screen brings it into view only then.
      */
-    fun prefillMac(mac: String): Boolean {
-        if (savedState.get<String>(KEY_PREFILLED_FOR) == mac) return false
-        savedState[KEY_PREFILLED_FOR] = mac
+    fun prefillMac(mac: String, broadcastIp: String? = null): Boolean {
+        val source = listOfNotNull(mac, broadcastIp).joinToString("|")
+        if (savedState.get<String>(KEY_PREFILLED_FOR) == source) return false
+        savedState[KEY_PREFILLED_FOR] = source
         onMacInputChanged(mac)
+        onBroadcastIpChanged(broadcastIp ?: DEFAULT_BROADCAST)
         return true
     }
 
     fun onBroadcastIpChanged(ip: String) {
+        savedState[KEY_BROADCAST] = ip
         _state.update { it.copy(broadcastIp = ip) }
     }
 
@@ -195,7 +205,9 @@ class WolViewModel @Inject constructor(
 
     private companion object {
         const val SNACKBAR_DURATION_MS = 3_000L
+        const val DEFAULT_BROADCAST = "255.255.255.255"
         const val KEY_MAC = "mac"
+        const val KEY_BROADCAST = "broadcast"
         const val KEY_PREFILLED_FOR = "prefilledFor"
     }
 }

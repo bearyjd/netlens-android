@@ -99,6 +99,20 @@ class DeviceActionsTest {
     }
 
     @Test
+    fun anUnsavedEditInAnyFieldHoldsTheActions() {
+        render(mac = "aa:bb:cc:dd:ee:10")
+        for (label in listOf("Device type", "Operating system", "Model", "Location", "Tags", "Notes")) {
+            val field = rule.onNode(hasSetTextAction() and hasText(label))
+            field.performScrollTo().performTextReplacement("x")
+            rule.onNodeWithText("Check ports").assertIsNotEnabled()
+            rule.onNodeWithText("Wake").assertIsNotEnabled()
+
+            field.performTextReplacement("")
+            rule.onNodeWithText("Check ports").assertIsEnabled()
+        }
+    }
+
+    @Test
     fun aSaveInFlightHoldsTheActions() {
         render(mac = "aa:bb:cc:dd:ee:10", saving = true)
         rule.onNodeWithText("Check ports").assertIsNotEnabled()

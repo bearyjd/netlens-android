@@ -200,6 +200,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
     testImplementation(libs.datastore.preferences)
+    testImplementation(libs.room.runtime)
     testImplementation(libs.org.json)
     testImplementation(project(":core:data-testing"))
     testImplementation(project(":core:network-testing"))

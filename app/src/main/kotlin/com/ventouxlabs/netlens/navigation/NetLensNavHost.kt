@@ -52,7 +52,10 @@ internal fun NetLensNavHost(
         val destination = ToolDestination.fromRoute(route)
         if (destination != null) {
             val target = if (destination.acceptsQuery) {
-                "$route?query=${Uri.encode(ToolQuery.sanitize(route, query))}"
+                // Only History knows the broadcast address a wake was sent to; links never set it.
+                val broadcast = if (destination == ToolDestination.Wol && history) ToolQuery.sanitizeIpv4(options) else null
+                "$route?query=${Uri.encode(ToolQuery.sanitize(route, query))}" +
+                    broadcast?.let { "&broadcast=$it" }.orEmpty()
             } else {
                 route
             }
@@ -200,12 +203,16 @@ internal fun NetLensNavHost(
             )
         }
         composable(
-            route = ToolDestination.Wol.navPattern,
-            arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
+            route = "${ToolDestination.Wol.navPattern}&broadcast={broadcast}",
+            arguments = listOf(
+                navArgument("query") { type = NavType.StringType; defaultValue = "" },
+                navArgument("broadcast") { type = NavType.StringType; defaultValue = "" },
+            ),
         ) { entry ->
             WolScreen(
                 onBack = navController::popBackStack,
                 initialMac = entry.arguments?.getString("query")?.ifEmpty { null },
+                initialBroadcastIp = entry.arguments?.getString("broadcast")?.ifEmpty { null },
             )
         }
         composable(

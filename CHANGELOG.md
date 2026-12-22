@@ -12,10 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   device's IP address and "Wake" fills in its MAC address; nothing is scanned or
   sent until you tap the button on that screen. "Wake" appears only when the
   device has a MAC address that can be woken. Save or undo unsaved changes to
-  the device first.
+  the device first. Not yet tried on a phone.
 - Wake-on-LAN links (`netlens://feature/wol?query=<MAC>`) can fill in a MAC
   address, and running a Wake-on-LAN entry again from History now fills in its
-  MAC address. Neither sends anything until you tap Send. When a MAC address is
+  MAC address and the broadcast address it was sent to. Neither sends anything until you tap Send. When a MAC address is
   filled in this way, the Quick Send form is shown above your saved targets.
   Not yet tried on a phone.
 - Home can now suggest a first step. With no network connection it offers Connection Diagnosis; on
@@ -163,6 +163,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   outside the range do not count toward that limit.
 
 ### Fixed
+- Typing a MAC address in Wake-on-LAN no longer scrambles the order of the characters
+  ([#348](https://github.com/bearyjd/netlens-android/pull/348), thanks to @nova2moon).
 - Fixed Send to NetLens opening with an empty host when a browser included a
   link preview alongside the shared URL.
 - Fixed launcher shortcuts that appeared in the menu but targeted an invalid
