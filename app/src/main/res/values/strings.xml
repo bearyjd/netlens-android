@@ -22,7 +22,7 @@
     <string name="home_done">Done</string>
     <string name="home_start_here">Start here: %1$s</string>
     <string name="home_start_here_offline">No network connection. See what Android reports.</string>
-    <string name="home_start_here_lan_scan">No LAN scan saved. Opening it does not start a scan.</string>
+    <string name="home_start_here_lan_scan">No LAN scan in History. Opening LAN Scan does not start one.</string>
 
     <string name="latency_min">Min</string>
     <string name="latency_avg">Avg</string>

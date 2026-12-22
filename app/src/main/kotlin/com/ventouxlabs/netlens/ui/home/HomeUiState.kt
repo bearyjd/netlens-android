@@ -12,6 +12,6 @@ data class HomeUiState(
     val recentRoutes: List<String> = emptyList(),
     val searchQuery: String = "",
     val isEditingFavorites: Boolean = false,
-    /** The suggested first tool; null when there is none or not enough is known yet. */
+    /** Filled in by HomeScreen from [HomeViewModel.startHere]; null means no row. */
     val startHere: ToolDestination? = null,
 )

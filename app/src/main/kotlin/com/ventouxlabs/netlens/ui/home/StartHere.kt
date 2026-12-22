@@ -19,10 +19,10 @@ internal fun homeConnection(online: Boolean?, activeInterface: NetworkInterfaceI
         else -> HomeConnection.OtherNetwork
     }
 
-/** The one tool Home suggests opening, or null for no row. [hasSavedLanScan] is null while unread. */
-internal fun startHereTool(connection: HomeConnection, hasSavedLanScan: Boolean?): ToolDestination? =
+/** The one tool Home suggests opening, or null for no row. [hasLanScanHistory] is null while unread. */
+internal fun startHereTool(connection: HomeConnection, hasLanScanHistory: Boolean?): ToolDestination? =
     when (connection) {
         HomeConnection.Offline -> ToolDestination.Diagnosis
-        HomeConnection.Lan -> ToolDestination.LanScan.takeIf { hasSavedLanScan == false }
+        HomeConnection.Lan -> ToolDestination.LanScan.takeIf { hasLanScanHistory == false }
         HomeConnection.Unknown, HomeConnection.OtherNetwork -> null
     }

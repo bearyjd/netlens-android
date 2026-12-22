@@ -63,6 +63,7 @@ fun HomeScreen(
     latencyViewModel: LatencyMonitorViewModel = hiltViewModel(),
 ) {
     val homeState by homeViewModel.uiState.collectAsStateWithLifecycle()
+    val startHere by homeViewModel.startHere.collectAsStateWithLifecycle()
     val postureState by postureViewModel.uiState.collectAsStateWithLifecycle()
 
     // Screen-level lifecycle wiring for the latency monitor. Deliberately NOT
@@ -82,7 +83,7 @@ fun HomeScreen(
     }
 
     HomeContent(
-        state = homeState,
+        state = homeState.copy(startHere = startHere),
         postureState = postureState,
         onToolClick = { tool -> homeViewModel.recordToolUsage(tool.route); onToolClick(tool) },
         onSettingsClick = onSettingsClick,

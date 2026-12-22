@@ -24,8 +24,9 @@ class StartHereRowTest {
 
     private val opened = mutableListOf<ToolDestination>()
 
-    private fun title(tool: ToolDestination) = ApplicationProvider.getApplicationContext<Context>()
-        .getString(R.string.home_start_here, tool.label)
+    private val context get() = ApplicationProvider.getApplicationContext<Context>()
+
+    private fun title(tool: ToolDestination) = context.getString(R.string.home_start_here, tool.label)
 
     private fun show(state: HomeUiState) = rule.setContent {
         HomeContent(
@@ -47,6 +48,22 @@ class StartHereRowTest {
         rule.onNodeWithText(title(ToolDestination.LanScan)).assertIsDisplayed().performClick()
 
         assertEquals(listOf(ToolDestination.LanScan), opened)
+    }
+
+    @Test
+    fun theLanScanRowGivesOnlyTheHistoryReason() {
+        show(HomeUiState(startHere = ToolDestination.LanScan))
+
+        rule.onNodeWithText(context.getString(R.string.home_start_here_lan_scan)).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.home_start_here_offline)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theDiagnosisRowGivesOnlyTheOfflineReason() {
+        show(HomeUiState(startHere = ToolDestination.Diagnosis))
+
+        rule.onNodeWithText(context.getString(R.string.home_start_here_offline)).assertIsDisplayed()
+        rule.onNodeWithText(context.getString(R.string.home_start_here_lan_scan)).assertDoesNotExist()
     }
 
     @Test
