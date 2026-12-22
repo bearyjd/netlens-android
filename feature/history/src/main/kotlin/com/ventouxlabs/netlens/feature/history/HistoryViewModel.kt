@@ -257,6 +257,8 @@ class HistoryViewModel @Inject constructor(
                 timestamp = entry.timestamp,
                 toolFilter = ToolFilter.Wol,
                 toolRoute = "wol",
+                // The tool takes a MAC, and a label can be any text, even another device's MAC.
+                rerunQuery = entry.mac,
             )
         }
 

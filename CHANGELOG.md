@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Open Port Scan or Wake-on-LAN from a saved device. "Check ports" fills in the
+  device's IP address and "Wake" fills in its MAC address; nothing is scanned or
+  sent until you tap the button on that screen. "Wake" appears only when the
+  device has a MAC address that can be woken. Save or undo unsaved changes to
+  the device first.
+- Wake-on-LAN links (`netlens://feature/wol?query=<MAC>`) can fill in a MAC
+  address, and running a Wake-on-LAN entry again from History now fills in its
+  MAC address. Neither sends anything until you tap Send. When a MAC address is
+  filled in this way, the Quick Send form is shown above your saved targets.
 - Preview and copy Wi-Fi networks as CSV or compare two saved surveys and
   export the comparison as text or CSV. Pro users can share from the preview.
   These exports omit hardware addresses and coordinates.

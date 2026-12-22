@@ -39,6 +39,9 @@
     <string name="devices_filter_by_tag">Filter by tag</string>
     <string name="devices_filter_clear">Clear</string>
     <string name="devices_row_location">Location: %1$s</string>
+    <string name="devices_detail_check_ports">Check ports</string>
+    <string name="devices_detail_wake">Wake</string>
+    <string name="devices_detail_actions_unsaved">Save or undo your changes to use these.</string>
     <string name="devices_detail_delete">Delete device</string>
     <string name="devices_detail_save">Save</string>
     <string name="devices_detail_saving">Saving…</string>

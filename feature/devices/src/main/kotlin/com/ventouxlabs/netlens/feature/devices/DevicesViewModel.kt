@@ -304,6 +304,13 @@ class DevicesViewModel @Inject constructor(
         _selectedDeviceId.value = id
     }
 
+    /**
+     * Called when the sheet opens another tool, which it allows only with nothing unsaved. A draft
+     * still held then is one the user has undone; kept, it would refill the editor on return.
+     * The notice stays: it lists typed values that were never applied.
+     */
+    fun dropUndoneDraft() { _uiState.update { it.copy(detailDraft = null) } }
+
     fun toggleTagFilter(tag: String) {
         _activeTags.update { current ->
             val existing = current.firstOrNull { it.equals(tag, ignoreCase = true) }

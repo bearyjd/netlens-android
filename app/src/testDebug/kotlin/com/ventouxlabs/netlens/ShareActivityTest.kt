@@ -2,6 +2,7 @@ package com.ventouxlabs.netlens
 
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -9,6 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -34,5 +36,8 @@ class ShareActivityTest {
             assertNull(activity.intent.extras)
             assertNull(activity.intent.data)
         }
+        // Run after WolPrefillNavigationTest in one JVM, this test otherwise leaves later Compose
+        // tests never idle: finish whatever the activity posted before the looper is reset.
+        shadowOf(Looper.getMainLooper()).idle()
     }
 }
