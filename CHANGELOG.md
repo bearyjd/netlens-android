@@ -8,6 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Home can now suggest a first step. With no network connection it offers Connection Diagnosis; on
+  Wi-Fi or Ethernet with no LAN scan in History it offers LAN Scan. Tapping the row only opens the
+  tool and never starts a scan. Not yet tried on a phone.
+- Wi-Fi Analyzer has a channel crowding card for the selected band (Pro). It rates each 20 MHz
+  channel Light, Moderate or Heavy from the networks in the last scan, counting their signal and
+  channel width, and lists the channels where no networks were seen. It shows when the scan was
+  taken and says when it is based on earlier results. The card counts only networks the phone could
+  hear: it does not measure traffic or other interference or predict speed, and your router or
+  country may not allow every channel shown. Not yet tried on a phone.
 - Preview and copy Wi-Fi networks as CSV or compare two saved surveys and
   export the comparison as text or CSV. Pro users can share from the preview.
   These exports omit hardware addresses and coordinates.
@@ -93,13 +102,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   only from its own button, tests one host. No new service is used. Tried on one phone with a working
   network, no network, a broken Private DNS and a proxy; the VPN note, the private-address finding and
   screen-reader output are covered by tests only.
-- **Hop statistics in Traceroute.** After a trace finishes, **Measure hops** pings each hop address
-  once per round, up to 10 rounds, and shows sent, received, loss and the fastest, average and
-  slowest time per hop; Copy and Share include them. These time an echo to the router itself, not
-  the trace's own probe, and routers often ignore or rate-limit pings, so loss at one hop with none
-  further on is not loss on the path. A VPN that comes up during a round discards the trace. No
-  new service is used and hop locations still come from ipwho.is, once per address. Not yet tried on
-  a phone.
+- **Hop statistics in Traceroute.** After a trace finishes, **Measure hops** runs one measuring
+  round per tap, up to 10 rounds. Each round repeats the trace's own probe once per hop, towards the
+  address that was traced, then pings each address found so far once. It shows sent, received, loss
+  and the fastest, average and slowest time per address; Copy and Share include them. Another
+  address that answers at a hop is listed there with its own numbers instead of being merged, up to
+  3 per hop and 10 per trace. The route may have changed, several routers may share the traffic, or
+  a hop that was silent in the trace may simply have answered this time. The numbers time an echo to
+  the router itself, not the trace's own probe, and routers often ignore or rate-limit pings, so
+  loss at one hop with none further on is not loss on the path. A VPN found answering probes itself
+  before or after a round discards the trace, including any new addresses. No new service is used:
+  hop locations still come from ipwho.is, and a new public address is looked up there once per
+  trace. History keeps the trace as it was first saved. Not yet tried on a phone.
 - **More detail in DNS Lookup.** Each record type now says what the server replied: records, no
   record of that type, a name or alias target that does not exist (NXDOMAIN), an error code such as
   SERVFAIL, no response in time, or a failed query. Other records in the answer, such as the CNAME chain behind an address, are listed.
@@ -117,6 +131,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   exported text as a time when nothing was sent.
 
 ### Changed
+- The Wi-Fi Analyzer channel graph draws 320 MHz networks at their reported width instead of as
+  20 MHz. Not yet tried on a phone.
+- DNS Leak Test: the status shown before you run a check now reads "Not tested", using wording that
+  other tools can share. Not yet tried on a phone.
 - **LAN Scan and Devices ask for permissions when you use them.** Opening LAN Scan no longer shows the
   notification and location prompts. Location is asked for when you tap **Use my location**.
   Notifications are asked for when you turn on Watch in Devices, with the existing settings chip as the
