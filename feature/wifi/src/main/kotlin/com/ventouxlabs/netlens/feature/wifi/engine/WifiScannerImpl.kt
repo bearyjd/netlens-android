@@ -86,6 +86,8 @@ class WifiScannerImpl @Inject constructor(
                     level = result.level,
                     security = extractSecurity(result),
                     capabilities = result.capabilities ?: "",
+                    centerFrequency0 = result.centerFreq0,
+                    centerFrequency1 = result.centerFreq1,
                 )
             },
             capturedAtMs = captureTimeMs(
@@ -134,7 +136,8 @@ class WifiScannerImpl @Inject constructor(
                 android.net.wifi.ScanResult.CHANNEL_WIDTH_80MHZ -> 80
                 android.net.wifi.ScanResult.CHANNEL_WIDTH_160MHZ -> 160
                 android.net.wifi.ScanResult.CHANNEL_WIDTH_80MHZ_PLUS_MHZ -> 160
-                else -> 20
+                android.net.wifi.ScanResult.CHANNEL_WIDTH_320MHZ -> 320
+                else -> 0
             }
         } else {
             20
