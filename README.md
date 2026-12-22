@@ -76,7 +76,8 @@ Several have not been tried on a phone yet; the changelog says which.
   Wi-Fi or Ethernet with no scan in History. Tapping the row only opens the tool.
 - **App shortcuts:** long-press the NetLens icon to open Diagnosis, Ping, LAN Scan or Speed Test.
 - **Check connection tile:** a Quick Settings tile that shows Android's own network status without
-  sending traffic. Add it from Connection Diagnosis.
+  sending traffic. Add it from Connection Diagnosis on Android 13 or later, or from the Quick Settings
+  editor.
 - **Send to NetLens:** share a host or web address from another app, edit the host, and choose a
   diagnostic. Only the host and an explicit port are kept, and nothing starts until you tap **Run**.
 - **Host suggestions:** chips under the host field in Ping, DNS Lookup, Traceroute and TLS Inspector
@@ -107,8 +108,8 @@ private IPv4 address; the test is refused while a VPN is the default network. 64
 - **Saved → Compare** compares two snapshots of a network, and a summary shows what changed between the
   latest two saved scans of the same verified network.
 - **Alert history** lists recent detections, including when Android notifications are off.
-- **Watch** (Pro) works on phones that hide the router's hardware address, by recognising the router's
-  certificate. It says when it last checked, treats the first sweep as a quiet baseline, and sends one
+- **Watch** (Pro) also works on phones that hide the router's hardware address, if the router has a
+  self-signed certificate NetLens can recognise. It says when it last checked, treats the first sweep as a quiet baseline, and sends one
   notification per scan.
 - **Check ports** and **Wake** on a saved device open Port Scanner or Wake-on-LAN filled in. Nothing is
   scanned or sent until you start it there.
@@ -129,8 +130,8 @@ private IPv4 address; the test is refused while a VPN is the default network. 64
 - **DNS Lookup:** what the server replied for each record type; **Show details** has flags and authority
   records.
 - **TLS Inspector:** warns when the certificate is not for the name you entered.
-- **History:** **Re-run** opens the tool with the saved input. Ping, Traceroute, DNS Lookup and TLS
-  Inspector then start by themselves; Port Scanner and Wake-on-LAN wait for your tap.
+- **History:** **Re-run** opens the tool and, where it takes one, fills in the saved host, address or URL.
+  Ping, Traceroute, DNS Lookup and TLS Inspector then start by themselves; the others wait for you.
 
 ## Building
 
