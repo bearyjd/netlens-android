@@ -66,12 +66,14 @@ import com.ventouxlabs.netlens.core.ui.PermissionStatus
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.rememberPermissionGate
 import com.ventouxlabs.netlens.core.ui.R as UiR
+import com.ventouxlabs.netlens.feature.wifi.engine.ChannelRater
 import com.ventouxlabs.netlens.feature.wifi.model.ConnectedWifiInfo
 import com.ventouxlabs.netlens.feature.wifi.model.WifiBand
 import com.ventouxlabs.netlens.feature.wifi.model.WifiNetwork
 import com.ventouxlabs.netlens.feature.wifi.model.WifiTab
 import com.ventouxlabs.netlens.feature.wifi.model.WifiUiState
 import com.ventouxlabs.netlens.feature.wifi.ui.ChannelGraph
+import com.ventouxlabs.netlens.feature.wifi.ui.ChannelRatingCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -361,11 +363,32 @@ internal fun WifiContent(
                 onRetry = onRetry,
             )
         } else {
+            val rating = remember(filteredNetworks, state.selectedBand, isPro) {
+                if (isPro) ChannelRater.rate(filteredNetworks, state.selectedBand) else null
+            }
             LazyColumn(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                // Scrolls with the list: above it, the card would leave no room for the networks.
+                if (rating != null) {
+                    item(key = "channel-rating") {
+                        ChannelRatingCard(
+                            rating = rating,
+                            captured = captureTimeText(state.capturedAtMs),
+                            isEarlierResults = state.showsEarlierResults,
+                        )
+                    }
+                } else if (isPro && state.selectedBand == WifiBand.ALL && filteredNetworks.isNotEmpty()) {
+                    item(key = "channel-rating-hint") {
+                        Text(
+                            text = stringResource(R.string.wifi_rating_pick_band),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 items(
                     items = filteredNetworks,
                     key = { it.bssid },

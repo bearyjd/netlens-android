@@ -55,7 +55,7 @@ internal fun ScanStatus(state: WifiUiState, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun captureTimeText(capturedAtMs: Long?): String {
+internal fun captureTimeText(capturedAtMs: Long?): String {
     if (capturedAtMs == null) return stringResource(R.string.wifi_capture_time_unknown)
     val context = LocalContext.current
     val nowMs by produceState(System.currentTimeMillis(), capturedAtMs) {

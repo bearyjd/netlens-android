@@ -65,6 +65,27 @@ class WifiScannerImplTest {
     }
 
     @Test
+    fun reportedWidthAndCentresAreKeptAndAnUnknownWidthIsNotGuessed() = runTest(UnconfinedTestDispatcher()) {
+        shadowOf(wifiManager).setStartScanSucceeds(false)
+        shadowOf(wifiManager).setScanResults(
+            listOf(ScanResult.CHANNEL_WIDTH_40MHZ, ScanResult.CHANNEL_WIDTH_320MHZ, 99).map { width ->
+                result(ageMs = 0).apply {
+                    channelWidth = width
+                    centerFreq0 = 2447
+                    centerFreq1 = 5
+                }
+            },
+        )
+
+        WifiScannerImpl(context).scan().test {
+            val networks = awaitItem().networks
+
+            assertEquals(listOf(40, 320, 0), networks.map { it.channelWidth })
+            assertTrue(networks.all { it.centerFrequency0 == 2447 && it.centerFrequency1 == 5 })
+        }
+    }
+
+    @Test
     fun broadcastWithoutNewResultsIsNotASuccess() = runTest(UnconfinedTestDispatcher()) {
         shadowOf(wifiManager).setStartScanSucceeds(true)
 
