@@ -7,7 +7,8 @@ const val MAX_LATER_ADDRESSES_PER_TRACE = 10
 
 /**
  * An address that answered at a hop during a measuring round and is not the one the trace found
- * there. The route may have changed, or several routers may share the traffic.
+ * there. The route may have changed, several routers may share the traffic, or a hop that was silent
+ * in the trace may have answered this time.
  */
 data class LaterAddress(
     val ip: String,

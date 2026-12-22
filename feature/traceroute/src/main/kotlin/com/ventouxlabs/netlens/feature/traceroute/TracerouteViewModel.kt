@@ -35,6 +35,7 @@ import com.ventouxlabs.netlens.feature.traceroute.engine.PingFailedException
 import com.ventouxlabs.netlens.feature.traceroute.engine.Tracer
 import com.ventouxlabs.netlens.feature.traceroute.engine.addresses
 import com.ventouxlabs.netlens.feature.traceroute.engine.addressesToPing
+import com.ventouxlabs.netlens.feature.traceroute.engine.parseIpLiteral
 import com.ventouxlabs.netlens.feature.traceroute.engine.routeProbes
 import com.ventouxlabs.netlens.feature.traceroute.engine.withAnswers
 import com.ventouxlabs.netlens.feature.traceroute.engine.withSamples
@@ -45,6 +46,7 @@ import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.net.Inet6Address
 import java.util.Locale
 import javax.inject.Inject
 
@@ -202,13 +204,13 @@ class TracerouteViewModel @Inject constructor(
         val probes = routeProbes(current.hops)
         if (probes.isEmpty() && addressesToPing(current.hops).isEmpty()) return
         // The probes go to these addresses, which the name may no longer resolve to.
-        val targets = (listOf(host) + probes.map { it.target }).distinct()
+        val targets = probes.map { it.target }.distinct()
 
         _state.update { it.copy(isMeasuring = true) }
         val run = ++currentRun
         traceJob = viewModelScope.launch {
             try {
-                if (answeredByVpn(targets)) {
+                if (answeredByVpn(host, targets)) {
                     if (run == currentRun) discardForVpn()
                     return@launch
                 }
@@ -216,7 +218,7 @@ class TracerouteViewModel @Inject constructor(
                 val found = withAnswers(current.hops, answers)
                 val samples = eachLimited(addressesToPing(found)) { tracer.roundTrip(it) }
                 // A VPN that came up meanwhile answers these probes itself.
-                if (answeredByVpn(targets)) {
+                if (answeredByVpn(host, targets)) {
                     if (run == currentRun) discardForVpn()
                     return@launch
                 }
@@ -275,11 +277,20 @@ class TracerouteViewModel @Inject constructor(
         interceptionDetector.isIntercepted(host) ||
             interceptionDetector.fakesPingReplies(host, tracer::replies)
 
-    /** The same for a round, which probes several [targets]. The made-up reply test is slow, so it runs once. */
-    private suspend fun answeredByVpn(targets: List<String>): Boolean =
-        targets.any { interceptionDetector.isIntercepted(it) } ||
-            targets.firstOrNull { interceptionDetector.routesThroughVpn(it) }
-                ?.let { interceptionDetector.fakesPingReplies(it, tracer::replies) } == true
+    /**
+     * The same for a round, which probes the address literals in [targets] too. A name with rotating
+     * answers can have been traced to many addresses. The slow test connections depend only on the
+     * address family, so one carried target of each family stands for the rest, and the made-up
+     * reply test runs once.
+     */
+    private suspend fun answeredByVpn(host: String, targets: List<String>): Boolean {
+        if (interceptionDetector.isIntercepted(host)) return true
+        val carried = targets.filter { interceptionDetector.routesThroughVpn(it) }
+        if (carried.distinctBy { parseIpLiteral(it) is Inet6Address }.any { interceptionDetector.isIntercepted(it) }) {
+            return true
+        }
+        return interceptionDetector.fakesPingReplies(carried.firstOrNull() ?: host, tracer::replies)
+    }
 
     private fun discardForVpn() {
         showVpnAnswering()

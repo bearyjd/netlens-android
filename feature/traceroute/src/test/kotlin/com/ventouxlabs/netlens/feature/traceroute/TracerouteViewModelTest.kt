@@ -970,6 +970,93 @@ class TracerouteViewModelTest {
     }
 
     @Test
+    fun `a VPN that answers only for a traced address stops a round`() = runTest {
+        // The name and the first address probed are outside the VPN; only the second is inside.
+        fakeTracer.hops = listOf(
+            routerHop.copy(probedIp = "93.184.216.35"),
+            arrival.copy(probedIp = target),
+        )
+        viewModel.startTrace("example.com")
+        detector.outsideVpn = setOf("example.com", "93.184.216.35")
+        detector.intercepted = true
+
+        viewModel.measureHops()
+
+        assertTrue(fakeTracer.probes.isEmpty())
+        assertTrue(viewModel.state.value.vpnAnswering)
+    }
+
+    @Test
+    fun `a VPN that comes up mid-round and answers only for the traced address discards it`() = runTest {
+        tracedWithTarget()
+        answer(1, "203.0.113.7")
+        detector.outsideVpn = setOf("example.com")
+        fakeTracer.onProbe = { detector.intercepted = true }
+        val lookups = geolocator.lookups
+
+        viewModel.measureHops()
+
+        assertEquals(3, fakeTracer.probes.size)
+        assertTrue(viewModel.state.value.vpnAnswering)
+        assertTrue(viewModel.state.value.hops.isEmpty())
+        assertEquals(lookups, geolocator.lookups)
+    }
+
+    @Test
+    fun `the VPN test connections of a round do not grow with the traced addresses`() = runTest {
+        fakeTracer.hops = (1..30).map {
+            val probed = if (it % 2 == 0) "2001:db8::$it" else "198.51.100.$it"
+            TracerouteHop(hopNumber = it, ip = "192.0.2.$it", probedIp = probed)
+        }
+        viewModel.startTrace("example.com")
+        detector.throughVpn = true
+        detector.checkedHosts.clear()
+
+        viewModel.measureHops()
+
+        // Before and after the round: the name, and one address of each family.
+        val once = listOf("example.com", "198.51.100.1", "2001:db8::2")
+        assertEquals(once + once, detector.checkedHosts)
+        assertEquals(1, viewModel.state.value.rounds)
+    }
+
+    @Test
+    fun `no round can start while a new address is being located`() = runTest {
+        geolocator.locations = mapOf("203.0.113.7" to HopLocation(city = "Paris"))
+        tracedWithTarget()
+        answer(1, "203.0.113.7")
+        val gate = CompletableDeferred<Unit>()
+        geolocator.gate = gate
+        viewModel.measureHops()
+        assertTrue(viewModel.state.value.isBusy)
+
+        viewModel.measureHops()
+        gate.complete(Unit)
+
+        val state = viewModel.state.value
+        assertEquals(1, state.rounds)
+        assertEquals("Paris", state.hops[0].laterAddresses.single().location!!.city)
+        assertFalse(state.isBusy)
+    }
+
+    @Test
+    fun `a failed lookup keeps the round and its new address`() = runTest {
+        tracedWithTarget()
+        answer(1, "203.0.113.7")
+        geolocator.error = IllegalStateException("lookup failed")
+
+        viewModel.measureHops()
+
+        val state = viewModel.state.value
+        assertEquals(1, state.rounds)
+        val later = state.hops[0].laterAddresses.single()
+        assertEquals("203.0.113.7", later.ip)
+        assertNull(later.location)
+        assertFalse(state.isBusy)
+        assertFalse(state.isGeoLoading)
+    }
+
+    @Test
     fun `a round ended while the route is probed writes nothing`() = runTest {
         val endings = listOf<() -> Unit>(
             { viewModel.stopTrace() },
@@ -1112,11 +1199,13 @@ private class FakeHopGeolocator : HopGeolocator {
     val asked = mutableListOf<List<String?>>()
     var gate: CompletableDeferred<Unit>? = null
     var locations: Map<String, HopLocation> = emptyMap()
+    var error: Exception? = null
 
     override suspend fun lookupAll(ips: List<String?>): Map<String, HopLocation> {
         lookups++
         asked += ips
         gate?.await()
+        error?.let { throw it }
         return locations
     }
 }

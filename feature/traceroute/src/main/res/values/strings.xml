@@ -34,7 +34,7 @@
     <string name="traceroute_button_measure">Measure hops</string>
     <string name="traceroute_measure_progress">Round %1$d of %2$d. Probing the route, then pinging each address…</string>
     <string name="traceroute_measure_rounds">Round %1$d of %2$d done. Tap again for another.</string>
-    <string name="traceroute_measure_note">Each round repeats the trace’s probe once per hop, then pings each address found so far. Another address that answers at a hop is listed there with its own numbers, up to %1$d per hop and %2$d per trace: the route changed, or several routers share the traffic. If it is public, its location is looked up like the others. The numbers time an echo to that router, not the trace’s probe. Routers often ignore or rate-limit pings, so loss at one hop with none further on is not loss on the path.</string>
+    <string name="traceroute_measure_note">Each round repeats the trace’s probe once per hop, then pings each address found so far. Another address that answers at a hop is listed there with its own numbers, up to %1$d per hop and %2$d per trace. The route may have changed, or several routers may share the traffic; a hop that was silent in the trace may simply have answered this time. If the address is public, its location is looked up like the others. The numbers time an echo to that router, not the trace’s probe. Routers often ignore or rate-limit pings, so loss at one hop with none further on is not loss on the path.</string>
     <string name="traceroute_hop_stats">Sent %1$d · received %2$d · loss %3$d%%</string>
     <string name="traceroute_hop_stats_times">min %1$s · avg %2$s · max %3$s ms</string>
     <string name="traceroute_hop_stats_no_reply">No reply</string>
