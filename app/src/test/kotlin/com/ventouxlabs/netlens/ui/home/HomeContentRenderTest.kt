@@ -2,6 +2,7 @@ package com.ventouxlabs.netlens.ui.home
 
 import app.cash.paparazzi.Paparazzi
 import com.ventouxlabs.netlens.feature.posture.model.PostureUiState
+import com.ventouxlabs.netlens.navigation.ToolDestination
 import org.junit.Rule
 import org.junit.Test
 
@@ -37,6 +38,12 @@ class HomeContentRenderTest {
                 recentRoutes = listOf("traceroute", "portscan"),
             ),
         )
+    }
+
+    @Test
+    fun `the start here row renders for each suggestion`() {
+        render(HomeUiState(startHere = ToolDestination.Diagnosis))
+        render(HomeUiState(startHere = ToolDestination.LanScan))
     }
 
     @Test
