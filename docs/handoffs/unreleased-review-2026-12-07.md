@@ -6,6 +6,10 @@ and dated the [changelog](../../CHANGELOG.md#180---2026-12-14) section.
 
 ## Before tagging: choose the commit
 
+**Update, December 22, 2026:** the 1.8.0 notes now cover everything on master, the first choice in the
+table below. Merging that change records the choice. The date in the changelog heading should match the
+day the tag is made.
+
 These merged to master after #277:
 
 | PR | Change | Changelog |
