@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.tile
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -56,6 +57,8 @@ class PostureTileService : TileService() {
         tile.updateTile()
     }
 
+    // The Intent overload only runs below API 34, where it still works; lint flags it regardless.
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     @Suppress("DEPRECATION")
     override fun onClick() {
         super.onClick()
