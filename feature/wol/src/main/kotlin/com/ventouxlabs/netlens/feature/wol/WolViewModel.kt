@@ -52,11 +52,14 @@ class WolViewModel @Inject constructor(
      * Applied once per distinct value, and that record is saved state, so neither a recreated screen
      * nor a restored navigation argument overwrites what the user typed since. Same rule and reasons
      * as `PortScanViewModel.prefillHost`.
+     *
+     * @return whether the field was filled, so the screen brings it into view only then.
      */
-    fun prefillMac(mac: String) {
-        if (savedState.get<String>(KEY_PREFILLED_FOR) == mac) return
+    fun prefillMac(mac: String): Boolean {
+        if (savedState.get<String>(KEY_PREFILLED_FOR) == mac) return false
         savedState[KEY_PREFILLED_FOR] = mac
         onMacInputChanged(mac)
+        return true
     }
 
     fun onBroadcastIpChanged(ip: String) {

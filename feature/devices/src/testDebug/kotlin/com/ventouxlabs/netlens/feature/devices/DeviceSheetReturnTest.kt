@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -97,6 +98,8 @@ class DeviceSheetReturnTest {
         rule.runOnIdle { onDevices = true }
 
         nameField("Stored").assertExists()
+        // The only record left of the text the refused save did not apply.
+        rule.onNodeWithText("You typed:", substring = true).assertTextContains("mine", substring = true)
         rule.onNodeWithText("Check ports").assertIsEnabled()
         assertEquals(UserDetails(customName = "Stored", notes = "newer notes"), known.byId(7)?.userDetails())
     }

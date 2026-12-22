@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -63,8 +64,10 @@ fun WolScreen(
     initialMac: String? = null,
     viewModel: WolViewModel = hiltViewModel(),
 ) {
+    val listState = rememberLazyListState()
     LaunchedEffect(initialMac) {
-        if (initialMac != null) viewModel.prefillMac(initialMac)
+        // A MAC can also arrive by link while this screen is open and scrolled down.
+        if (initialMac != null && viewModel.prefillMac(initialMac)) listState.scrollToItem(0)
     }
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -137,6 +140,7 @@ fun WolScreen(
         }
 
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)

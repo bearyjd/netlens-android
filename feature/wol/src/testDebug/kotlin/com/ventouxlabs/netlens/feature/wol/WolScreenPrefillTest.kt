@@ -1,13 +1,18 @@
 package com.ventouxlabs.netlens.feature.wol
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.lifecycle.SavedStateHandle
 import com.ventouxlabs.netlens.core.data.model.WolTarget
 import com.ventouxlabs.netlens.feature.wol.dao.FakeWolHistoryDao
@@ -32,6 +37,8 @@ class WolScreenPrefillTest {
     private val sender = FakeWolSender()
     private val targets = FakeWolTargetDao()
 
+    private var mac by mutableStateOf<String?>(null)
+
     private fun render(initialMac: String?, savedTargets: Int = 0) {
         runBlocking {
             repeat(savedTargets) {
@@ -41,7 +48,8 @@ class WolScreenPrefillTest {
             }
         }
         val viewModel = WolViewModel(sender, targets, FakeWolHistoryDao(), SavedStateHandle())
-        rule.setContent { WolScreen(initialMac = initialMac, viewModel = viewModel) }
+        mac = initialMac
+        rule.setContent { WolScreen(initialMac = mac, viewModel = viewModel) }
     }
 
     @Test
@@ -59,6 +67,18 @@ class WolScreenPrefillTest {
         render(MAC, savedTargets = 9)
         rule.onNode(hasSetTextAction() and hasText(MAC)).assertIsDisplayed()
         rule.onNodeWithText("Send Magic Packet").assertIsDisplayed()
+    }
+
+    @Test
+    fun aMacArrivingWhileTheListIsScrolledBringsTheFormIntoView() {
+        render(initialMac = null, savedTargets = 9)
+        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+
+        rule.runOnIdle { mac = MAC }
+
+        rule.onNode(hasSetTextAction() and hasText(MAC)).assertIsDisplayed()
+        rule.onNodeWithText("Send Magic Packet").assertIsDisplayed()
+        rule.runOnIdle { assertNull(sender.lastMac) }
     }
 
     @Test

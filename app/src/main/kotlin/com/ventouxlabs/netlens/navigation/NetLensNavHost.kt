@@ -154,7 +154,7 @@ internal fun NetLensNavHost(
             DevicesScreen(
                 onBack = navController::popBackStack,
                 initialQuery = entry.arguments?.getString("query")?.ifEmpty { null },
-                onNavigateToTool = navigateToTool,
+                onNavigateToTool = { route, query -> navigate(route, query, prefillOnly = true) },
             )
         }
         composable(
