@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.traceroute.engine
 
+import java.net.Inet4Address
 import java.net.InetAddress
 
 // No leading zeros: a platform parser may not accept them, and would then look the text up as a name.
@@ -37,10 +38,16 @@ internal fun parseIpLiteral(
 }
 
 /**
- * True for an IPv6 literal in fe80::/10. Such a hop's address is only meaningful with the
- * interface it was heard on, which the trace does not keep, so pinging it by itself cannot work.
+ * Whether [text] is an address that may be pinged by itself. Loopback and unspecified addresses are
+ * this phone, multicast and broadcast are many devices, and a link-local address only means
+ * something with the interface it was heard on, which the trace does not keep.
  */
-internal fun isLinkLocalIpv6(text: String): Boolean {
-    val parsed = parseIpLiteral(text.substringBefore('%')) ?: return false
-    return parsed is java.net.Inet6Address && parsed.isLinkLocalAddress
+internal fun isPingable(text: String): Boolean {
+    val address = parseIpLiteral(text) ?: return false
+    return !address.isAnyLocalAddress && !address.isLoopbackAddress && !address.isMulticastAddress &&
+        !address.isLinkLocalAddress && !isBroadcast(address)
 }
+
+/** Compares the bytes, so "::ffff:255.255.255.255", which parses to the IPv4 address, counts too. */
+private fun isBroadcast(address: InetAddress): Boolean =
+    address is Inet4Address && address.address.all { it == 0xFF.toByte() }
