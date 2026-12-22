@@ -80,9 +80,10 @@ while the target is 36; compileSdk must reach 37 before the target can.
 Separately, `:app:lintFossDebug` fails with two errors on master too (lint is not in
 the CI gate), unrelated to the bump:
 
-- `StartActivityAndCollapseDeprecated` at `PostureTileService.kt:71`: a false positive.
-  The `Intent` overload is only called below API 34, but `@Suppress("DEPRECATION")`
-  does not silence this lint ID; it needs `@SuppressLint`.
+- `StartActivityAndCollapseDeprecated` in `PostureTileService.onClick`: a false
+  positive. The `Intent` overload is only called below API 34, but
+  `@Suppress("DEPRECATION")` does not silence this lint ID. Fixed on this branch with
+  `@SuppressLint`; lint now reports only the next error.
 - `CoarseFineLocation` at `app/src/main/AndroidManifest.xml:9`: lint wants
   `ACCESS_COARSE_LOCATION` declared with FINE. Wi-Fi scan results need FINE, so this
   is a choice for the maintainer, not a mechanical fix: adding COARSE changes the
