@@ -2,6 +2,7 @@ package com.ventouxlabs.netlens.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ventouxlabs.netlens.core.data.dao.LanScanHistoryDao
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceProvider
 import com.ventouxlabs.netlens.core.network.NetworkMonitor
@@ -12,7 +13,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -22,6 +25,7 @@ class HomeViewModel @Inject constructor(
     networkMonitor: NetworkMonitor,
     private val networkInterfaceProvider: NetworkInterfaceProvider,
     private val userPreferencesRepository: UserPreferencesRepository,
+    lanScanHistoryDao: LanScanHistoryDao,
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -32,7 +36,8 @@ class HomeViewModel @Inject constructor(
         networkMonitor.vpnState,
         userPreferencesRepository.favoriteToolRoutes,
         userPreferencesRepository.recentToolRoutes,
-    ) { online, vpn, favorites, recents ->
+        lanScanHistoryDao.getRecent(1).map { it.isNotEmpty() }.distinctUntilChanged(),
+    ) { online, vpn, favorites, recents, hasSavedLanScan ->
         val iface = if (online) networkInterfaceProvider.getActiveNetworkInterface() else null
         HomeUiState(
             isConnected = online,
@@ -42,6 +47,7 @@ class HomeViewModel @Inject constructor(
             gatewayIp = iface?.gateway,
             favoriteRoutes = favorites,
             recentRoutes = recents,
+            startHere = startHereTool(homeConnection(online, iface), hasSavedLanScan),
         )
     }.combine(_searchQuery) { state, query ->
         state.copy(searchQuery = query)

@@ -48,6 +48,7 @@ import com.ventouxlabs.netlens.ui.components.ToolChip
 import com.ventouxlabs.netlens.ui.components.ToolGridCard
 import com.ventouxlabs.netlens.ui.home.dashboard.MetricsRow
 import com.ventouxlabs.netlens.ui.home.dashboard.PostureHeroCard
+import com.ventouxlabs.netlens.ui.home.dashboard.StartHereRow
 import com.ventouxlabs.netlens.ui.home.latency.LatencyDetailCard
 import com.ventouxlabs.netlens.ui.home.latency.LatencyMonitorViewModel
 
@@ -166,6 +167,13 @@ internal fun HomeContent(
                     onClick = { onToolClick(ToolDestination.Posture) },
                     onRetry = onPostureRetry,
                 )
+            }
+
+            val startHere = state.startHere
+            if (startHere != null && !isSearching) {
+                item(key = "start_here", span = { GridItemSpan(maxLineSpan) }) {
+                    StartHereRow(tool = startHere, onClick = { onToolClick(startHere) })
+                }
             }
 
             item(key = "metrics_row", span = { GridItemSpan(maxLineSpan) }) {
