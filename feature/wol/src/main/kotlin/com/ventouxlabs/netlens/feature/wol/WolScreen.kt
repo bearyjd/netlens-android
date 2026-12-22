@@ -48,7 +48,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -303,14 +307,12 @@ private fun ManualSendSection(
 ) {
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            OutlinedTextField(
+            MacAddressTextField(
                 value = macInput,
                 onValueChange = onMacChanged,
-                label = { Text(stringResource(R.string.wol_label_mac_address)) },
-                placeholder = { Text(stringResource(R.string.wol_placeholder_mac)) },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
             )
+
             Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
@@ -368,13 +370,10 @@ private fun AddTargetDialog(
                     singleLine = true,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                OutlinedTextField(
+                MacAddressTextField(
                     value = mac,
                     onValueChange = onMacChanged,
-                    label = { Text(stringResource(R.string.wol_label_mac_address)) },
-                    placeholder = { Text(stringResource(R.string.wol_placeholder_mac)) },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
                 )
             }
         },
@@ -391,5 +390,45 @@ private fun AddTargetDialog(
                 Text(stringResource(R.string.wol_button_cancel))
             }
         },
+    )
+}
+
+private fun sanitizeMacHex(input: String): String =
+    input.filter { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+        .uppercase()
+        .take(12)
+
+private val MacAddressVisualTransformation = VisualTransformation { text ->
+    val raw = text.text.take(12)
+    val formatted = raw.chunked(2).joinToString(":")
+    val offsetMapping = object : OffsetMapping {
+        override fun originalToTransformed(offset: Int): Int {
+            val clamped = offset.coerceIn(0, raw.length)
+            return if (clamped <= 0) 0 else clamped + (clamped - 1) / 2
+        }
+
+        override fun transformedToOriginal(offset: Int): Int {
+            val clamped = offset.coerceIn(0, formatted.length)
+            return if (clamped <= 0) 0 else (clamped - clamped / 3).coerceIn(0, raw.length)
+        }
+    }
+    TransformedText(AnnotatedString(formatted), offsetMapping)
+}
+
+@Composable
+private fun MacAddressTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val rawValue = sanitizeMacHex(value)
+    OutlinedTextField(
+        value = rawValue,
+        onValueChange = { input -> onValueChange(sanitizeMacHex(input)) },
+        visualTransformation = MacAddressVisualTransformation,
+        label = { Text(stringResource(R.string.wol_label_mac_address)) },
+        placeholder = { Text(stringResource(R.string.wol_placeholder_mac)) },
+        modifier = modifier,
+        singleLine = true,
     )
 }
