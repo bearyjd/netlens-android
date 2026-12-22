@@ -3,6 +3,7 @@ package com.ventouxlabs.netlens
 import android.content.Context
 import android.content.Intent
 import android.os.Looper
+import androidx.core.os.bundleOf
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -16,6 +17,21 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class ShareActivityTest {
+    @Test
+    fun navigationNeverReceivesTheMainActivitysSenderExtras() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val crafted = Intent(context, MainActivity::class.java)
+            .putExtra("android-support-nav:controller:deepLinkIds", intArrayOf(1))
+            .putExtra("android-support-nav:controller:deepLinkExtras", bundleOf("broadcast" to "203.0.113.5"))
+        Robolectric.buildActivity(MainActivity::class.java, crafted).use { controller ->
+            val activity = controller.create().get()
+            assertNull(activity.intent.extras)
+            controller.newIntent(crafted)
+            assertNull(activity.intent.extras)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+    }
+
     @Test
     fun onlyPlainTextResolvesAndNavigationNeverReceivesSenderExtras() {
         val context = ApplicationProvider.getApplicationContext<Context>()

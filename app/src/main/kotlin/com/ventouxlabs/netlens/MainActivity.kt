@@ -34,6 +34,9 @@ class MainActivity : ComponentActivity() {
         // A recreated activity restores its own screens, and re-following the launch link would
         // overwrite what was typed there since.
         if (savedInstanceState == null) pendingRoute = intent?.resolveDeepLinkRoute()
+        // Navigation reads the activity intent too, and would take any screen and arguments another app
+        // puts in its extras. Only the vetted route above may come from a sender.
+        setIntent(Intent())
         setContent {
             val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
             CompositionLocalProvider(LocalProStatus provides proStatus) {
@@ -49,7 +52,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        setIntent(intent)
+        setIntent(Intent())
         pendingRoute = intent.resolveDeepLinkRoute()
     }
 }
