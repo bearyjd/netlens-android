@@ -89,6 +89,40 @@ the CI gate), unrelated to the bump:
   is a choice for the maintainer, not a mechanical fix: adding COARSE changes the
   runtime dialog and Play's Data safety answer.
 
+## Device results so far (2026-12-22, Pixel 8 Pro, Android 17 / API 37.2)
+
+Build `CP4A.261205.008.B2`, target-37 FOSS debug build (`com.ventouxlabs.netlens.debug`,
+versionCode 28), phone on Wi-Fi 192.168.1.0/24, gateway 192.168.1.1.
+
+**The permission.** `ACCESS_LOCAL_NETWORK` is `prot=dangerous`, so it is a runtime
+permission. It belongs to the same group list as `ACCESS_FINE_LOCATION`. A fresh install
+starts with it **not granted**. `pm grant` and `pm revoke` both work, and the change
+applies within 5 s without restarting the process.
+
+**Socket level.** Probes ran as the app's UID with `run-as` and toybox `nc`/`ping`.
+The app was temporarily added to the power-save allowlist, because a never-launched app
+is blocked from all network (`APP_STANDBY|APP_BACKGROUND`). Without that the probe
+fails even for public hosts, and the result means nothing.
+
+| Probe | Granted | Denied |
+|---|---|---|
+| TCP connect to the gateway :80 / :443 | connects | **timeout**, no errno |
+| TCP connect to the gateway :53 | connects | connects (DNS looks exempt) |
+| ICMP echo to the gateway | reply | **`sendmsg` EPERM**, fails fast |
+| TCP 1.1.1.1:443, ICMP 1.1.1.1 | works | works (public traffic unaffected) |
+| UDP send to 239.255.255.250:1900 / 224.0.0.251:5353 | EPERM | EPERM (toybox nc can't join a group, so this is inconclusive) |
+| UDP broadcast to .255:9 | EACCES | EACCES (nc doesn't set SO_BROADCAST, so this is inconclusive) |
+
+What this means for the classifier: a denied TCP probe can't be told apart from a host
+that is down or filtered, because it returns no errno. A denied ICMP probe can, because
+it returns EPERM. So the "blocked by permission" state has to come from
+`checkSelfPermission`, not from socket errors. One granted run once returned EPERM for
+the gateway ping while TCP worked. Three later grant/revoke cycles never repeated it.
+
+**Not yet run:** every in-app path in the table below. They need the phone unlocked
+with the app in the foreground. That includes revoking mid-scan, which on a real app
+process is expected to kill the process, as revoking any runtime permission does.
+
 ## Device matrix still to run (target-37 build)
 
 Needs a phone or emulator on Android 17 with a debug build where only `targetSdk`
