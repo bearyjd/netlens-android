@@ -51,16 +51,16 @@ kept until you delete them there or uninstall the app.
 
 Exports may include details from the selected result. The Connection Diagnosis
 report (from version 1.8.0) includes only the previewed check results and omits
-Wi-Fi names and IP addresses. Its CSV option (after version 1.8.0) carries the
+Wi-Fi names and IP addresses. Its CSV option carries the
 same results; sharing it first writes the previewed text to a file in the app's
 private cache so the app you choose can read it. Closing the preview writes no
 file. Shared files stay in the cache until you clear it, Android reclaims the
-space, or you uninstall the app. After version 1.7.0, the Wi-Fi network list and
+space, or you uninstall the app. From version 1.8.0, the Wi-Fi network list and
 Wi-Fi survey comparison can be exported too. These include Wi-Fi network names or
 the spot names you typed, but no hardware addresses or coordinates; shared CSV
 files are kept in the cache in the same way.
 
-After version 1.7.0, two features take text from outside the app. **Paste** reads
+From version 1.8.0, two features take text from outside the app. **Paste** reads
 the clipboard only when you tap it, and fills in the host. **Send to NetLens**
 receives text you share from another app and keeps only the host and port. Neither
 starts a request until you do, and the original text is not saved.
@@ -106,13 +106,13 @@ settings), it also fetches your public IP from ipinfo.io. DNS Lookup uses
   by themselves when the tool opens.
 
 Some tools check for a VPN that answers probes itself by connecting over TCP to
-addresses reserved for documentation, which no device holds. After version 1.7.0,
+addresses reserved for documentation, which no device holds. From version 1.8.0,
 when your target's traffic goes into a VPN, Ping may also ping `198.51.100.254`
 and `203.0.113.254` for the same reason, when a run starts, again before it is
-saved, and periodically during a continuous run. Traceroute does the same after
-version 1.8.0, before a trace starts and again when it has finished.
+saved, and periodically during a continuous run. Traceroute does the same,
+before a trace starts and again when it has finished.
 
-Watching a network in Devices (after version 1.7.0) may open one secure
+Watching a network in Devices (from version 1.8.0) may open one secure
 connection to your own router, on your local network, when Android hides the
 router's hardware address. NetLens reads only the router's certificate, to
 recognise the network, and sends no other data. This happens when you turn on

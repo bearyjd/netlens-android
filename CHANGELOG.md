@@ -7,7 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-22
+
 ### Added
+- **LAN Throughput.** Measure TCP throughput to an iperf3 server on your own Wi-Fi network, upload or
+  download, for 5 to 30 seconds. Targets must be private (RFC 1918) addresses on the connected Wi-Fi
+  subnet; the test is refused while a VPN is the default network and cannot be started from a link.
+  Finished runs are saved to History. Not available on 32-bit devices. Uses iperf 3.22.1; its license
+  notices are under **Settings → About → Open-source notices**.
+- **Saved LAN scan comparison.** Saved scans record the network and whether the scan reported a
+  problem. In **LAN Scan → Saved**, compare two matching snapshots; weak network matches require
+  confirmation and snapshots without a usable network record cannot be compared. Results distinguish
+  address changes from tentative address matches and never treat “not seen” as a departure.
+- **Device alert history.** Review up to 200 new-device and identity-conflict alerts under
+  **Devices → Alert history**, even when Android notifications are off. Tap an alert to open its
+  device. Alerts follow merged devices and are removed when the corresponding device is deleted.
+- **Smart LAN subnet suggestion.** Swipe or tap the suggested Wi-Fi or Ethernet subnet to fill the
+  range and scan. NetLens does not overwrite a manual range or start from a stale suggestion.
+- **Connection Diagnosis.** Check the app's default network, VPN context, Android validation, and
+  sign-in portal state without sending probes. An optional check discloses `www.google.com:443` and
+  reports DNS and TLS separately. Preview the exact text before copying or sharing a report;
+  reports exclude Wi-Fi names and IP addresses.
+- **Wi-Fi survey comparison.** In **WiFi Analyzer → Coverage**, compare signal readings at
+  uniquely named spots across two saved surveys. Survey rows mark different access points between
+  adjacent captures; they do not claim to track every roam.
+- **Saved TLS targets.** Save the host and port of a successful inspection under a name, then open it
+  from the TLS Inspector toolbar to fill in both fields. Nothing runs until you tap Inspect. Saved
+  targets are kept when History is cleared or old entries are removed.
+- **Saved Traceroute targets.** Save the host of a finished trace under a name, then open it from the
+  Traceroute toolbar to fill in the field. Nothing runs until you tap Trace. Saved targets are kept
+  when History is cleared or old entries are removed.
 - Open Port Scan or Wake-on-LAN from a saved device. "Check ports" fills in the
   device's IP address and "Wake" fills in its MAC address; nothing is scanned or
   sent until you tap the button on that screen. "Wake" appears only when the
@@ -163,6 +192,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   outside the range do not count toward that limit.
 
 ### Fixed
+- A LAN scan opened in History lists device addresses instead of fragments of the stored data.
+- LAN scan and Wi-Fi survey comparisons keep their selections when the screen is recreated.
 - Typing a MAC address in Wake-on-LAN no longer scrambles the order of the characters
   ([#348](https://github.com/bearyjd/netlens-android/pull/348), thanks to @nova2moon).
 - Fixed Send to NetLens opening with an empty host when a browser included a
@@ -243,41 +274,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   through a VPN, it also pings two reserved addresses that no device can hold. If both reply, no
   trace is shown or saved. Under a VPN that does not answer them, the trace starts a few seconds
   later than before. None of these Traceroute changes has been tried on a phone.
-
-## [1.8.0] - 2026-12-14
-
-### Added
-- **LAN Throughput.** Measure TCP throughput to an iperf3 server on your own Wi-Fi network, upload or
-  download, for 5 to 30 seconds. Targets must be private (RFC 1918) addresses on the connected Wi-Fi
-  subnet; the test is refused while a VPN is the default network and cannot be started from a link.
-  Finished runs are saved to History. Not available on 32-bit devices. Uses iperf 3.22.1; its license
-  notices are under **Settings → About → Open-source notices**.
-- **Saved LAN scan comparison.** Saved scans record the network and whether the scan reported a
-  problem. In **LAN Scan → Saved**, compare two matching snapshots; weak network matches require
-  confirmation and snapshots without a usable network record cannot be compared. Results distinguish
-  address changes from tentative address matches and never treat “not seen” as a departure.
-- **Device alert history.** Review up to 200 new-device and identity-conflict alerts under
-  **Devices → Alert history**, even when Android notifications are off. Tap an alert to open its
-  device. Alerts follow merged devices and are removed when the corresponding device is deleted.
-- **Smart LAN subnet suggestion.** Swipe or tap the suggested Wi-Fi or Ethernet subnet to fill the
-  range and scan. NetLens does not overwrite a manual range or start from a stale suggestion.
-- **Connection Diagnosis.** Check the app's default network, VPN context, Android validation, and
-  sign-in portal state without sending probes. An optional check discloses `www.google.com:443` and
-  reports DNS and TLS separately. Preview the exact text before copying or sharing a report;
-  reports exclude Wi-Fi names and IP addresses.
-- **Wi-Fi survey comparison.** In **WiFi Analyzer → Coverage**, compare signal readings at
-  uniquely named spots across two saved surveys. Survey rows mark different access points between
-  adjacent captures; they do not claim to track every roam.
-- **Saved TLS targets.** Save the host and port of a successful inspection under a name, then open it
-  from the TLS Inspector toolbar to fill in both fields. Nothing runs until you tap Inspect. Saved
-  targets are kept when History is cleared or old entries are removed.
-- **Saved Traceroute targets.** Save the host of a finished trace under a name, then open it from the
-  Traceroute toolbar to fill in the field. Nothing runs until you tap Trace. Saved targets are kept
-  when History is cleared or old entries are removed.
-
-### Fixed
-- A LAN scan opened in History lists device addresses instead of fragments of the stored data.
-- LAN scan and Wi-Fi survey comparisons keep their selections when the screen is recreated.
 
 ## [1.7.0] - 2026-12-05
 
@@ -681,7 +677,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - AGP 8.7.3 NPE resolved by upgrading to Gradle 8.14 / AGP 8.9.0
 - Widget security vulnerabilities closed
 
-[Unreleased]: https://github.com/bearyjd/netlens-android/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/bearyjd/netlens-android/compare/v1.8.0...HEAD
+[1.8.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.8.0
 [1.7.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.7.0
 [1.6.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.6.0
 [1.5.1]: https://github.com/bearyjd/netlens-android/releases/tag/v1.5.1
