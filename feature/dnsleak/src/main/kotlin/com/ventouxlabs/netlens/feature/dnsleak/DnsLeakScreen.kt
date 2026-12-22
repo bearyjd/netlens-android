@@ -43,6 +43,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.R as UiR
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.feature.dnsleak.model.DnsLeakResult
 import com.ventouxlabs.netlens.feature.dnsleak.model.DnsLeakUiState
@@ -97,7 +98,7 @@ fun DnsLeakScreen(
 }
 
 @Composable
-private fun DnsLeakContent(
+internal fun DnsLeakContent(
     state: DnsLeakUiState,
     onRunTest: () -> Unit,
     modifier: Modifier = Modifier,
@@ -205,7 +206,7 @@ private fun StatusCard(state: DnsLeakUiState) {
         else -> StatusCardData(
             icon = Icons.Default.Shield,
             iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
-            title = stringResource(R.string.dnsleak_status_not_tested),
+            title = stringResource(UiR.string.result_not_tested),
             detail = stringResource(R.string.dnsleak_status_not_tested_detail),
         )
     }
