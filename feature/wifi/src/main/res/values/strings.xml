@@ -14,6 +14,24 @@
     <string name="wifi_signal_label">Signal</string>
     <string name="wifi_ip_label">IP</string>
     <string name="wifi_channel_graph_title">Channel Map</string>
+    <string name="wifi_rating_title">Channel crowding, %1$s</string>
+    <string name="wifi_rating_pick_band">Pick a band to see how crowded its channels are.</string>
+    <string name="wifi_rating_earlier">Based on earlier results</string>
+    <string name="wifi_rating_channel">Ch %1$d</string>
+    <string name="wifi_rating_light">Light</string>
+    <string name="wifi_rating_moderate">Moderate</string>
+    <string name="wifi_rating_heavy">Heavy</string>
+    <plurals name="wifi_rating_networks">
+        <item quantity="one">%1$d network</item>
+        <item quantity="other">%1$d networks</item>
+    </plurals>
+    <string name="wifi_rating_cell_description">Channel %1$d: %2$s crowding, %3$s</string>
+    <string name="wifi_rating_none_seen">No networks seen on these channels:</string>
+    <plurals name="wifi_rating_partial">
+        <item quantity="one">%1$d network did not report its full channel range. Only its main 20 MHz channel is counted.</item>
+        <item quantity="other">%1$d networks did not report their full channel range. Only their main 20 MHz channels are counted.</item>
+    </plurals>
+    <string name="wifi_rating_limits">Each rating covers one 20 MHz channel and counts only networks this phone could hear, including any of yours. It does not measure traffic or other interference, or predict speed. Your router or country may not allow every channel shown.</string>
     <string name="wifi_networks_title">Networks</string>
     <string name="wifi_no_networks">No networks found</string>
     <string name="wifi_no_networks_on_band">No networks on this band</string>

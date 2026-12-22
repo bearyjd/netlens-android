@@ -98,8 +98,11 @@ class TracerImplTest {
         val commands = mutableListOf<List<String>>()
         val tracer = recordingTracer(commands)
 
-        listOf("127.0.0.1", "127.1.2.3", "0.0.0.0", "224.0.0.1", "239.255.255.250", "255.255.255.255", "::ffff:255.255.255.255", "::1", "::", "ff02::1")
-            .forEach { assertNull(tracer.roundTrip(it), it) }
+        listOf("127.0.0.1", "127.1.2.3", "0.0.0.0", "224.0.0.1", "239.255.255.250", "255.255.255.255", "::ffff:255.255.255.255", "::1", "::", "ff02::1", "169.254.1.1", "fe80::1")
+            .forEach {
+                assertNull(tracer.roundTrip(it), it)
+                assertNull(tracer.probe(it, ttl = 3), it)
+            }
 
         assertTrue(commands.isEmpty(), commands.toString())
     }
@@ -121,7 +124,10 @@ class TracerImplTest {
         val commands = mutableListOf<List<String>>()
         val tracer = recordingTracer(commands)
 
-        listOf("-f", "1.2.3.4\n-c 99", "example.com", "").forEach { assertNull(tracer.roundTrip(it), it) }
+        listOf("-f", "1.2.3.4\n-c 99", "example.com", "").forEach {
+            assertNull(tracer.roundTrip(it), it)
+            assertNull(tracer.probe(it, ttl = 3), it)
+        }
 
         assertTrue(commands.isEmpty(), commands.toString())
     }

@@ -5,7 +5,6 @@
     <string name="navigate_back">Back</string>
     <string name="dnsleak_cd_copy">Copy results</string>
     <string name="dnsleak_cd_share">Share results</string>
-    <string name="dnsleak_status_not_tested">Not Tested</string>
     <string name="dnsleak_status_not_tested_detail">Tap the button below to check whether your DNS queries are leaking outside your VPN or private DNS configuration.</string>
     <string name="dnsleak_status_pass">No DNS Leak</string>
     <string name="dnsleak_status_pass_detail">Your DNS queries are being handled by the expected resolvers. No leak was detected.</string>

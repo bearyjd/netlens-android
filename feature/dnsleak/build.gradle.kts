@@ -1,5 +1,6 @@
 plugins {
     id("netlens.android.feature")
+    id("netlens.android.robolectric")
 }
 
 android {
@@ -12,4 +13,7 @@ dependencies {
     implementation(libs.dnsjava)
     implementation(libs.core.ktx)
     implementation(libs.compose.material.icons)
+    // Compose UI tests live in src/testDebug: the test activity is only in the debug manifest.
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

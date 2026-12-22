@@ -35,6 +35,34 @@ class FakeTracer : Tracer {
     /** Statistics pings that were cancelled while waiting on [roundTripGate]. */
     var cancelledRoundTrips = 0
 
+    /** What answers a repeated probe per TTL, one per call; a TTL with none left gets no answer. */
+    val ttlAnswers = mutableMapOf<Int, ArrayDeque<TtlAnswer?>>()
+
+    /** Repeated probes as target and TTL, in call order. */
+    val probes = mutableListOf<Pair<String, Int>>()
+
+    /** Runs as each repeated probe starts. */
+    var onProbe: () -> Unit = {}
+
+    /** Set to hold every repeated probe open until it is completed. */
+    var probeGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
+    /** Repeated probes running now, and the most there have been at once. */
+    private var openProbes = 0
+    var mostOpenProbes = 0
+
+    override suspend fun probe(target: String, ttl: Int): TtlAnswer? {
+        probes.add(target to ttl)
+        onProbe()
+        mostOpenProbes = maxOf(mostOpenProbes, ++openProbes)
+        try {
+            probeGate?.await()
+        } finally {
+            openProbes--
+        }
+        return ttlAnswers[ttl]?.removeFirstOrNull()
+    }
+
     override suspend fun roundTrip(address: String): Float? {
         measuredAddresses.add(address)
         onRoundTrip()

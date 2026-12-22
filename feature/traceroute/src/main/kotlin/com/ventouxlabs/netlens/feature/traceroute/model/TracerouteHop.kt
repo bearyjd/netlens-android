@@ -12,4 +12,8 @@ data class TracerouteHop(
     val anomalies: List<HopAnomaly> = emptyList(),
     /** Pings of this hop's own address from the measuring rounds, null before the first round. */
     val stats: HopStats? = null,
+    /** The address this TTL's probe was sent to, null when ping did not name one. */
+    val probedIp: String? = null,
+    /** Other addresses that answered at this TTL in the measuring rounds, in the order found. */
+    val laterAddresses: List<LaterAddress> = emptyList(),
 )
