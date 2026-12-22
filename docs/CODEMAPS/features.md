@@ -67,7 +67,7 @@ section. History keeps only answered records of the requested type, as `TYPE: va
    three export targets (results, event, saved inventory); its event row interleaves a
    BookmarkAdd button between copy and share, so it cannot adopt `ResultActions` without
    reordering the UI.
-3. **Boolean parameter** — WiFi: `isPro` param to `WifiContent` gating the channel graph
+3. **Boolean parameter** — WiFi: `isPro` param to `WifiContent` gating the channel graph and channel rating
    (non-action UI, so neither pattern above applies).
 
 ## Result Export

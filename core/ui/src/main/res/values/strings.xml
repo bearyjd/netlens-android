@@ -6,4 +6,6 @@
     <string name="host_suggestion_saved_cd">%1$s, %2$s</string>
     <string name="host_paste">Paste</string>
     <string name="host_paste_invalid">Copy a single valid host or IP address for this tool.</string>
+    <!-- Result words shared by tools. Use one only where it is exactly true: a check that never ran. -->
+    <string name="result_not_tested">Not tested</string>
 </resources>

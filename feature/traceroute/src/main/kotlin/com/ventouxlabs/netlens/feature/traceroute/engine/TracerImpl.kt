@@ -8,8 +8,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import java.io.IOException
-import java.net.Inet4Address
-import java.net.InetAddress
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
 
@@ -49,6 +47,8 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
         )
         // ping's first line once it has an address to probe.
         val HEADER_REGEX = Regex("""^PING """, RegexOption.MULTILINE)
+        // The address in that line: "PING name (1.2.3.4) 56(84)", or "PING name(2001:db8::7) 56" for IPv6.
+        val TARGET_REGEX = Regex("""^PING [^\s(]+ ?\(([^()\s]+)\)""", RegexOption.MULTILINE)
         // Printed after the header when the probe never left, for example when a firewall refuses it.
         val SEND_FAILED_REGEX = Regex("""^ping: sendmsg: """, RegexOption.MULTILINE)
 
@@ -79,7 +79,7 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
 
             // Only the destination answers with an echo reply, and nothing lies past an unreachable one.
             val last = parseReply(ttl, output) ?: parseUnreachable(ttl, output)
-            emit(last ?: parseExceeded(ttl, output))
+            emit((last ?: parseExceeded(ttl, output)).copy(probedIp = parseTarget(output)))
             if (last != null) break
         }
     }.flowOn(Dispatchers.IO)
@@ -95,19 +95,27 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
     }
 
     override suspend fun roundTrip(address: String): Float? = withContext(Dispatchers.IO) {
-        // Loopback and the like answer from this phone, so they are never a hop.
-        val parsed = parseIpLiteral(address) ?: return@withContext null
-        if (parsed.isAnyLocalAddress || parsed.isLoopbackAddress || parsed.isMulticastAddress ||
-            isBroadcast(parsed)
-        ) {
-            return@withContext null
-        }
+        if (!isPingable(address)) return@withContext null
         try {
             parseRoundTrip(runPing(listOf("ping", "-n", "-c", "1", "-W", "2", "--", address)))
         } catch (_: IOException) {
             null
         }
     }
+
+    override suspend fun probe(target: String, ttl: Int): TtlAnswer? = withContext(Dispatchers.IO) {
+        if (!isPingable(target)) return@withContext null
+        val output = try {
+            runPing(listOf("ping", "-n", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", target))
+        } catch (_: IOException) {
+            return@withContext null
+        }
+        parseReply(ttl, output)?.ip?.let { TtlAnswer(it, arrived = true) }
+            ?: parseExceeded(ttl, output).ip?.let { TtlAnswer(it, arrived = false) }
+    }
+
+    private fun parseTarget(output: String): String? =
+        TARGET_REGEX.find(output)?.groupValues?.get(1)?.substringBefore('%')?.takeIf { parseIpLiteral(it) != null }
 
     private fun parseUnreachable(ttl: Int, output: String): TracerouteHop? {
         val match = UNREACHABLE_REGEX.find(output) ?: return null
@@ -121,10 +129,6 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
 
     private fun replyTime(match: MatchResult): Float? =
         if (match.groupValues[2] == "<") FAST_REPLY_MS else match.groupValues[3].replace(',', '.').toFloatOrNull()
-
-    /** Compares the bytes, so "::ffff:255.255.255.255", which parses to the IPv4 address, counts too. */
-    private fun isBroadcast(address: InetAddress): Boolean =
-        address is Inet4Address && address.address.all { it == 0xFF.toByte() }
 
     private fun parseReply(ttl: Int, output: String): TracerouteHop? {
         val match = REPLY_REGEX.find(output) ?: return null

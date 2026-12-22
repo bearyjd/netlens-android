@@ -207,4 +207,52 @@ class TracerImplParsingTest {
         assertEquals(0, calls)
         assertEquals(1.0f, tracer.roundTrip("2001:db8::7"))
     }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = [
+            "PING example.com (93.184.216.34) 56(84) bytes of data.  | 93.184.216.34",
+            "PING 93.184.216.34 (93.184.216.34) 56(84) bytes of data. | 93.184.216.34",
+            "PING example.com(2001:db8::1) 56 data bytes              | 2001:db8::1",
+            "PING example.com (2001:db8::1) 56 data bytes             | 2001:db8::1",
+            "PING nas.local(fe80::1%wlan0) 56 data bytes              | fe80::1",
+            "PING example.com(edge.example.net) 56 data bytes         |",
+        ],
+    )
+    fun `a hop keeps the address its probe was sent to`(header: String, ip: String?) = runTest {
+        val hop = TracerImpl { "$header\n" }.trace("example.com", maxHops = 1).toList().single()
+
+        assertEquals(ip, hop.probedIp)
+        assertEquals(true, hop.isTimeout)
+    }
+
+    @Test
+    fun `a repeated probe is one ping with the hop's limit`() = runTest {
+        val commands = mutableListOf<List<String>>()
+        val tracer = TracerImpl {
+            commands += it
+            output("From 203.0.113.7: icmp_seq=1 Time to live exceeded")
+        }
+
+        assertEquals(TtlAnswer("203.0.113.7", arrived = false), tracer.probe("93.184.216.34", ttl = 4))
+        assertEquals(
+            listOf("ping", "-n", "-c", "1", "-t", "4", "-W", "2", "--", "93.184.216.34"),
+            commands.single(),
+        )
+    }
+
+    @Test
+    fun `a repeated probe tells arrival from silence and from an unreachable destination`() = runTest {
+        suspend fun answer(line: String) = TracerImpl { output(line) }.probe("93.184.216.34", ttl = 4)
+
+        assertEquals(
+            TtlAnswer("93.184.216.34", arrived = true),
+            answer("64 bytes from 93.184.216.34: icmp_seq=1 ttl=57 time=12.3 ms"),
+        )
+        assertNull(answer(""))
+        // Its sender can be any router on the way, or the phone itself.
+        assertNull(answer("From 203.0.113.7: icmp_seq=1 Destination Host Unreachable"))
+        assertNull(TracerImpl { throw IOException("no process") }.probe("93.184.216.34", ttl = 4))
+    }
 }

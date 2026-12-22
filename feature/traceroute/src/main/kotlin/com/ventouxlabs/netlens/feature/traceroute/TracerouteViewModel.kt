@@ -33,13 +33,20 @@ import com.ventouxlabs.netlens.feature.traceroute.engine.AnomalyDetector
 import com.ventouxlabs.netlens.feature.traceroute.engine.HopGeolocator
 import com.ventouxlabs.netlens.feature.traceroute.engine.PingFailedException
 import com.ventouxlabs.netlens.feature.traceroute.engine.Tracer
-import com.ventouxlabs.netlens.feature.traceroute.engine.isLinkLocalIpv6
+import com.ventouxlabs.netlens.feature.traceroute.engine.addresses
+import com.ventouxlabs.netlens.feature.traceroute.engine.addressesToPing
+import com.ventouxlabs.netlens.feature.traceroute.engine.parseIpLiteral
+import com.ventouxlabs.netlens.feature.traceroute.engine.routeProbes
+import com.ventouxlabs.netlens.feature.traceroute.engine.withAnswers
+import com.ventouxlabs.netlens.feature.traceroute.engine.withSamples
+import com.ventouxlabs.netlens.feature.traceroute.model.HopLocation
 import com.ventouxlabs.netlens.feature.traceroute.model.HopStats
 import com.ventouxlabs.netlens.feature.traceroute.model.MAX_ROUNDS
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.net.Inet6Address
 import java.util.Locale
 import javax.inject.Inject
 
@@ -181,55 +188,84 @@ class TracerouteViewModel @Inject constructor(
         traceJob?.cancel()
         // The cancelled run's own cleanup is skipped once it is no longer current.
         currentRun++
-        _state.update { it.copy(isTracing = false, isBusy = false, isMeasuring = false) }
+        _state.update { it.copy(isTracing = false, isBusy = false, isMeasuring = false, isGeoLoading = false) }
     }
 
     /**
-     * One more round of statistics: each hop address found by the finished trace is pinged
-     * directly, once. The numbers time an echo to that router, not the trace's own probe, and a
-     * router may ignore or rate-limit pings. A VPN that comes up during the round discards it.
+     * One more round of statistics. Each TTL of the finished trace is probed once more, which can
+     * find another address there, and then each address known by now is pinged directly, once. The
+     * numbers time an echo to that router, not the trace's own probe, and a router may ignore or
+     * rate-limit pings. A VPN that comes up during the round discards it.
      */
     fun measureHops() {
         val current = _state.value
         val host = current.completedHost ?: return
         if (current.isBusy || current.isMeasuring || current.rounds >= MAX_ROUNDS) return
-        // A link-local IPv6 address needs its interface scope to be pinged, so it is not measured.
-        val addresses = current.hops.mapNotNull { it.ip }.filterNot(::isLinkLocalIpv6).distinct()
-        if (addresses.isEmpty()) return
+        val probes = routeProbes(current.hops)
+        if (probes.isEmpty() && addressesToPing(current.hops).isEmpty()) return
+        // The probes go to these addresses, which the name may no longer resolve to.
+        val targets = probes.map { it.target }.distinct()
 
         _state.update { it.copy(isMeasuring = true) }
         val run = ++currentRun
         traceJob = viewModelScope.launch {
             try {
-                if (answeredByVpn(host)) {
+                if (answeredByVpn(host, targets)) {
                     if (run == currentRun) discardForVpn()
                     return@launch
                 }
-                val samples = coroutineScope {
-                    val limit = Semaphore(MEASURE_PARALLELISM)
-                    addresses.map { address ->
-                        async { limit.withPermit { address to tracer.roundTrip(address) } }
-                    }.awaitAll().toMap()
-                }
-                // A VPN that came up meanwhile answers these pings itself.
-                if (answeredByVpn(host)) {
+                val answers = eachLimited(probes) { tracer.probe(it.target, it.ttl) }
+                val found = withAnswers(current.hops, answers)
+                val samples = eachLimited(addressesToPing(found)) { tracer.roundTrip(it) }
+                // A VPN that came up meanwhile answers these probes itself.
+                if (answeredByVpn(host, targets)) {
                     if (run == currentRun) discardForVpn()
                     return@launch
                 }
                 if (run != currentRun) return@launch
-                _state.update { state ->
-                    state.copy(
-                        hops = state.hops.map { hop ->
-                            val address = hop.ip ?: return@map hop
-                            if (address !in samples) return@map hop
-                            hop.copy(stats = (hop.stats ?: HopStats()).withSample(samples[address]))
-                        },
-                        rounds = state.rounds + 1,
+                // Nothing of the round is shown before this point, so a discarded one leaves nothing.
+                _state.update {
+                    it.copy(
+                        hops = withSamples(found, samples),
+                        rounds = it.rounds + 1,
+                        isMeasuring = false,
+                        isBusy = true,
                     )
                 }
+                locateLaterAddresses(run, addresses(found) - addresses(current.hops).toSet())
             } finally {
-                if (run == currentRun) _state.update { it.copy(isMeasuring = false) }
+                if (run == currentRun) {
+                    _state.update { it.copy(isMeasuring = false, isBusy = false, isGeoLoading = false) }
+                }
             }
+        }
+    }
+
+    private suspend fun <T, R> eachLimited(items: List<T>, ask: suspend (T) -> R): Map<T, R> = coroutineScope {
+        val limit = Semaphore(MEASURE_PARALLELISM)
+        items.map { item -> async { limit.withPermit { item to ask(item) } } }.awaitAll().toMap()
+    }
+
+    /** Looks up only [added], which no earlier lookup of this trace has seen. */
+    private suspend fun locateLaterAddresses(run: Int, added: List<String>) {
+        if (added.isEmpty()) return
+        _state.update { it.copy(isGeoLoading = true) }
+        val locations = try {
+            hopGeolocator.lookupAll(added)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        if (run != currentRun) return
+        _state.update { state ->
+            state.copy(
+                hops = state.hops.map { hop ->
+                    hop.copy(
+                        laterAddresses = hop.laterAddresses.map { it.copy(location = it.location ?: locations[it.ip]) },
+                    )
+                },
+            )
         }
     }
 
@@ -240,6 +276,21 @@ class TracerouteViewModel @Inject constructor(
     private suspend fun answeredByVpn(host: String): Boolean =
         interceptionDetector.isIntercepted(host) ||
             interceptionDetector.fakesPingReplies(host, tracer::replies)
+
+    /**
+     * The same for a round, which probes the address literals in [targets] too. A name with rotating
+     * answers can have been traced to many addresses. The slow test connections depend only on the
+     * address family, so one carried target of each family stands for the rest, and the made-up
+     * reply test runs once.
+     */
+    private suspend fun answeredByVpn(host: String, targets: List<String>): Boolean {
+        if (interceptionDetector.isIntercepted(host)) return true
+        val carried = targets.filter { interceptionDetector.routesThroughVpn(it) }
+        if (carried.distinctBy { parseIpLiteral(it) is Inet6Address }.any { interceptionDetector.isIntercepted(it) }) {
+            return true
+        }
+        return interceptionDetector.fakesPingReplies(carried.firstOrNull() ?: host, tracer::replies)
+    }
 
     private fun discardForVpn() {
         showVpnAnswering()
@@ -301,14 +352,7 @@ class TracerouteViewModel @Inject constructor(
                 sb.appendLine("${hop.hopNumber}  *")
             } else {
                 val rtt = hop.rttMs.firstOrNull()?.let { "%.1f ms".format(it) } ?: ""
-                val loc = hop.location?.let { l ->
-                    // ipwho.is answers are hostile text: no line breaks or control characters.
-                    val parts = listOfNotNull(
-                        DisplayText.flatten(l.city),
-                        DisplayText.flatten(l.country),
-                    )
-                    if (parts.isNotEmpty()) " [${parts.joinToString(", ")}]" else ""
-                } ?: ""
+                val loc = locationText(hop.location)
                 val anomaly = if (hop.anomalies.isNotEmpty()) {
                     " ⚠ " + hop.anomalies.joinToString(", ") { it.name }
                 } else ""
@@ -316,8 +360,19 @@ class TracerouteViewModel @Inject constructor(
                 sb.appendLine("${hop.hopNumber}  ${DisplayText.flatten(hop.ip) ?: "*"}  $rtt$unreachable$loc$anomaly")
                 hop.stats?.let { sb.appendLine("    ${statsLine(it)}") }
             }
+            hop.laterAddresses.forEach { later ->
+                val ip = DisplayText.flatten(later.ip)
+                sb.appendLine("    answered at this hop in a measuring round: $ip${locationText(later.location)}")
+                later.stats?.let { sb.appendLine("        ${statsLine(it)}") }
+            }
         }
         return sb.toString().trimEnd()
+    }
+
+    private fun locationText(location: HopLocation?): String {
+        // ipwho.is answers are hostile text: no line breaks or control characters.
+        val parts = listOfNotNull(DisplayText.flatten(location?.city), DisplayText.flatten(location?.country))
+        return if (parts.isNotEmpty()) " [${parts.joinToString(", ")}]" else ""
     }
 
     private fun statsLine(stats: HopStats): String {

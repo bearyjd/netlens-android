@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.ui.home
 
+import com.ventouxlabs.netlens.navigation.ToolDestination
+
 data class HomeUiState(
     val isConnected: Boolean = false,
     val isVpnActive: Boolean = false,
@@ -10,4 +12,6 @@ data class HomeUiState(
     val recentRoutes: List<String> = emptyList(),
     val searchQuery: String = "",
     val isEditingFavorites: Boolean = false,
+    /** Filled in by HomeScreen from [HomeViewModel.startHere]; null means no row. */
+    val startHere: ToolDestination? = null,
 )

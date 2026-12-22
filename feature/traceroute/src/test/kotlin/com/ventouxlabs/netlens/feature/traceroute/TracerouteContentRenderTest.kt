@@ -1,7 +1,9 @@
 package com.ventouxlabs.netlens.feature.traceroute
 
 import app.cash.paparazzi.Paparazzi
+import com.ventouxlabs.netlens.feature.traceroute.model.HopLocation
 import com.ventouxlabs.netlens.feature.traceroute.model.HopStats
+import com.ventouxlabs.netlens.feature.traceroute.model.LaterAddress
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
 import org.junit.Rule
@@ -90,6 +92,22 @@ class TracerouteContentRenderTest {
     @Test
     fun `an error renders`() {
         render(TracerouteUiState(host = "nope.invalid", error = "Unknown host"))
+    }
+
+    @Test
+    fun `addresses found later render, also under a timed-out hop`() {
+        val later = LaterAddress("198.51.100.9", HopLocation(city = "Paris", org = "Example"), HopStats().withSample(9f))
+        render(
+            TracerouteUiState(
+                host = "example.com",
+                hops = listOf(
+                    hop(1, "192.168.1.1", listOf(1.2f)).copy(laterAddresses = listOf(later, LaterAddress("fe80::1"))),
+                    hop(2, null, emptyList(), timeout = true).copy(laterAddresses = listOf(later)),
+                ),
+                completedHost = "example.com",
+                rounds = 1,
+            ),
+        )
     }
 
     @Test
