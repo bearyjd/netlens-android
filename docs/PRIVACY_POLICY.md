@@ -56,9 +56,11 @@ same results; sharing it first writes the previewed text to a file in the app's
 private cache so the app you choose can read it. Closing the preview writes no
 file. Shared files stay in the cache until you clear it, Android reclaims the
 space, or you uninstall the app. From version 1.8.0, the Wi-Fi network list and
-Wi-Fi survey comparison can be exported too. These include Wi-Fi network names or
-the spot names you typed, but no hardware addresses or coordinates; shared CSV
-files are kept in the cache in the same way.
+Wi-Fi survey comparison can be exported too. The network list includes
+Wi-Fi network names. The comparison includes survey and spot names; a survey is
+named after the connected Wi-Fi network unless you change it. Neither includes
+hardware addresses or coordinates. Shared CSV files are kept in the cache in the
+same way.
 
 From version 1.8.0, two features take text from outside the app. **Paste** reads
 the clipboard only when you tap it, and fills in the host. **Send to NetLens**
@@ -116,7 +118,7 @@ Watching a network in Devices (from version 1.8.0) may open one secure
 connection to your own router, on your local network, when Android hides the
 router's hardware address. NetLens reads only the router's certificate, to
 recognise the network, and sends no other data. This happens when you turn on
-Watch for a network and at most once in each background check.
+Watch for a network or watch it again, and at most once in each background check.
 
 LAN Throughput (from version 1.8.0) contacts no third party. A test sends
 generated data between your phone and the iPerf3 server you enter, which must be

@@ -102,8 +102,9 @@ Flavor sources: `app/src/foss/` and `app/src/gplay/` (BillingModule + GplayProSt
 
 String-based routes via `ToolDestination` enum. Cross-tool navigation via `onNavigateToTool: (route, query) -> Unit`. Deep links resolved in `MainActivity.onNewIntent`.
 
-`ToolDestination.queryKind` says what a route's `query` holds, and `ToolQuery.sanitize` vets it for links
-and handoffs alike; a value that fails leaves the field empty. A route only fills a field. Starting a run
+`ToolDestination.queryKind` says what a route's `query` holds. `ToolQuery.sanitize` vets hosts, URLs and
+MACs for links and handoffs alike, and a value that fails leaves the field empty; CIDR and search text pass
+through unchanged. A route only fills a field (IP Calculator also calculates, offline). Starting a run
 goes through `RunRequests`: an in-memory request tied to one navigation entry and host and consumed once,
 which a link cannot create. Wake-on-LAN also takes a `broadcast` argument, set only by a History re-run.
 
