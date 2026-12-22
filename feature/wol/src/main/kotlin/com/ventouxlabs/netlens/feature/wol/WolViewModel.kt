@@ -207,7 +207,8 @@ class WolViewModel @Inject constructor(
         const val SNACKBAR_DURATION_MS = 3_000L
         const val DEFAULT_BROADCAST = "255.255.255.255"
         const val KEY_MAC = "mac"
-        const val KEY_BROADCAST = "broadcast"
+        // Not "broadcast": the route's arguments share this saved state, and that one is blank by default.
+        const val KEY_BROADCAST = "broadcastInput"
         const val KEY_PREFILLED_FOR = "prefilledFor"
     }
 }

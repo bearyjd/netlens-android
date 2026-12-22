@@ -185,6 +185,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   name lookup ran on the main thread, where Android does not allow it.
 - A `netlens://` link from another app can no longer fill a host or URL field with a misleading
   address, such as `http://192.168.1.1@evil.example`, and a malformed link no longer crashes the app.
+- Another app can no longer open a NetLens screen with input that skips the checks made on links.
 - A `netlens://` link now fills in TLS Inspector and HTTP Tester when that screen is already open.
 - The home-screen widget cleans the provider, network number and country text from the public IP
   lookup before showing it.

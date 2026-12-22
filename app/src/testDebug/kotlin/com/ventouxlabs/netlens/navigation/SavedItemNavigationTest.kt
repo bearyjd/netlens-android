@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.navigation
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.SemanticsMatcher
@@ -32,12 +33,24 @@ import org.robolectric.annotation.Config
 class SavedItemNavigationTest {
     @get:Rule val rule = createComposeRule()
 
-    /** Written before the app opens the same file, so its own database starts with these rows. */
+    /**
+     * Written before any screen reads the same file. The app prunes old rows in the background when it
+     * starts, so the file can be locked for a moment: try again rather than fail.
+     */
     private fun seed(block: suspend NetLensDatabase.() -> Unit) {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val db = Room.databaseBuilder(context, NetLensDatabase::class.java, "netlens.db").build()
-        runBlocking { db.block() }
-        db.close()
+        var attempt = 0
+        while (true) {
+            val db = Room.databaseBuilder(context, NetLensDatabase::class.java, "netlens.db").build()
+            try {
+                return runBlocking { db.block() }
+            } catch (e: SQLiteException) {
+                if (++attempt == 5) throw e
+                Thread.sleep(200)
+            } finally {
+                db.close()
+            }
+        }
     }
 
     private fun open(route: String, block: () -> Unit) {
