@@ -190,7 +190,10 @@ fun DevicesScreen(
         onSaveDetails = viewModel::saveDetails,
         onToggleKnown = viewModel::toggleKnown,
         onDelete = viewModel::delete,
-        onNavigateToTool = onNavigateToTool,
+        onNavigateToTool = { route, query ->
+            viewModel.dropUndoneDraft()
+            onNavigateToTool(route, query)
+        },
         onConfirmWatch = {
             if (isPro) {
                 viewModel.confirmWatch()

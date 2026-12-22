@@ -2,6 +2,7 @@ package com.ventouxlabs.netlens.feature.devices
 
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -101,5 +102,21 @@ class DeviceActionsTest {
     fun aSaveInFlightHoldsTheActions() {
         render(mac = "aa:bb:cc:dd:ee:10", saving = true)
         rule.onNodeWithText("Check ports").assertIsNotEnabled()
+        // Nothing was typed here, so there is nothing to save or undo.
+        rule.onNodeWithText("Save or undo your changes to use these.").assertDoesNotExist()
+    }
+
+    @Test
+    fun theFirstTypedCharacterDoesNotMoveTheFields() {
+        render(mac = "aa:bb:cc:dd:ee:10")
+        val gap = {
+            val action = rule.onNodeWithText("Check ports").getUnclippedBoundsInRoot()
+            val field = rule.onNode(hasSetTextAction() and hasText("Custom name")).getUnclippedBoundsInRoot()
+            field.top - action.top
+        }
+        val before = gap()
+        typeName("Garage NAS")
+        rule.onNodeWithText("Save or undo your changes to use these.").assertExists()
+        assertEquals(before, gap())
     }
 }

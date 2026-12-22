@@ -25,8 +25,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -128,7 +130,8 @@ fun DeviceDetailSheet(
             // typed. Hold the actions until it is saved or undone rather than lose or save it silently.
             DeviceActions(
                 device = device,
-                enabled = !saving && edit.changesOver(base) == base,
+                unsaved = edit.changesOver(base) != base,
+                saving = saving,
                 onNavigateToTool = onNavigateToTool,
             )
 
@@ -264,9 +267,11 @@ fun DeviceDetailSheet(
 @Composable
 private fun DeviceActions(
     device: KnownDeviceEntity,
-    enabled: Boolean,
+    unsaved: Boolean,
+    saving: Boolean,
     onNavigateToTool: (route: String, query: String) -> Unit,
 ) {
+    val enabled = !unsaved && !saving
     FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         // Port Scan already starts on its common-ports preset.
         OutlinedButton(onClick = { onNavigateToTool("portscan", device.ip) }, enabled = enabled) {
@@ -278,9 +283,14 @@ private fun DeviceActions(
             }
         }
     }
-    if (!enabled) {
-        Text(stringResource(R.string.devices_detail_actions_unsaved), style = MaterialTheme.typography.bodySmall)
-    }
+    // Always laid out, so the fields below do not jump on the first typed character. Not shown while
+    // saving: there may be nothing to undo, and the Save button already says what is happening.
+    val showHint = unsaved && !saving
+    Text(
+        stringResource(R.string.devices_detail_actions_unsaved),
+        style = MaterialTheme.typography.bodySmall,
+        modifier = if (showHint) Modifier else Modifier.alpha(0f).clearAndSetSemantics {},
+    )
 }
 
 /** Announced politely: it appears after a save, while focus is still on the Save button. */

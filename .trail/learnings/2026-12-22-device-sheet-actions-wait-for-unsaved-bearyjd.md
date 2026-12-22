@@ -19,4 +19,6 @@ touches:
 Not built, ruled out on reading the code: keeping the typed text across navigation. The guarded save needs the values the editor opened with, so both the edit and its base would have to be saved and restored together. Saving on the way out was ruled out because leaving the sheet must never write a device row.
 
 ## Watch out
-Giving the Wake-on-LAN route a MAC query also changed History: "run again" on an unlabelled Wake-on-LAN entry now fills in its MAC, where it used to open the tool blank. A labelled entry passes its label, which the sanitizer refuses, so it still opens blank. Neither sends anything.
+Giving the Wake-on-LAN route a MAC query also changed History: "run again" on a Wake-on-LAN entry now fills in its recorded MAC, where it used to open the tool blank. It passes the MAC explicitly because the default is the row's label, which could itself look like another device's MAC. Nothing is sent.
+
+A draft from a refused save lives in the ViewModel, so it refills the editor whenever the sheet is composed again. Opening a tool drops it, since the actions are only enabled when it has been undone. Rotation still brings an undone draft back.

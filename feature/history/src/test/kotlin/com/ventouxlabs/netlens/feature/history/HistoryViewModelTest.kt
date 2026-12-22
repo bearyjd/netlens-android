@@ -6,6 +6,7 @@ import com.ventouxlabs.netlens.core.data.model.HistoryDetailData
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.LanThroughputHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.SpeedTestHistoryEntry
+import com.ventouxlabs.netlens.core.data.model.WolHistoryEntry
 import com.ventouxlabs.netlens.core.data.repository.CombinedHistoryResults
 import com.ventouxlabs.netlens.feature.history.model.HistoryDetailState
 import com.ventouxlabs.netlens.feature.history.model.ToolFilter
@@ -63,6 +64,19 @@ class HistoryViewModelTest {
 
         assertTrue(item.primaryLabel != saved)
         assertEquals(saved, item.rerunQuery)
+    }
+
+    @Test
+    fun `re-running a Wake-on-LAN entry hands over its MAC, never its label`() = runTest {
+        val sent = WolHistoryEntry(id = 1, timestamp = 1, mac = "AA:BB:CC:DD:EE:10", broadcastIp = "255.255.255.255")
+        repo.recent.value = CombinedHistoryResults(
+            wolSends = listOf(sent, sent.copy(id = 2, label = "NAS"), sent.copy(id = 3, label = "02:00:00:00:00:01")),
+        )
+
+        val items = HistoryViewModel(repo).state.value.items
+
+        assertEquals(3, items.size)
+        assertEquals(setOf("AA:BB:CC:DD:EE:10"), items.map { it.rerunQuery }.toSet())
     }
 
     @Test

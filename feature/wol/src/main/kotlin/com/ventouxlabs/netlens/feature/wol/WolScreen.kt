@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -105,6 +106,36 @@ fun WolScreen(
             }
         },
     ) { padding ->
+        val quickSend: LazyListScope.() -> Unit = {
+            item {
+                Text(
+                    text = stringResource(R.string.wol_label_quick_send),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = if (initialMac != null) 8.dp else 0.dp, bottom = 4.dp),
+                )
+            }
+
+            item {
+                ManualSendSection(
+                    macInput = uiState.macInput,
+                    broadcastIp = uiState.broadcastIp,
+                    port = uiState.port,
+                    onMacChanged = viewModel::onMacInputChanged,
+                    onBroadcastIpChanged = viewModel::onBroadcastIpChanged,
+                    onPortChanged = { text ->
+                        text.toIntOrNull()?.let { viewModel.onPortChanged(it) }
+                    },
+                    onSend = {
+                        viewModel.sendWol(
+                            uiState.macInput,
+                            uiState.broadcastIp,
+                            uiState.port,
+                        )
+                    },
+                )
+            }
+        }
+
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -112,6 +143,10 @@ fun WolScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // Opened for one device: its filled-in form goes first, not below every saved target,
+            // where the nearest Send button would wake a different machine.
+            if (initialMac != null) quickSend()
+
             item {
                 Text(
                     text = stringResource(R.string.wol_label_saved_targets),
@@ -143,34 +178,9 @@ fun WolScreen(
                 )
             }
 
-            item { Spacer(modifier = Modifier.height(16.dp)) }
-
-            item {
-                Text(
-                    text = stringResource(R.string.wol_label_quick_send),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                )
-            }
-
-            item {
-                ManualSendSection(
-                    macInput = uiState.macInput,
-                    broadcastIp = uiState.broadcastIp,
-                    port = uiState.port,
-                    onMacChanged = viewModel::onMacInputChanged,
-                    onBroadcastIpChanged = viewModel::onBroadcastIpChanged,
-                    onPortChanged = { text ->
-                        text.toIntOrNull()?.let { viewModel.onPortChanged(it) }
-                    },
-                    onSend = {
-                        viewModel.sendWol(
-                            uiState.macInput,
-                            uiState.broadcastIp,
-                            uiState.port,
-                        )
-                    },
-                )
+            if (initialMac == null) {
+                item { Spacer(modifier = Modifier.height(16.dp)) }
+                quickSend()
             }
 
             item { Spacer(modifier = Modifier.height(80.dp)) }
