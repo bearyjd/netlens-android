@@ -102,6 +102,15 @@ class WolViewModelTest {
     }
 
     @Test
+    fun `an already applied prefill reports nothing to scroll to`() {
+        // The screen scrolls to the top on true, so a recreated screen must get false.
+        assertTrue(viewModel.prefillMac("AA:BB:CC:DD:EE:10"))
+        assertFalse(viewModel.prefillMac("AA:BB:CC:DD:EE:10"))
+        assertFalse(restoredViewModel().prefillMac("AA:BB:CC:DD:EE:10"))
+        assertTrue(viewModel.prefillMac("AA:BB:CC:DD:EE:20"))
+    }
+
+    @Test
     fun `the field survives process death with its prefill or its edit`() {
         viewModel.prefillMac("AA:BB:CC:DD:EE:10")
         val untouched = restoredViewModel()
