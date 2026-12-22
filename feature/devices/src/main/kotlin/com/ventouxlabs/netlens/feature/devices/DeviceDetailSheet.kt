@@ -51,6 +51,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import com.ventouxlabs.netlens.feature.devices.model.displayVendor
+import com.ventouxlabs.netlens.feature.devices.model.wakeMac
 
 private val DETAIL_TIMESTAMP_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
@@ -69,6 +70,8 @@ fun DeviceDetailSheet(
     onSaveDetails: (base: UserDetails, edit: DeviceDetailsEdit) -> Unit,
     onToggleKnown: () -> Unit,
     onDelete: () -> Unit,
+    /** Opens another tool with its input filled in; the tool itself waits for the user's tap. */
+    onNavigateToTool: (route: String, query: String) -> Unit,
     /** Tags already used elsewhere in the inventory, offered as one-tap suggestions. */
     knownTags: List<String> = emptyList(),
     /** A redirected or refused save's draft; used only when it belongs to [device]. */
@@ -120,6 +123,14 @@ fun DeviceDetailSheet(
             }
             Text(stringResource(R.string.devices_first_seen, formatSeenTimestamp(device.firstSeen)))
             Text(stringResource(R.string.devices_last_seen, formatSeenTimestamp(device.lastSeen)))
+
+            // The editor lives in this composition, so leaving for another tool would drop what was
+            // typed. Hold the actions until it is saved or undone rather than lose or save it silently.
+            DeviceActions(
+                device = device,
+                enabled = !saving && edit.changesOver(base) == base,
+                onNavigateToTool = onNavigateToTool,
+            )
 
             // Capped here rather than only in normalized(): truncating at save time drops
             // characters the user can still see on screen, with no hint that it happened.
@@ -246,6 +257,29 @@ fun DeviceDetailSheet(
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DeviceActions(
+    device: KnownDeviceEntity,
+    enabled: Boolean,
+    onNavigateToTool: (route: String, query: String) -> Unit,
+) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Port Scan already starts on its common-ports preset.
+        OutlinedButton(onClick = { onNavigateToTool("portscan", device.ip) }, enabled = enabled) {
+            Text(stringResource(R.string.devices_detail_check_ports))
+        }
+        device.wakeMac()?.let { mac ->
+            OutlinedButton(onClick = { onNavigateToTool("wol", mac) }, enabled = enabled) {
+                Text(stringResource(R.string.devices_detail_wake))
+            }
+        }
+    }
+    if (!enabled) {
+        Text(stringResource(R.string.devices_detail_actions_unsaved), style = MaterialTheme.typography.bodySmall)
     }
 }
 

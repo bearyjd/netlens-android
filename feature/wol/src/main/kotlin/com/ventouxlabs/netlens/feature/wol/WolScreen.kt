@@ -59,8 +59,12 @@ import com.ventouxlabs.netlens.core.ui.resolve
 @Composable
 fun WolScreen(
     onBack: () -> Unit = {},
+    initialMac: String? = null,
     viewModel: WolViewModel = hiltViewModel(),
 ) {
+    LaunchedEffect(initialMac) {
+        if (initialMac != null) viewModel.prefillMac(initialMac)
+    }
     val uiState by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val statusMessage = uiState.lastSentStatus?.resolve()

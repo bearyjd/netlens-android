@@ -48,6 +48,7 @@ class DevicesContentRenderTest {
             onSaveDetails = { _, _, _ -> },
             onToggleKnown = {},
             onDelete = {},
+            onNavigateToTool = { _, _ -> },
         )
     }
 

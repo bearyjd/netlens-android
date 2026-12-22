@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.wol
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,9 +26,10 @@ class WolViewModel @Inject constructor(
     private val wolSender: WolSender,
     private val wolTargetDao: WolTargetDao,
     private val wolHistoryDao: WolHistoryDao,
+    private val savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(WolUiState())
+    private val _state = MutableStateFlow(WolUiState(macInput = savedState[KEY_MAC] ?: ""))
     val state: StateFlow<WolUiState> = _state.asStateFlow()
 
     init {
@@ -37,7 +39,24 @@ class WolViewModel @Inject constructor(
     }
 
     fun onMacInputChanged(mac: String) {
-        _state.update { it.copy(macInput = formatMac(mac)) }
+        val formatted = formatMac(mac)
+        // Saved too: after process death the prefill below is not applied again, so the field has to
+        // come back by itself.
+        savedState[KEY_MAC] = formatted
+        _state.update { it.copy(macInput = formatted) }
+    }
+
+    /**
+     * Fills the quick-send MAC from another tool's "Wake" action. It never sends.
+     *
+     * Applied once per distinct value, and that record is saved state, so neither a recreated screen
+     * nor a restored navigation argument overwrites what the user typed since. Same rule and reasons
+     * as `PortScanViewModel.prefillHost`.
+     */
+    fun prefillMac(mac: String) {
+        if (savedState.get<String>(KEY_PREFILLED_FOR) == mac) return
+        savedState[KEY_PREFILLED_FOR] = mac
+        onMacInputChanged(mac)
     }
 
     fun onBroadcastIpChanged(ip: String) {
@@ -173,5 +192,7 @@ class WolViewModel @Inject constructor(
 
     private companion object {
         const val SNACKBAR_DURATION_MS = 3_000L
+        const val KEY_MAC = "mac"
+        const val KEY_PREFILLED_FOR = "prefilledFor"
     }
 }

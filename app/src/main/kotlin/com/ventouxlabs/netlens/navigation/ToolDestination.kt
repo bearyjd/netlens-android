@@ -38,7 +38,7 @@ enum class ToolCategory(val label: String) {
 }
 
 /** What a tool's `query` navigation argument holds. [None] means the route takes no query. */
-enum class QueryKind { None, Host, Url, Cidr, Search }
+enum class QueryKind { None, Host, Url, Cidr, Search, Mac }
 
 enum class ToolDestination(
     val route: String,
@@ -205,6 +205,7 @@ enum class ToolDestination(
         label = "Wake-on-LAN",
         description = "Wake network devices",
         category = ToolCategory.Tools,
+        queryKind = QueryKind.Mac,
     ),
     Monitor(
         route = "monitor",

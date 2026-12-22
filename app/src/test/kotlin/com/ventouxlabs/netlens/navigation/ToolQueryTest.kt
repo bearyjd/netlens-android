@@ -31,6 +31,13 @@ class ToolQueryTest {
             runs.offer(entry, route, "example.com", false)
             assertEquals(null, runs.take(entry, "example.com"))
         }
+        // Port Scan and Wake-on-LAN only ever open filled in, from a device, a link or History.
+        for (fromHistory in listOf(false, true)) {
+            for ((route, value) in listOf("portscan" to "192.168.1.20", "wol" to "AA:BB:CC:DD:EE:10", "wol" to "example.com")) {
+                runs.offer(entry, route, value, fromHistory, "x")
+                assertEquals(null, runs.take(entry, value), "$route $value")
+            }
+        }
         runs.offer(entry, "tls", "example.com", true, "8443")
         assertEquals("8443", runs.take(entry, "example.com"))
         runs.offer(entry, "dns", "example.com", true, "A,MX")
@@ -121,6 +128,39 @@ class ToolQueryTest {
         // would break them.
         assertEquals("192.168.1.0/24", ToolQuery.sanitize("lanscan", "192.168.1.0/24"))
         assertEquals("living room tv", ToolQuery.sanitize("devices", "living room tv"))
+    }
+
+    @Test
+    fun `wol takes one unicast MAC in a single spelling`() {
+        assertEquals("AA:BB:CC:DD:EE:10", ToolQuery.sanitize("wol", "aa:bb:cc:dd:ee:10"))
+        assertEquals("AA:BB:CC:DD:EE:10", ToolQuery.sanitize("wol", "AA-BB-CC-DD-EE-10"))
+        // A randomised (locally administered) address is still one device's address.
+        assertEquals("02:00:5E:00:53:01", ToolQuery.sanitize("wol", "02:00:5e:00:53:01"))
+    }
+
+    @Test
+    fun `wol drops anything that is not one unicast MAC`() {
+        listOf(
+            "",
+            "00:00:00:00:00:00",
+            "FF:FF:FF:FF:FF:FF",
+            "01:00:5E:00:00:FB",          // IPv4 multicast
+            "33:33:00:00:00:01",          // IPv6 multicast
+            "AA:BB:CC:DD:EE",             // five octets
+            "AA:BB:CC:DD:EE:10:20",       // seven
+            "AA:BB:CC:DD:EE:1",
+            "AA:BB:CC:DD:EE:1G",
+            "AA:BB-CC:DD:EE:10",          // mixed separators
+            "AABBCCDDEE10",
+            " AA:BB:CC:DD:EE:10",
+            "AA:BB:CC:DD:EE:10\n",
+            "AA:BB:CC:DD:EE:\u202E10",
+            "AA:BB:CC:DD:EE:\u200B10",
+            "AA:BB:CC:DD:EE:\u0661\u0660", // non-ASCII digits
+            "192.168.1.1",
+        ).forEach {
+            assertEquals("", ToolQuery.sanitize("wol", it), "<$it> should be dropped")
+        }
     }
 
     @Test
