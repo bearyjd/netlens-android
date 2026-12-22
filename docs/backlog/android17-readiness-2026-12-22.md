@@ -123,6 +123,37 @@ the gateway ping while TCP worked. Three later grant/revoke cycles never repeate
 with the app in the foreground. That includes revoking mid-scan, which on a real app
 process is expected to kill the process, as revoking any runtime permission does.
 
+## In-app results (2026-12-22, same Pixel 8 Pro)
+
+The tools were opened with `netlens://feature/<tool>` links and the permission was set
+with `pm grant` / `pm revoke`.
+
+| Tool | Granted | Denied | What the user sees when denied |
+|---|---|---|---|
+| Ping to the gateway | 4/4 replies | 0/4 | "no reply seen, send not confirmed" four times; nothing about a permission |
+| Ping to 1.1.1.1 | 4/4 | 4/4 | unaffected |
+| Traceroute to 1.1.1.1 | hop 1 = gateway | hop 1 = gateway | unaffected (the gateway's ICMP time-exceeded reply still arrives) |
+| Port scan, gateway, common ports | 4 open (53 and three others) | **1 open** (53) | **open ports reported as "Closed"** |
+| LAN scan /24 | 37-42 devices in ~12 s | **1 device** (the phone itself) | a normal-looking result, **and it is saved to History** |
+| mDNS browser | 4 services, no dialog | **a system "Choose a device to connect" picker** (`NsdPickerActivity`), **8 in a row**, one for each service type the app browses in parallel | declining all of them leaves "0 services" with the scan still running; the picker did list the printer |
+| Wake-on-LAN to 255.255.255.255 | "Magic packet sent" | fails | raw `sendto failed: EPERM (Operation not permitted)` |
+| Revoking during a LAN scan | n/a | n/a | Android kills the process ("permissions revoked", "app died, no saved state"). A scan revoked 4 s in still appeared in History as a normal 40-device scan. |
+
+Not run: LAN throughput (no iperf3 server on the LAN; it is plain LAN TCP, so expect the
+port-scan behaviour), widget refresh (needs a widget placed on the home screen), TLS CT,
+and large screens. A forced `cmd jobscheduler run` of Device Watch did nothing:
+WorkManager reschedules periodic work that isn't due yet. Watch was left on with the
+permission denied, so the next hourly run is the denied background check.
+
+What this means for the bump:
+- The app must check the permission itself and show a "Local network access" state
+  before LAN scan, port scan, ping and WoL run. Otherwise users get wrong answers that
+  look valid: closed ports, a 1-device network, 100% loss.
+- A scan with the permission denied must not be saved to History or the inventory, or
+  it records most of the LAN as gone. The same applies to a scan cut short by a revoke.
+- mDNS needs a single request for the permission before browsing. Browsing ~8 types in
+  parallel without it gives the user a wall of system dialogs.
+
 ## Device matrix still to run (target-37 build)
 
 Needs a phone or emulator on Android 17 with a debug build where only `targetSdk`
