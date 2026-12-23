@@ -1,7 +1,14 @@
 # F-Droid merge request for NetLens 1.8.0
 
-**Not submitted.** This is the text and the files for a merge request against
-[fdroiddata](https://gitlab.com/fdroid/fdroiddata), to be submitted by the maintainer.
+**Submitted on December 23, 2026** as [fdroiddata !63827](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63827), from the
+maintainer's fork. The merge request there is the current text; this page keeps the background.
+All nine jobs of its pipeline passed, including `fdroid build` and `check apk`.
+
+A test build of the recipe in F-Droid's `buildserver-trixie` image, with steps modelled on their CI
+job and limited to 4 CPUs and 16 GB, succeeded on the same day. F-Droid's tool compared it with the
+published FOSS APK and accepted it. With 22 CPUs visible, the build ran out of Kotlin compiler heap:
+the Kotlin daemon inherits the 2 GB in `org.gradle.jvmargs`. If F-Droid's builder hits that, add
+`kotlin.daemon.jvmargs=-Xmx4g` to `gradle.properties` in `prebuild` (not tested).
 
 ## Why it is needed, and when
 
@@ -10,10 +17,9 @@
 no iperf source, so the automatic 1.8.0 build would fail: F-Droid has no NDK installed for it and
 does not allow the build to download the iperf tarball.
 
-The tag was pushed on December 23, 2026, so submit it now, ideally before F-Droid's update check picks
-the tag up.
+The tag was pushed and the merge request submitted on December 23, 2026.
 
-## Before submitting
+## Steps before submitting (done)
 
 1. Done: [`fdroid/com.ventouxlabs.netlens.yml`](../fdroid/com.ventouxlabs.netlens.yml) names the tag
    commit, `83de12fb39399e40a1f9254f774c34048c7a5ddc` (`git rev-list -n 1 v1.8.0`).
@@ -76,5 +82,5 @@ A git worktree is not a valid comparison: the Android Gradle plugin cannot read 
 `:app` now pins the same NDK as `core:iperf`. It strips the merged native libraries, and without the
 pin it looks for the plugin's default NDK, which F-Droid would not have installed.
 
-**Not checked:** a build on another host or JDK distribution, the F-Droid buildserver itself, and the
-signed APK. The first `fdroid build` against the published `Binaries:` file is the real test.
+The December 23 container build (see the top) also matched the published, signed APK. **Not checked:**
+F-Droid's production buildserver.

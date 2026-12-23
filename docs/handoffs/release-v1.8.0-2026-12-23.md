@@ -14,14 +14,15 @@ The release is version code 28. The annotated tag `v1.8.0` points to commit
   downloaded APK is 1.8.0 (28) and carries the certificate above.
 - The Play production job failed on its first attempt, before any upload: Maven Central answered the
   Gradle build with HTTP 429 (too many requests). Rerunning only that job
-  (`gh run rerun <run id> --failed`) succeeded at 15:38 UTC. Storefront availability was not verified.
+  (`gh run rerun <run id> --failed`) succeeded at 15:38 UTC. The public store page showed
+  1.8.0 later the same day.
 - F-Droid still suggested 1.7.0 (27) after publication.
 
 ## Open
 
-- **F-Droid:** the [merge request](../fdroid-mr-1.8.0.md) has not been submitted. Without it the automatic
-  1.8.0 build is expected to fail. Afterwards, check the build against the published FOSS APK and then
-  the [listing](https://f-droid.org/packages/com.ventouxlabs.netlens/).
+- **F-Droid:** [fdroiddata !63827](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63827) is submitted
+  and awaits review ([background](../fdroid-mr-1.8.0.md)). A container test build matched the published
+  FOSS APK. After it merges, check the [listing](https://f-droid.org/packages/com.ventouxlabs.netlens/).
 - **Phone checks:** most checks ran on debug builds on a Pixel 8 Pro. What was not tried is listed in the
   [review handoff](unreleased-review-2026-12-07.md) and the [changelog](../../CHANGELOG.md).
 - **Baseline profile:** it dates from November 26. Refresh it before the next release.
