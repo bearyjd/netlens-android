@@ -65,6 +65,9 @@ asking. L5 (Live Update ping) has unverified eligibility and needs a device firs
 
 ## Open phone checks
 
+Some of these were covered on December 23; see the
+[Pixel 8 Pro pass](unreleased-review-2026-12-07.md#pixel-8-pro-release-candidate-pass-december-23).
+
 - **Home (#367):** the row on Wi-Fi with no scan, offline, mobile data, VPN and Ethernet; no stale
   or flashed row after returning, and the row back after clearing LAN Scan History; large font, dark theme and TalkBack.
 - **Wi-Fi card (#365):** plausible channels in each band, a 320 MHz router if available, layout at

@@ -41,28 +41,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   device's IP address and "Wake" fills in its MAC address; nothing is scanned or
   sent until you tap the button on that screen. "Wake" appears only when the
   device has a MAC address that can be woken. Save or undo unsaved changes to
-  the device first. Not yet tried on a phone.
+  the device first. Tried on a Pixel 8 Pro: "Check ports" only filled in the address. "Wake" has not been
+  tried on a phone.
 - Wake-on-LAN links (`netlens://feature/wol?query=<MAC>`) can fill in a MAC
   address, and running a Wake-on-LAN entry again from History now fills in its
   MAC address and the broadcast address it was sent to. Neither sends anything until you tap Send. When a MAC address is
   filled in this way, the Quick Send form is shown above your saved targets.
-  Not yet tried on a phone.
+  Tried on a Pixel 8 Pro with a made-up MAC address; no computer was woken.
 - Home can now suggest a first step. With no network connection it offers Connection Diagnosis; on
   Wi-Fi or Ethernet with no LAN scan in History it offers LAN Scan. Tapping the row only opens the
-  tool and never starts a scan. Not yet tried on a phone.
+  tool and never starts a scan. Tried on a Pixel 8 Pro: the LAN Scan row appeared
+  on Wi-Fi. Tapping it, and the offline row, were not tried.
 - Wi-Fi Analyzer has a channel crowding card for the selected band (Pro). It rates each 20 MHz
   channel Light, Moderate or Heavy from the networks in the last scan, counting their signal and
   channel width, and lists the channels where no networks were seen. It shows when the scan was
   taken and says when it is based on earlier results. The card counts only networks the phone could
   hear: it does not measure traffic or other interference or predict speed, and your router or
-  country may not allow every channel shown. Not yet tried on a phone.
+  country may not allow every channel shown. Tried on a Pixel 8 Pro in the
+  5 GHz band.
 - Preview and copy Wi-Fi networks as CSV or compare two saved surveys and
   export the comparison as text or CSV. Pro users can share from the preview.
   These exports omit hardware addresses and coordinates.
-  Not yet tried on a phone.
+  Tried on a Pixel 8 Pro: the network list preview. Not tried: sharing it, or exporting a comparison.
 - Preview a connection diagnosis alongside the latest saved Ping, DNS, TLS
   and Traceroute statistics. The summary omits hosts and IP addresses.
-  Not yet tried on a phone.
+  Tried on a Pixel 8 Pro with a saved trace.
 - See what changed between the latest two saved LAN scans of the same
   verified network. Uncertain observations are counted separately.
   Not yet tried on a phone.
@@ -155,7 +158,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   loss at one hop with none further on is not loss on the path. A VPN found answering probes itself
   before or after a round discards the trace, including any new addresses. No new service is used:
   hop locations still come from ipwho.is, and a new public address is looked up there once per
-  trace. History keeps the trace as it was first saved. Not yet tried on a phone.
+  trace. History keeps the trace as it was first saved. Tried on a Pixel 8 Pro: one round
+  on a one-hop trace to the router.
 - **More detail in DNS Lookup.** Each record type now says what the server replied: records, no
   record of that type, a name or alias target that does not exist (NXDOMAIN), an error code such as
   SERVFAIL, no response in time, or a failed query. Other records in the answer, such as the CNAME chain behind an address, are listed.
@@ -197,6 +201,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 - A LAN scan opened in History lists device addresses instead of fragments of the stored data.
 - LAN scan and Wi-Fi survey comparisons keep their selections when the screen is recreated.
+- Editing a saved Wake-on-LAN target no longer replaces its broadcast address and port with the ones
+  in the Quick Send form.
 - Typing a MAC address in Wake-on-LAN no longer scrambles the order of the characters
   ([#348](https://github.com/bearyjd/netlens-android/pull/348), thanks to @nova2moon).
 - Fixed Send to NetLens opening with an empty host when a browser included a
@@ -268,7 +274,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   the destination instead of probing on to hop 30, and shows numeric addresses, so hop locations can
   be found. A finished trace is now kept in History even if you leave or start another while
   locations are still loading. `ping` no longer looks up router names, and only a public IP address is ever sent to the
-  location lookup. Not yet tried on a phone.
+  location lookup. Tried on a Pixel 8 Pro with a one-hop trace to the router; longer routes were not tried.
 - Traceroute shows an error for a name that cannot be looked up, or when `ping` cannot send the first probe,
   instead of 30 rows of timeouts.
 - Traceroute stops at a reply saying the destination network, host, port or protocol is
@@ -277,7 +283,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - Traceroute has Ping's second check for a VPN that makes up replies (#236): when the target goes
   through a VPN, it also pings two reserved addresses that no device can hold. If both reply, no
   trace is shown or saved. Under a VPN that does not answer them, the trace starts a few seconds
-  later than before. None of these Traceroute changes has been tried on a phone.
+  later than before. The VPN check, the
+  lookup and send errors, and the unreachable replies have not been tried on a phone.
 
 ## [1.7.0] - 2026-12-05
 
