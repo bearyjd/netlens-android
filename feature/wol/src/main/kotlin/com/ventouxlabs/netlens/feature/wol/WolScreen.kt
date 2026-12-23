@@ -16,7 +16,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -60,6 +62,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.data.model.WolTarget
 import com.ventouxlabs.netlens.core.ui.resolve
+import com.ventouxlabs.netlens.feature.wol.model.WolUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -196,31 +199,74 @@ fun WolScreen(
         }
     }
 
-    if (uiState.showAddDialog) {
-        AddTargetDialog(
-            label = uiState.addLabel,
-            mac = uiState.addMac,
-            isEditing = uiState.editingTarget != null,
-            onLabelChanged = viewModel::onAddLabelChanged,
-            onMacChanged = viewModel::onAddMacChanged,
-            onDismiss = viewModel::hideAddDialog,
-            onSave = {
-                if (uiState.editingTarget != null) {
-                    viewModel.updateTarget(
-                        label = uiState.addLabel,
-                        macAddress = uiState.addMac,
-                    )
-                } else {
-                    viewModel.saveTarget(
-                        label = uiState.addLabel,
-                        macAddress = uiState.addMac,
-                        broadcastIp = uiState.broadcastIp,
-                        port = uiState.port,
-                    )
-                }
-            },
-        )
-    }
+    if (uiState.showAddDialog) TargetDialog(uiState, viewModel)
+}
+
+/** Where the dialog's parts are placed: in a dialog window, except under test. */
+internal typealias DialogFrame = @Composable (
+    onDismiss: () -> Unit,
+    title: @Composable () -> Unit,
+    text: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: @Composable () -> Unit,
+) -> Unit
+
+private val AlertDialogFrame: DialogFrame = { onDismiss, title, text, confirmButton, dismissButton ->
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        text = text,
+        confirmButton = confirmButton,
+        dismissButton = dismissButton,
+    )
+}
+
+/**
+ * The add or edit dialog, wired to the ViewModel. A Robolectric Compose test never goes idle with a
+ * text field in a dialog window, so tests pass a [frame] that lays the same parts out inline.
+ */
+@Composable
+internal fun TargetDialog(
+    uiState: WolUiState,
+    viewModel: WolViewModel,
+    frame: DialogFrame = AlertDialogFrame,
+) {
+    val isEditing = uiState.editingTarget != null
+    val canSave = uiState.addLabel.isNotBlank() && uiState.addMac.isNotBlank() &&
+        uiState.isAddBroadcastIpValid && uiState.isAddPortValid
+    frame(
+        viewModel::hideAddDialog,
+        { Text(stringResource(if (isEditing) R.string.wol_dialog_title_edit else R.string.wol_dialog_title_add)) },
+        {
+            TargetFields(
+                uiState = uiState,
+                onLabelChanged = viewModel::onAddLabelChanged,
+                onMacChanged = viewModel::onAddMacChanged,
+                onBroadcastIpChanged = viewModel::onAddBroadcastIpChanged,
+                onPortChanged = viewModel::onAddPortChanged,
+            )
+        },
+        {
+            TextButton(
+                onClick = onClick@{
+                    val port = uiState.addPort.toIntOrNull() ?: return@onClick
+                    if (isEditing) {
+                        viewModel.updateTarget(uiState.addLabel, uiState.addMac, uiState.addBroadcastIp, port)
+                    } else {
+                        viewModel.saveTarget(uiState.addLabel, uiState.addMac, uiState.addBroadcastIp, port)
+                    }
+                },
+                enabled = canSave,
+            ) {
+                Text(stringResource(if (isEditing) R.string.wol_button_update else R.string.wol_button_save))
+            }
+        },
+        {
+            TextButton(onClick = viewModel::hideAddDialog) {
+                Text(stringResource(R.string.wol_button_cancel))
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -364,50 +410,59 @@ private fun ManualSendSection(
 }
 
 @Composable
-private fun AddTargetDialog(
-    label: String,
-    mac: String,
-    isEditing: Boolean,
+private fun TargetFields(
+    uiState: WolUiState,
     onLabelChanged: (String) -> Unit,
     onMacChanged: (String) -> Unit,
-    onDismiss: () -> Unit,
-    onSave: () -> Unit,
+    onBroadcastIpChanged: (String) -> Unit,
+    onPortChanged: (String) -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (isEditing) stringResource(R.string.wol_dialog_title_edit) else stringResource(R.string.wol_dialog_title_add)) },
-        text = {
-            Column {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = onLabelChanged,
-                    label = { Text(stringResource(R.string.wol_label_label)) },
-                    placeholder = { Text(stringResource(R.string.wol_placeholder_label)) },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                MacAddressTextField(
-                    value = mac,
-                    onValueChange = onMacChanged,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onSave,
-                enabled = label.isNotBlank() && mac.isNotBlank(),
-            ) {
-                Text(if (isEditing) stringResource(R.string.wol_button_update) else stringResource(R.string.wol_button_save))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.wol_button_cancel))
-            }
-        },
-    )
+    // Scrolls so every field stays reachable at large font sizes and above the keyboard.
+    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+        OutlinedTextField(
+            value = uiState.addLabel,
+            onValueChange = onLabelChanged,
+            label = { Text(stringResource(R.string.wol_label_label)) },
+            placeholder = { Text(stringResource(R.string.wol_placeholder_label)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        MacAddressTextField(
+            value = uiState.addMac,
+            onValueChange = onMacChanged,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = uiState.addBroadcastIp,
+            onValueChange = onBroadcastIpChanged,
+            label = { Text(stringResource(R.string.wol_label_broadcast_ip)) },
+            isError = !uiState.isAddBroadcastIpValid,
+            supportingText = if (uiState.isAddBroadcastIpValid) {
+                null
+            } else {
+                { Text(stringResource(R.string.wol_error_invalid_broadcast_ip)) }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedTextField(
+            value = uiState.addPort,
+            onValueChange = onPortChanged,
+            label = { Text(stringResource(R.string.wol_label_port)) },
+            isError = !uiState.isAddPortValid,
+            supportingText = if (uiState.isAddPortValid) {
+                null
+            } else {
+                { Text(stringResource(R.string.wol_error_invalid_port)) }
+            },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+    }
 }
 
 private fun sanitizeMacHex(input: String): String =

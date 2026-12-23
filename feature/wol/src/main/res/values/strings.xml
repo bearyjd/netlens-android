@@ -21,6 +21,8 @@
     <string name="wol_button_update">Update</string>
     <string name="wol_button_save">Save</string>
     <string name="wol_button_cancel">Cancel</string>
+    <string name="wol_error_invalid_broadcast_ip">Enter an IPv4 address, such as 192.168.1.255</string>
+    <string name="wol_error_invalid_port">Enter a port from 1 to 65535</string>
     <string name="wol_status_sent">Magic packet sent to %1$s</string>
     <string name="wol_error_send_failed">Failed to send magic packet</string>
     <string name="wol_error_save_failed">Failed to save target</string>
