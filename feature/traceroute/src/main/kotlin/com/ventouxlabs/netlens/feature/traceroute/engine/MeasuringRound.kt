@@ -32,24 +32,35 @@ internal fun addresses(hops: List<TracerouteHop>): List<String> =
     hops.flatMap { hop -> listOfNotNull(hop.ip) + hop.laterAddresses.map { it.ip } }.distinct()
 
 /**
- * [hops] with each address in [answers] that its TTL did not show yet, up to the limits. An address
- * is never replaced or removed. The destination also answers every probe sent past it, so its reply
- * counts only at the lowest TTL that reached it.
+ * [hops] with each address in [answers] that its TTL did not show yet, up to the limits. The hops and
+ * addresses of the finished trace are never changed.
+ *
+ * The destination also answers every probe sent past it, so its reply counts only at the lowest TTL
+ * that reached it, and not at all when that TTL or a lower one already shows the address. A lost
+ * probe can put it too high in one round, so when it arrives lower in a later round, the later
+ * address moves down with its statistics and location. This is the only case in which a later address
+ * is removed. It stays where it is while the lower TTL has no room for it.
  */
 internal fun withAnswers(hops: List<TracerouteHop>, answers: Map<RouteProbe, TtlAnswer?>): List<TracerouteHop> {
+    // By the address that replied: a name with several addresses has a destination for each.
     val arrivalTtl = answers.entries
-        .filter { it.value?.arrived == true }
-        .groupBy({ it.key.target }, { it.key.ttl })
-        .mapValues { (_, ttls) -> ttls.min() }
+        .mapNotNull { (probe, answer) -> answer?.takeIf { it.arrived }?.let { it.ip to probe.ttl } }
+        .sortedBy { it.second }
+        .distinctBy { it.first }
+        .toMap()
+    // Moves come first, so the room that they free is there for the new addresses.
+    val moved = arrivalTtl.entries.fold(hops) { current, (ip, ttl) -> movedDown(current, ip, ttl) }
     val seen = answers.entries.mapNotNull { (probe, answer) ->
-        answer?.takeUnless { it.arrived && probe.ttl > arrivalTtl.getValue(probe.target) }?.let { probe.ttl to it.ip }
+        answer
+            ?.takeUnless { it.arrived && (probe.ttl > arrivalTtl.getValue(it.ip) || shownUpTo(moved, it.ip, probe.ttl)) }
+            ?.let { probe.ttl to it.ip }
     }.toMap()
-    val locations = hops.flatMap { hop ->
+    val locations = moved.flatMap { hop ->
         listOf(hop.ip to hop.location) + hop.laterAddresses.map { it.ip to it.location }
     }.toMap()
 
-    var room = MAX_LATER_ADDRESSES_PER_TRACE - hops.sumOf { it.laterAddresses.size }
-    return hops.map { hop ->
+    var room = MAX_LATER_ADDRESSES_PER_TRACE - moved.sumOf { it.laterAddresses.size }
+    return moved.map { hop ->
         val ip = seen[hop.hopNumber]
         if (ip == null || ip == hop.ip || hop.laterAddresses.any { it.ip == ip } ||
             hop.laterAddresses.size >= MAX_LATER_ADDRESSES_PER_HOP || room <= 0
@@ -58,6 +69,27 @@ internal fun withAnswers(hops: List<TracerouteHop>, answers: Map<RouteProbe, Ttl
         }
         room--
         hop.copy(laterAddresses = hop.laterAddresses + LaterAddress(ip, location = locations[ip]))
+    }
+}
+
+/** Whether [ip] is on screen at [ttl] or below it. */
+private fun shownUpTo(hops: List<TracerouteHop>, ip: String, ttl: Int): Boolean =
+    addresses(hops.filter { it.hopNumber <= ttl }).contains(ip)
+
+/**
+ * [hops] with the later address [ip] taken from above [ttl] and put at [ttl]. Unchanged when there is
+ * none above, when [ip] is already shown at [ttl] or below, or when the hop at [ttl] is full.
+ */
+private fun movedDown(hops: List<TracerouteHop>, ip: String, ttl: Int): List<TracerouteHop> {
+    val above = hops.filter { it.hopNumber > ttl }.flatMap { it.laterAddresses }.firstOrNull { it.ip == ip }
+    val hasRoom = hops.any { it.hopNumber == ttl && it.laterAddresses.size < MAX_LATER_ADDRESSES_PER_HOP }
+    if (above == null || !hasRoom || shownUpTo(hops, ip, ttl)) return hops
+    return hops.map { hop ->
+        when {
+            hop.hopNumber == ttl -> hop.copy(laterAddresses = hop.laterAddresses + above)
+            hop.hopNumber > ttl -> hop.copy(laterAddresses = hop.laterAddresses.filterNot { it.ip == ip })
+            else -> hop
+        }
     }
 }
 
