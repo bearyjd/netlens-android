@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [1.8.0] - 2026-12-22
+## [1.8.0] - 2026-12-23
 
 ### Added
 - **LAN Throughput.** Measure TCP throughput to an iperf3 server on your own Wi-Fi network, upload or
