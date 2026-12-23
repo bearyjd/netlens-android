@@ -2,7 +2,7 @@ package com.ventouxlabs.netlens.feature.wol.engine
 
 /*
  * Where a magic packet may be sent. The sender refuses anything else, and the target dialog asks the
- * same two questions before it saves, so a saved target is never one that cannot be sent to.
+ * same two questions before it saves. The MAC address is not covered here.
  */
 
 private const val MAX_PORT = 65535
