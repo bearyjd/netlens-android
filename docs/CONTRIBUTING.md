@@ -5,7 +5,7 @@
 ## Prerequisites
 
 - JDK 17
-- Android SDK with compileSdk 35 (minSdk 29)
+- Android SDK with compileSdk 35 (minSdk 29), plus NDK 27.1.12297006 and CMake 3.22.1 for `core:iperf`
 - Android Studio Ladybug or later (recommended)
 
 No `local.properties` setup is needed beyond `sdk.dir` — release signing is only required for release builds (see [RELEASING.md](RELEASING.md)).
@@ -20,7 +20,7 @@ No `local.properties` setup is needed beyond `sdk.dir` — release signing is on
 | `./gradlew :feature:ping:testDebugUnitTest` | Tests for one feature/core module (unflavored) |
 | `./gradlew :app:testFossDebugUnitTest` | Tests for `:app` (flavored — only `:app` has flavors) |
 
-**All three test tasks, every time.** They cover disjoint source sets and dropping one silently skips tests rather than failing: `testFossDebugUnitTest` reaches `src/test` + `src/testFoss`, `testDebugUnitTest` reaches the unflavored library modules, and `testGplayDebugUnitTest` is the *only* one that reaches `src/testGplay` — where the billing tests live (`ITEM_ALREADY_OWNED`, purchase acknowledgement). Those were once written but never executed. `.github/workflows/ci.yml:36-41` carries the same warning; a two-task run looks green while proving nothing about gplay.
+**All three test tasks, every time.** They cover disjoint source sets and dropping one silently skips tests rather than failing: `testFossDebugUnitTest` reaches `src/test` + `src/testFoss`, `testDebugUnitTest` reaches the unflavored library modules, and `testGplayDebugUnitTest` is the *only* one that reaches `src/testGplay` — where the billing tests live (`ITEM_ALREADY_OWNED`, purchase acknowledgement). Those were once written but never executed. the test step in `.github/workflows/ci.yml` carries the same warning; a two-task run looks green while proving nothing about gplay.
 
 Test failures print the full exception and stack trace (`testLogging` in `AndroidLibraryConventionPlugin` and `app/build.gradle.kts`). If you only see a test name, you are on an older revision — nothing else in the build prints the cause, and reconstructing it means hand-parsing `build/test-results/**/TEST-*.xml`.
 
@@ -44,7 +44,7 @@ they never appear on a runtime classpath. See the [feature index](CODEMAPS/featu
 - CI picks up tests in any module with a `src/test` tree automatically — no workflow edits needed.
 - Robolectric is **opt-in and deliberately scoped**: use it for real Room SQL and migrations
   (`core:data`), widget lifecycle, and Compose interactions that need Android windows or
-  saved-instance state (`core:ui`, `feature:diagnosis`, `feature:lanscan`, `feature:wifi`). Keep pure logic behind
+  saved-instance state (for example `core:ui`, `app`, `feature:diagnosis`, `feature:lanscan`, `feature:wifi`). Keep pure logic behind
   testable seams and use Paparazzi for render-only smoke tests. Known shadow limits are recorded in
   [the roadmap archive](archive/agent-roadmap-2026-09-13.md).
 - No instrumentation (`androidTest`) tests exist; anything needing a real device (live `WifiInfo` via `transportInfo`, `SignalStrength` dbm extraction) is flagged in the roadmap rather than faked.

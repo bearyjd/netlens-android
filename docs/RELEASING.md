@@ -10,7 +10,7 @@
 
 <!-- AUTO-GENERATED from app/build.gradle.kts and .github/workflows/ — regenerate with /update-docs. -->
 
-Resolution is **per field, not all-or-nothing** (`app/build.gradle.kts:25-42`): each key is read from `local.properties` first, and falls through to its environment variable when the property is absent *or blank*. So a half-filled `local.properties` silently takes some values from one source and some from the other.
+Resolution is **per field, not all-or-nothing** (the `signingConfigs` block in `app/build.gradle.kts`): each key is read from `local.properties` first, and falls through to its environment variable when the property is absent *or blank*. So a half-filled `local.properties` silently takes some values from one source and some from the other.
 
 | Variable | `local.properties` key | Required for | Description |
 |---|---|---|---|
@@ -20,11 +20,11 @@ Resolution is **per field, not all-or-nothing** (`app/build.gradle.kts:25-42`): 
 | `RELEASE_KEY_PASSWORD` | `release.keyPassword` | Local release builds | Key password |
 | `RELEASE_KEYSTORE_BASE64` | — | CI only | Base64 keystore, decoded to a temp file by `release.yml` / `play-publish.yml`, which then sets `RELEASE_STORE_FILE` |
 
-In this repo `local.properties` holds only `sdk.dir`; everything else comes from the environment. All five are GitHub Actions secrets.
+`local.properties` is ignored by git, so signing values kept there stay on that machine. All five variables are GitHub Actions secrets.
 
 **Failure signal:** if `assembleRelease` produces `*-unsigned.apk`, the signing config resolved to nothing. That means the env wiring is wrong — fix it, do not push. A signed local build is the pre-flight for any release.
 
-CI never exposes these on pull requests: `ci.yml` builds release artifacts deliberately unsigned (`ci.yml:78`).
+CI never exposes these on pull requests: `ci.yml` builds release artifacts deliberately unsigned in its `release-build` job.
 
 ## Version Bump
 
@@ -111,7 +111,8 @@ is authoritative; this repo's `fdroid/` files are historical submission referenc
 **Required Play Store assets** (one-time setup):
 - App icon: 512x512 PNG
 - Feature graphic: 1024x500 PNG
-- Screenshots: 2-8 phone screenshots (1080x1920)
+- Screenshots: 2-8 phone screenshots, no alpha, long side at most twice the short side. The current set and how
+  to retake it are in [play-store.md](play-store.md#capturing-phone-screenshots)
 - Privacy policy URL pointing to `docs/PRIVACY_POLICY.md` on GitHub or its hosted equivalent
 - Content rating questionnaire completed in Play Console
 
