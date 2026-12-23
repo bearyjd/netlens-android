@@ -328,13 +328,99 @@ class WolViewModelTest {
 
         viewModel.editTarget(saved)
         viewModel.onAddLabelChanged("Office router")
-        viewModel.updateTarget(
-            label = viewModel.state.value.addLabel,
-            macAddress = viewModel.state.value.addMac,
-        )
+        saveDialog()
 
         assertEquals(listOf(saved.copy(label = "Office router")), viewModel.state.value.savedTargets)
         assertFalse(viewModel.state.value.showAddDialog)
+    }
+
+    /** What the dialog's Update button does. */
+    private fun saveDialog() = with(viewModel.state.value) {
+        viewModel.updateTarget(addLabel, addMac, addBroadcastIp, addPort.toInt())
+    }
+
+    private fun savedRouter(): WolTarget {
+        viewModel.saveTarget("Router", "AA:BB:CC:DD:EE:FF", "192.168.1.255", 7)
+        viewModel.onBroadcastIpChanged("10.0.0.255")
+        viewModel.onPortChanged(4000)
+        return viewModel.state.value.savedTargets.single()
+    }
+
+    @Test
+    fun `editing starts from the target's own address and port and saves changes to both`() {
+        val saved = savedRouter()
+
+        viewModel.editTarget(saved)
+        assertEquals("192.168.1.255", viewModel.state.value.addBroadcastIp)
+        assertEquals("7", viewModel.state.value.addPort)
+
+        viewModel.onAddBroadcastIpChanged("172.16.0.255")
+        viewModel.onAddPortChanged("")
+        assertEquals("", viewModel.state.value.addPort)
+        viewModel.onAddPortChanged("9")
+        saveDialog()
+
+        assertEquals(
+            listOf(saved.copy(broadcastIp = "172.16.0.255", port = 9)),
+            viewModel.state.value.savedTargets,
+        )
+        assertEquals("10.0.0.255", viewModel.state.value.broadcastIp)
+        assertEquals(4000, viewModel.state.value.port)
+    }
+
+    @Test
+    fun `adding starts from the Quick Send address and port and editing them leaves Quick Send alone`() {
+        viewModel.onBroadcastIpChanged("10.0.0.255")
+        viewModel.onPortChanged(4000)
+
+        viewModel.showAddDialog()
+        assertEquals("10.0.0.255", viewModel.state.value.addBroadcastIp)
+        assertEquals("4000", viewModel.state.value.addPort)
+
+        viewModel.onAddBroadcastIpChanged("172.16.0.255")
+        viewModel.onAddPortChanged("7")
+        assertEquals("10.0.0.255", viewModel.state.value.broadcastIp)
+        assertEquals(4000, viewModel.state.value.port)
+    }
+
+    @Test
+    fun `an address or port the sender would refuse is not saved`() {
+        val saved = savedRouter()
+        viewModel.editTarget(saved)
+
+        listOf("", "0", "65536", "abc", "99999999999").forEach {
+            viewModel.onAddPortChanged(it)
+            assertFalse(viewModel.state.value.isAddPortValid, it)
+        }
+        listOf("1", "65535").forEach {
+            viewModel.onAddPortChanged(it)
+            assertTrue(viewModel.state.value.isAddPortValid, it)
+        }
+        listOf("", "router.local", "192.168.1", "192.168.1.256", " 192.168.1.255").forEach {
+            viewModel.onAddBroadcastIpChanged(it)
+            assertFalse(viewModel.state.value.isAddBroadcastIpValid, it)
+        }
+
+        viewModel.updateTarget("Changed", saved.macAddress, "router.local", 9)
+        viewModel.updateTarget("Changed", saved.macAddress, "192.168.1.255", 0)
+        viewModel.saveTarget("New", saved.macAddress, "192.168.1.256", 9)
+        viewModel.saveTarget("New", saved.macAddress, "192.168.1.255", 65536)
+
+        assertEquals(listOf(saved), viewModel.state.value.savedTargets)
+    }
+
+    @Test
+    fun `cancelling an edit changes nothing`() {
+        val saved = savedRouter()
+        viewModel.editTarget(saved)
+        viewModel.onAddBroadcastIpChanged("172.16.0.255")
+        viewModel.onAddPortChanged("9")
+
+        viewModel.hideAddDialog()
+
+        assertEquals(listOf(saved), viewModel.state.value.savedTargets)
+        assertEquals("10.0.0.255", viewModel.state.value.broadcastIp)
+        assertEquals(4000, viewModel.state.value.port)
     }
 
     @Test

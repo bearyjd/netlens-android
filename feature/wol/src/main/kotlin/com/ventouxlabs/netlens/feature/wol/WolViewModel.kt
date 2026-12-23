@@ -18,6 +18,8 @@ import com.ventouxlabs.netlens.core.data.model.WolHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.WolTarget
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.wol.engine.WolSender
+import com.ventouxlabs.netlens.feature.wol.engine.isValidBroadcastIp
+import com.ventouxlabs.netlens.feature.wol.engine.isValidWolPort
 import com.ventouxlabs.netlens.feature.wol.model.WolUiState
 import javax.inject.Inject
 
@@ -101,12 +103,31 @@ class WolViewModel @Inject constructor(
         sendWol(target.macAddress, target.broadcastIp, target.port)
     }
 
+    /** A new target starts from the Quick Send address and port, shown so they can be changed. */
     fun showAddDialog() {
-        _state.update { it.copy(showAddDialog = true, addLabel = "", addMac = "", editingTarget = null) }
+        _state.update {
+            it.copy(
+                showAddDialog = true,
+                addLabel = "",
+                addMac = "",
+                addBroadcastIp = it.broadcastIp,
+                addPort = it.port.toString(),
+                editingTarget = null,
+            )
+        }
     }
 
     fun hideAddDialog() {
-        _state.update { it.copy(showAddDialog = false, addLabel = "", addMac = "", editingTarget = null) }
+        _state.update {
+            it.copy(
+                showAddDialog = false,
+                addLabel = "",
+                addMac = "",
+                addBroadcastIp = "",
+                addPort = "",
+                editingTarget = null,
+            )
+        }
     }
 
     fun onAddLabelChanged(label: String) {
@@ -117,18 +138,29 @@ class WolViewModel @Inject constructor(
         _state.update { it.copy(addMac = formatMac(mac)) }
     }
 
+    fun onAddBroadcastIpChanged(ip: String) {
+        _state.update { it.copy(addBroadcastIp = ip) }
+    }
+
+    fun onAddPortChanged(port: String) {
+        _state.update { it.copy(addPort = port) }
+    }
+
     fun editTarget(target: WolTarget) {
         _state.update {
             it.copy(
                 showAddDialog = true,
                 addLabel = target.label,
                 addMac = target.macAddress,
+                addBroadcastIp = target.broadcastIp,
+                addPort = target.port.toString(),
                 editingTarget = target,
             )
         }
     }
 
     fun saveTarget(label: String, macAddress: String, broadcastIp: String, port: Int) {
+        if (!isValidBroadcastIp(broadcastIp) || !isValidWolPort(port)) return
         viewModelScope.launch {
             runCatching {
                 wolTargetDao.insert(
@@ -146,8 +178,8 @@ class WolViewModel @Inject constructor(
         }
     }
 
-    /** The dialog shows only label and MAC, so the target keeps its own broadcast address and port. */
-    fun updateTarget(label: String, macAddress: String) {
+    fun updateTarget(label: String, macAddress: String, broadcastIp: String, port: Int) {
+        if (!isValidBroadcastIp(broadcastIp) || !isValidWolPort(port)) return
         val target = _state.value.editingTarget ?: return
         viewModelScope.launch {
             runCatching {
@@ -155,6 +187,8 @@ class WolViewModel @Inject constructor(
                     target.copy(
                         label = label,
                         macAddress = macAddress,
+                        broadcastIp = broadcastIp,
+                        port = port,
                     ),
                 )
             }.onFailure { error ->
