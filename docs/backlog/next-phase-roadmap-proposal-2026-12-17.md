@@ -4,7 +4,7 @@
 >
 > | Item | Status | Left over |
 > | --- | --- | --- |
-> | N0 16 KB | Static alignment passed; CI loads the x86_64 library under 16 KB page-size emulation (#292) | arm64-v8a load on a 16 KB device or image |
+> | N0 16 KB | Done December 23: static alignment passed, CI loads the x86_64 library under 16 KB page-size emulation (#292), and the published 1.8.0 APK's arm64-v8a libraries load on a 16 KB arm64 kernel in QEMU, where iperf also runs | A run on a 16 KB phone would be extra assurance |
 > | N1 permission gate | Merged (#330, #332) | |
 > | N2 Diagnosis verdict | Merged (#333, #334) | The report was not merged into one dialog with a format toggle |
 > | N3 quick paths | Merged: host chips (#335 to #338), Paste (#352), Open and run, History rerun and Ping handoffs (#353), host as save name (#354) | Phone check of Paste in every tool, and of autostart in DNS, TLS and Traceroute (Ping autostart was [tried on a Pixel 8 Pro](../handoffs/pixel-watch-host-shortcuts-2026-12-21.md)) |
