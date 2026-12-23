@@ -10,13 +10,13 @@
 no iperf source, so the automatic 1.8.0 build would fail: F-Droid has no NDK installed for it and
 does not allow the build to download the iperf tarball.
 
-Submit it right after the `v1.8.0` tag exists, ideally before F-Droid's update check picks the tag up.
+The tag was pushed on December 23, 2026, so submit it now, ideally before F-Droid's update check picks
+the tag up.
 
 ## Before submitting
 
-1. Replace `REPLACE_WITH_THE_V1.8.0_TAG_COMMIT` in
-   [`fdroid/com.ventouxlabs.netlens.yml`](../fdroid/com.ventouxlabs.netlens.yml) with the output of
-   `git rev-list -n 1 v1.8.0`.
+1. Done: [`fdroid/com.ventouxlabs.netlens.yml`](../fdroid/com.ventouxlabs.netlens.yml) names the tag
+   commit, `83de12fb39399e40a1f9254f774c34048c7a5ddc` (`git rev-list -n 1 v1.8.0`).
 2. In fdroiddata, add `srclibs/iperf.yml`:
 
    ```yaml

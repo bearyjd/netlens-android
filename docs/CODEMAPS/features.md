@@ -36,8 +36,7 @@ Pro-gating: share-export buttons gated via `LocalProStatus.current`.
 | feature:widgetsettings | WidgetSettingsScreen | Tools | no | — |
 | feature:lanthroughput | LanThroughputScreen | Connectivity | no | LanThroughputHistoryDao (completed runs only) |
 
-**Release status:** v1.8.0 is a release candidate, not tagged or published
-([what remains](../handoffs/unreleased-review-2026-12-07.md#remaining-release-steps)).
+**Release status:** the latest release is v1.8.0 ([release handoff](../handoffs/release-v1.8.0-2026-12-23.md)).
 
 **Since v1.7.0:** Connection Diagnosis uses the default-network evidence reader and optional endpoint
 probe from `core:network`, with no History storage. LAN Scan compares saved inventories and adds a

@@ -3,8 +3,8 @@
 ## Database
 
 `NetLensDatabase` — Room with exported schemas. v1.7.0 ships schema v20. Schema v21 (saved-scan
-evidence), v22 (device alert history), v23 (LAN throughput history) and v24 (watched-network identity keys) are
-merged and in the v1.8.0 release candidate (not tagged, not published).
+evidence), v22 (device alert history), v23 (LAN throughput history) and v24 (watched-network identity keys)
+ship in v1.8.0.
 
 Forward migrations: `MIGRATION_4_5` … `MIGRATION_23_24` in `DataModule`.
 Recent: v13 = device inventory (`WatchedNetworkEntity`, `KnownDeviceEntity.customName/

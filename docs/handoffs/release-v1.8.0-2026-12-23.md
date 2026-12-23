@@ -1,0 +1,27 @@
+# NetLens v1.8.0 release
+
+The release is version code 28. The annotated tag `v1.8.0` points to commit
+`83de12fb39399e40a1f9254f774c34048c7a5ddc`.
+
+- CI passed on `83de12fb` before the tag was pushed.
+- The maintainer confirmed the signing certificate
+  (`8fdfc928f8f04c6fbca94d4712a599570b5262b71897f4f576f090aa086ae2b4`) and the Play Data safety check,
+  and approved the tag.
+- The signed local build was made at `f5c25ded`. Only documentation and store images changed between
+  that commit and the tag.
+- The [Release run](https://github.com/bearyjd/netlens-android/actions/runs/51362110938) published the
+  [GitHub release](https://github.com/bearyjd/netlens-android/releases/tag/v1.8.0) at 15:15 UTC. The
+  downloaded APK is 1.8.0 (28) and carries the certificate above.
+- The Play production job failed on its first attempt, before any upload: Maven Central answered the
+  Gradle build with HTTP 429 (too many requests). Rerunning only that job
+  (`gh run rerun <run id> --failed`) succeeded at 15:38 UTC. Storefront availability was not verified.
+- F-Droid still suggested 1.7.0 (27) after publication.
+
+## Open
+
+- **F-Droid:** the [merge request](../fdroid-mr-1.8.0.md) has not been submitted. Without it the automatic
+  1.8.0 build is expected to fail. Afterwards, check the build against the published FOSS APK and then
+  the [listing](https://f-droid.org/packages/com.ventouxlabs.netlens/).
+- **Phone checks:** most checks ran on debug builds on a Pixel 8 Pro. What was not tried is listed in the
+  [review handoff](unreleased-review-2026-12-07.md) and the [changelog](../../CHANGELOG.md).
+- **Baseline profile:** it dates from November 26. Refresh it before the next release.

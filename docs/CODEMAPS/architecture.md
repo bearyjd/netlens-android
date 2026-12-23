@@ -2,9 +2,7 @@
 
 Package: `com.ventouxlabs.netlens`
 
-Release status: v1.8.0 is a release candidate, not tagged or published
-([what remains](../handoffs/unreleased-review-2026-12-07.md#remaining-release-steps)). The latest
-release is v1.7.0.
+Release status: the latest release is v1.8.0 ([release handoff](../handoffs/release-v1.8.0-2026-12-23.md)).
 
 ## Module Graph
 

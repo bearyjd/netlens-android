@@ -60,7 +60,7 @@ Builds:
 
   - versionName: 1.8.0
     versionCode: 28
-    commit: REPLACE_WITH_THE_V1.8.0_TAG_COMMIT
+    commit: 83de12fb39399e40a1f9254f774c34048c7a5ddc
     subdir: app
     gradle:
       - foss
