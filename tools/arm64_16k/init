@@ -1,0 +1,57 @@
+#!/bb/busybox sh
+# First process in the emulated machine: just enough of Android's startup for dalvikvm to run.
+export PATH=/bb
+b=/bb/busybox
+$b mount -t proc p /proc
+$b mount -t sysfs s /sys
+$b mount -t devtmpfs d /dev 2>/dev/null
+$b mount -t tmpfs t /data
+$b mkdir -p /data/local/tmp /data/dalvik-cache /tmp
+for root in /dev /deb/dev; do
+  $b mkdir -p $root
+  for x in "null 1 3" "zero 1 5" "random 1 8" "urandom 1 9"; do
+    set -- $x
+    [ -e $root/$1 ] || $b mknod -m 666 $root/$1 c $2 $3
+  done
+done
+$b ifconfig lo 127.0.0.1 up
+$b uname -a
+
+# The iperf server is Debian's, in its own root.
+$b mount -t proc p /deb/proc
+$b chroot /deb /usr/bin/iperf3 -s >/data/server.log 2>&1 &
+$b sleep 4
+
+art=/apex/com.android.art
+export ANDROID_ROOT=/system ANDROID_DATA=/data TMPDIR=/data/local/tmp ANDROID_ART_ROOT=$art
+export ANDROID_I18N_ROOT=/apex/com.android.i18n ANDROID_TZDATA_ROOT=/apex/com.android.tzdata
+libs=$art/lib64:/apex/com.android.i18n/lib64:/apex/com.android.runtime/lib64/bionic:/system/lib64
+for m in conscrypt os.statsd neuralnetworks media adbd tethering; do libs=$libs:/apex/com.android.$m/lib64; done
+export LD_LIBRARY_PATH=$libs
+
+# Android writes this file at boot. There is no "system" namespace, as on a device: adding one makes
+# the linker load a second libc.
+{
+  echo "dir.check = $art/bin"
+  echo "[check]"
+  echo "additional.namespaces = com_android_art,com_android_i18n,com_android_conscrypt"
+  echo "namespace.default.isolated = false"
+  echo "namespace.default.visible = true"
+  echo "namespace.default.search.paths = $libs"
+  for n in com_android_art com_android_i18n com_android_conscrypt; do
+    echo "namespace.$n.isolated = false"
+    echo "namespace.$n.visible = true"
+    echo "namespace.$n.search.paths = /nonexistent"
+    echo "namespace.$n.links = default"
+    echo "namespace.$n.link.default.allow_all_shared_libs = true"
+  done
+} > /linkerconfig/ld.config.txt
+
+boot=
+for j in core-oj core-libart okhttp bouncycastle apache-xml; do boot=$boot$art/javalib/$j.jar:; done
+boot=$boot/apex/com.android.i18n/javalib/core-icu4j.jar:/system/framework/framework.jar
+export BOOTCLASSPATH=$boot DEX2OATBOOTCLASSPATH=$boot
+$art/bin/dalvikvm64 -Xbootclasspath:$boot -Xbootclasspath-locations:$boot -Xnoimage-dex2oat \
+  -Xusejit:false -cp /work/main.jar:/work/app.apk LoadCheck 2>&1
+echo "exit $?"
+$b poweroff -f

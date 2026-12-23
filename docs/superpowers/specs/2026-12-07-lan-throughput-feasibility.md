@@ -1,6 +1,6 @@
 # LAN throughput feasibility
 
-Status: routing and cancellation demonstrated on phones, and a screen drives the engine and saves completed runs to History; release packaging is not finished; 16 KB alignment passes static checks and the x86_64 library loads under 16 KB page-size emulation (4 KB kernel); the arm64-v8a library has not been loaded with 16 KB pages.
+Status: routing and cancellation demonstrated on phones, and a screen drives the engine and saves completed runs to History; release packaging is not finished; 16 KB alignment passes static checks and the x86_64 library loads under 16 KB page-size emulation (4 KB kernel); the arm64-v8a library loads and runs on a 16 KB arm64 kernel in QEMU, not yet on a phone with 16 KB pages.
 
 ## Recommendation
 
@@ -127,6 +127,28 @@ This covers a debug instrumented-test APK of `core:iperf` only. Not verified: th
 library, a 16 KB kernel, any phone with 16 KB pages, loading from the signed or release app APK, and
 a throughput run with 16 KB pages. The workflow runs again on pull requests that touch
 `core/iperf/`.
+
+### 16 KB arm64 load, December 23
+
+**The arm64-v8a libraries of the published 1.8.0 release load and run on a real 16 KB kernel.** This
+was the APK from the GitHub release (SHA-256 `8d16b4d3…98475e`), signed with the release key. It was
+not a phone: QEMU emulated the CPU and booted the 16 KB kernel from Google's Android 15 arm64 image
+(`arm64-v8a-ps16k-35_r05.zip`), and Android's own linker and runtime (`dalvikvm`) loaded the
+libraries straight from the APK. Android 15 has no compatibility mode that could hide a bad build.
+
+- Every `LOAD` segment of its three arm64 libraries is aligned to 16 KB, and `zipalign -P 16` passes.
+- `libnetlensiperf.so`, `libandroidx.graphics.path.so` and `libdatastore_shared_counter.so` load. Only
+  iperf's own code is then run.
+- A 3-second iperf run to a server in the same machine finishes in each direction, and cancel stops a
+  60-second run after 3 seconds with no socket left open.
+- A control library linked the default way for 4 KB pages fails to load, and the same code linked for
+  16 KB loads. Some other 4 KB layouts do load and crash later, so the script checks the alignment of
+  every library as well.
+
+Not covered: a full Android boot, the app's screens, binding a socket to a Wi-Fi network, the APK that
+Google Play builds for a phone, and a real 16 KB phone. To repeat it after a change to the NDK, iperf
+or packaging (about two minutes after the 1.8 GB image download, with Podman, a JDK, the SDK and an NDK):
+`tools/arm64_16k/run.sh <foss release apk> <work folder>`.
 
 ## First client scope
 
