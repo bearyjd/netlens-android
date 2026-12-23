@@ -21,8 +21,8 @@ NetLens baseline references: [changelog](../../CHANGELOG.md), [feature map](../C
 ## Release readiness
 
 v1.8.0 (28) is tagged; its [release handoff](../handoffs/release-v1.8.0-2026-12-23.md) records
-publication. Still open: the [F-Droid merge request](../fdroid-mr-1.8.0.md) (not submitted) and F-Droid
-verification. See the [review handoff](../handoffs/unreleased-review-2026-12-07.md) and the
+publication. Still open: the [F-Droid merge request](../fdroid-mr-1.8.0.md) (submitted,
+awaiting review) and F-Droid verification. See the [review handoff](../handoffs/unreleased-review-2026-12-07.md) and the
 [December 22 handoff](../handoffs/roadmap-run-2026-12-22.md#open-phone-checks) for open phone checks.
 
 | Area | Current status | Remaining |

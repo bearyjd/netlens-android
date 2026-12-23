@@ -1,6 +1,7 @@
-# Mirror of the live fdroiddata recipe plus the proposed 1.8.0 build entry. The live file is
+# Mirror of the live fdroiddata recipe plus the 1.8.0 build entry submitted in
+# https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63827. The live file is
 # metadata/com.ventouxlabs.netlens.yml in https://gitlab.com/fdroid/fdroiddata; see
-# docs/fdroid-mr-1.8.0.md for the merge request that has not been submitted yet.
+# docs/fdroid-mr-1.8.0.md.
 AntiFeatures:
   NonFreeNet:
     en-US: "Connects to third-party network services. ipinfo.io (IP Info screen and,
@@ -8,12 +9,12 @@ AntiFeatures:
       (Traceroute hop geolocation), api.abuseipdb.com (IP reputation lookup, requires
       the user's own API key) and speed.cloudflare.com (Speed Test) are contacted
       when the user opens the tool; the widget refreshes on a schedule once added.
-      WHOIS lookups contact whois.iana.org and the registry WHOIS server it refers to,
-      only when the user runs a lookup.
-      Connection Diagnosis contacts www.google.com:443 (DNS lookup and TLS handshake, no
-      HTTP request) only when the user taps Run endpoint check.
-      DNS Lookup defaults to Google Public DNS (8.8.8.8), the widget measures latency
-      over a TCP connection to 8.8.8.8:53, and the latency monitor defaults to 1.1.1.1.\n"
+      WHOIS lookups contact whois.iana.org and the registry WHOIS server it refers
+      to, only when the user runs a lookup. Connection Diagnosis contacts www.google.com:443
+      (DNS lookup and TLS handshake, no HTTP request) only when the user taps Run
+      endpoint check. DNS Lookup defaults to Google Public DNS (8.8.8.8), the widget
+      measures latency over a TCP connection to 8.8.8.8:53, and the latency monitor
+      defaults to 1.1.1.1.\n"
 Categories:
   - Network Analyzer
 License: AGPL-3.0-only
