@@ -141,19 +141,18 @@ private fun DrawScope.drawChannelLabels(
     graphHeight: Float,
     layout: ChannelGraphLayout,
 ) {
+    // At a large font size neighbouring labels would run together, so one that has no room is left out.
+    var freeFrom = Float.NEGATIVE_INFINITY
     layout.ticks.forEach { tick ->
         val x = padding + layout.fraction(tick.position) * graphWidth
         val layoutResult = textMeasurer.measure(
             "${tick.channel}",
             TextStyle(fontSize = 9.sp, color = color),
         )
-        drawText(
-            layoutResult,
-            topLeft = Offset(
-                x = x - layoutResult.size.width / 2f,
-                y = padding + graphHeight + 4.dp.toPx(),
-            ),
-        )
+        val left = x - layoutResult.size.width / 2f
+        if (left < freeFrom) return@forEach
+        freeFrom = left + layoutResult.size.width + 1.dp.toPx()
+        drawText(layoutResult, topLeft = Offset(x = left, y = padding + graphHeight + 4.dp.toPx()))
     }
 }
 
