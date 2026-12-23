@@ -8,16 +8,16 @@ NetLens is a comprehensive network diagnostics toolkit for Android. Inspect, dia
 - Ping — test latency and reachability with fixed-count or continuous runs and saved targets
 - DNS Lookup — query A, AAAA, MX, TXT and other records, and save queries to rerun
 - Connection Diagnosis — one tap shows your default network, VPN context and Android's validation and captive-portal state; an optional endpoint check tests DNS and TLS to www.google.com:443 only when you run it, and you can preview a report that leaves out Wi-Fi names and IP addresses
-- Traceroute — trace the full network path to any host
+- Traceroute — trace the full network path to any host, then measure loss and delay at each hop
 - Speed Test — measure download, upload, and latency
 - LAN Throughput — measure upload or download speed to an iPerf3 server you run on your own Wi-Fi network (64-bit phones)
 
 <b>Discovery</b>
-- LAN Scan — discover local devices with MAC vendor identification and save scan snapshots
-- Devices — a persistent inventory of devices you have seen, with your own names, tags, and notes
+- LAN Scan — discover local devices with MAC vendor identification, save scan snapshots and compare them
+- Devices — a persistent inventory of devices you have seen, with your own names, tags, and notes; check ports or wake a device from its page
 - mDNS Browser — find Bonjour and .local services on the network
 - Port Scanner — scan for open TCP ports on any target
-- Wi-Fi Analyzer — nearby networks, channel usage, and coverage surveys with named spots
+- Wi-Fi Analyzer — nearby networks, channel usage, and coverage surveys you can compare
 
 <b>Security & Web</b>
 - Wi-Fi Audit — check the network you join for weak ciphers and WPS
@@ -31,8 +31,8 @@ NetLens is a comprehensive network diagnostics toolkit for Android. Inspect, dia
 - Network Change Log — timeline of connectivity changes (Wi-Fi/cellular up/down, capabilities); not per-app traffic capture
 - History — browse past scan results with search and filtering
 
-<b>Home Screen Widget</b>
-Configurable widget for at-a-glance network status right on your home screen.
+<b>Quick access</b>
+Home screen widget, app shortcuts, a Quick Settings tile that shows your connection status, and Send to NetLens for a host or web address shared from another app.
 
 <b>Built with</b>
 Jetpack Compose, Material 3, and modern Android architecture. Requires Android 10+.

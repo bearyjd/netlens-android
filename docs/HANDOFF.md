@@ -4,7 +4,7 @@ Read this page to choose the right on-demand context; it is not a running histor
 For current product priorities and release readiness, see the [feature roadmap](backlog/competitive-feature-roadmap.md).
 
 - **Latest release (v1.7.0):** [release handoff](handoffs/release-v1.7.0-2026-12-05.md) records publication, F-Droid status, and open issues.
-- **v1.8.0 release candidate (not tagged, not published):** [review handoff](handoffs/unreleased-review-2026-12-07.md) records the commit choice to make before tagging, the remaining release steps (signed build, certificate SHA-256 confirmation, tag, F-Droid submission and verification), open device checks, and earlier local verification.
+- **v1.8.0 release candidate (not tagged, not published):** [review handoff](handoffs/unreleased-review-2026-12-07.md) records the remaining release steps (signed build, certificate SHA-256 confirmation, tag, F-Droid submission and verification), open device checks, and earlier local verification.
 - **Overnight run, December 14:** [handoff](handoffs/overnight-2026-12-14.md) lists what merged, the two open PRs and what 1.8.0 still needs.
 - **Roadmap run, December 16:** [handoff](handoffs/roadmap-run-2026-12-16.md) lists the six PRs merged after the overnight run, the review findings, and what is still open (outage context, phone checks, release steps).
 - **Next-phase run, December 18:** [handoff](handoffs/n1-n3-2026-12-18.md) lists N1 to N3 (permission gate, Diagnosis verdict, host chips), the open device checks, and the traps found.

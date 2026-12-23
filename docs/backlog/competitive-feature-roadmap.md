@@ -22,12 +22,10 @@ NetLens baseline references: [changelog](../../CHANGELOG.md), [feature map](../C
 
 v1.8.0 (28) still needs a signed build, the maintainer's confirmation of the signing certificate
 SHA-256, the tag, the [F-Droid merge request](../fdroid-mr-1.8.0.md) (not submitted) and F-Droid
-verification. Before tagging, the maintainer also has to choose the commit: Connection Diagnosis CSV
-(#281), Wi-Fi scan freshness (#282), the Ping crash fix (#283) and the VPN ping check (#285) merged
-after 1.8.0 was prepared and are still under Unreleased in the changelog. See the
-[review handoff](../handoffs/unreleased-review-2026-12-07.md#before-tagging-choose-the-commit) for
-that choice, the release steps, local verification and open phone checks. That list predates the
-later merges, up to #368, which are also under Unreleased; the choice of commit has to cover them.
+verification. The 1.8.0 notes cover everything on master up to #371. See the
+[review handoff](../handoffs/unreleased-review-2026-12-07.md#remaining-release-steps) for the release
+steps and local verification, and it and the
+[December 22 handoff](../handoffs/roadmap-run-2026-12-22.md#open-phone-checks) for open phone checks.
 
 | Area | Current status | Remaining |
 | --- | --- | --- |

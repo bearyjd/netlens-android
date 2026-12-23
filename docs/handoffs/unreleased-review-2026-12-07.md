@@ -6,6 +6,10 @@ and dated the [changelog](../../CHANGELOG.md#180---2026-12-14) section.
 
 ## Before tagging: choose the commit
 
+**Update, December 22, 2026:** the 1.8.0 notes now cover everything on master, the first choice in the
+table below. Merging that change records the choice. The date in the changelog heading should match the
+day the tag is made.
+
 These merged to master after #277:
 
 | PR | Change | Changelog |
@@ -240,6 +244,35 @@ iPerf3 runtime harness and the `LAN Throughput` screen were run on phones; see t
 For both comparison pickers, rotate or fold the phone after choosing the first item and again
 after choosing the second. The selections should survive. LAN Scan must still ask again before
 showing results for a weak network match after recreation; it does not persist that confirmation.
+
+### Pixel 8 Pro release-candidate pass, December 23
+
+A FOSS debug build of `6ee3401d`, installed as `com.ventouxlabs.netlens.phonecheck8` on Android API 37,
+on Wi-Fi without a VPN. No crash was logged for the test app.
+
+- **Wake-on-LAN:** a MAC typed in Quick Send and in the add-target window stayed in order. A packet for
+  a made-up MAC was sent to a subnet broadcast address, and Re-run from History restored both. A later
+  link reset the broadcast address, and a `broadcast` value in a link was ignored.
+- **Requests from other apps:** a Navigation URI on a cold start, and Navigation destination ids in
+  the extras on a cold start and while running, all opened Home. The same requests were not tried on an
+  older build for comparison. A misleading HTTP Tester link and a malformed Ping link left the field empty.
+- **Share:** a URL kept only its host and port, and nothing ran until Run.
+- **Traceroute and Ping:** a trace to the router stopped at one hop, and one measuring round worked. A
+  shared loopback ping got four replies.
+- **Wi-Fi Analyzer:** the crowding card in the 5 GHz band, and the network CSV preview.
+- **LAN Scan:** two full /24 scans found 41 devices each and could be compared after the weak-network
+  confirmation. Scans of part of the subnet cannot be compared, by design, but the message does not
+  give that as the reason.
+- **Devices and Diagnosis:** "Check ports" only filled in the address. The summary and CSV previews
+  opened.
+
+Not tried: folding, the widget, VPNs, Play billing, "Wake" from a saved device (this phone hides MAC
+addresses), the "What changed" card (it needs a verified network), TalkBack, large fonts and
+the signed release build. The Wake-on-LAN target edit fix (#373) merged after this pass and was not
+tried on a phone.
+
+TLS Inspector shows the platform's raw trust error for a self-signed router certificate, with no
+certificate details. 1.7.0 has the same code path, so this is not a regression.
 
 ### Saved Traceroute and TLS targets
 

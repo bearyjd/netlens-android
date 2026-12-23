@@ -65,10 +65,10 @@ DNS queries** to restore its domain and record types, then tap **Lookup** to run
 Lookups use the current DNS resolver setting. Saved queries survive automatic
 History cleanup and **Clear All**.
 
-### New since v1.7.0 (unreleased)
+### New in v1.8.0
 
-These features are on `master` and in the [changelog](CHANGELOG.md), but not in a published release.
-Several have not been tried on a phone yet; the changelog says which.
+See the [changelog](CHANGELOG.md) for the full list, including what has not been tried on a phone yet.
+Stores can offer a new version at different times.
 
 **Start faster**
 
