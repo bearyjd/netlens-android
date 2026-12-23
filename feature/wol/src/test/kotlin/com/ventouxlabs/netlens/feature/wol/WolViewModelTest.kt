@@ -234,6 +234,8 @@ class WolViewModelTest {
             assertEquals(1, finalState.savedTargets.size)
             assertEquals("Router", finalState.savedTargets[0].label)
             assertEquals("AA:BB:CC:DD:EE:FF", finalState.savedTargets[0].macAddress)
+            assertEquals("192.168.1.255", finalState.savedTargets[0].broadcastIp)
+            assertEquals(9, finalState.savedTargets[0].port)
         }
     }
 
@@ -315,6 +317,24 @@ class WolViewModelTest {
             assertEquals("AA:BB:CC:DD:EE:FF", editing.addMac)
             assertEquals(target, editing.editingTarget)
         }
+    }
+
+    @Test
+    fun `renaming a target keeps its broadcast address and port, not the Quick Send ones`() = runTest {
+        viewModel.saveTarget("Router", "AA:BB:CC:DD:EE:FF", "192.168.1.255", 7)
+        val saved = viewModel.state.value.savedTargets.single()
+        viewModel.onBroadcastIpChanged("10.0.0.255")
+        viewModel.onPortChanged(4000)
+
+        viewModel.editTarget(saved)
+        viewModel.onAddLabelChanged("Office router")
+        viewModel.updateTarget(
+            label = viewModel.state.value.addLabel,
+            macAddress = viewModel.state.value.addMac,
+        )
+
+        assertEquals(listOf(saved.copy(label = "Office router")), viewModel.state.value.savedTargets)
+        assertFalse(viewModel.state.value.showAddDialog)
     }
 
     @Test

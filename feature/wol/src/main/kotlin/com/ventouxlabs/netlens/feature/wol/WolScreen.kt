@@ -209,8 +209,6 @@ fun WolScreen(
                     viewModel.updateTarget(
                         label = uiState.addLabel,
                         macAddress = uiState.addMac,
-                        broadcastIp = uiState.broadcastIp,
-                        port = uiState.port,
                     )
                 } else {
                     viewModel.saveTarget(

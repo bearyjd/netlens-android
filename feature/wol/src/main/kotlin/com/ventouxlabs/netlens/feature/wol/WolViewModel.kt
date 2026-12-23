@@ -146,7 +146,8 @@ class WolViewModel @Inject constructor(
         }
     }
 
-    fun updateTarget(label: String, macAddress: String, broadcastIp: String, port: Int) {
+    /** The dialog shows only label and MAC, so the target keeps its own broadcast address and port. */
+    fun updateTarget(label: String, macAddress: String) {
         val target = _state.value.editingTarget ?: return
         viewModelScope.launch {
             runCatching {
@@ -154,8 +155,6 @@ class WolViewModel @Inject constructor(
                     target.copy(
                         label = label,
                         macAddress = macAddress,
-                        broadcastIp = broadcastIp,
-                        port = port,
                     ),
                 )
             }.onFailure { error ->

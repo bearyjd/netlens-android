@@ -166,6 +166,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   outside the range do not count toward that limit.
 
 ### Fixed
+- Editing a saved Wake-on-LAN target no longer replaces its broadcast address and port with the ones
+  in the Quick Send form.
 - Typing a MAC address in Wake-on-LAN no longer scrambles the order of the characters
   ([#348](https://github.com/bearyjd/netlens-android/pull/348), thanks to @nova2moon).
 - Fixed Send to NetLens opening with an empty host when a browser included a
