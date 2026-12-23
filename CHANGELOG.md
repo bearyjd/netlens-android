@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **Wake-on-LAN targets show their broadcast address and port.** Both can be checked and changed when
+  you add or edit a saved target. Before, a new target silently took the values in the Quick Send form
+  and they could not be changed later.
+
+### Fixed
+- **Wi-Fi Analyzer** includes networks on 5 GHz channels 169, 173 and 177 in the 5 GHz list and crowding
+  card. The channel graph now draws wide networks over the channels they really use, so it agrees with
+  the card.
+- **Traceroute → Measure hops** no longer lists the destination under more than one hop when the route
+  gets shorter while it is measuring.
+
+### Changed
+- Refreshed the startup profile for the current screens.
+
 ## [1.8.0] - 2026-12-23
 
 ### Added

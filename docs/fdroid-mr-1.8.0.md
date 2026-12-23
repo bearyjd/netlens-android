@@ -1,7 +1,7 @@
 # F-Droid merge request for NetLens 1.8.0
 
 **Submitted on December 23, 2026** as [fdroiddata !63827](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63827), from the
-maintainer's fork. The merge request there is the current text; this page keeps the background.
+maintainer's fork, and merged the same day. The merge request there is the current text; this page keeps the background.
 All nine jobs of its pipeline passed, including `fdroid build` and `check apk`.
 
 A test build of the recipe in F-Droid's `buildserver-trixie` image, with steps modelled on their CI

@@ -49,12 +49,12 @@ asking. L5 (Live Update ping) has unverified eligibility and needs a device firs
 - **320 MHz centres:** AOSP puts the primary 160 MHz centre in `centerFreq0` and the 320 MHz centre
   in `centerFreq1`, unlike the public `ScanResult` documentation. The rater accepts either.
 - **Channel graph:** wide networks are centred on the primary channel, so graph and card can
-  disagree. Fixing it changes every width, so it is a separate task.
+  disagree. Fixed in #381.
 - **5 GHz 173 and 177:** the existing band filter ends at 5850 MHz, so a network whose primary channel
   is 173 or 177 is left out of the 5 GHz rating. Channels it covers can then be listed under "No
-  networks seen", which is misleading.
+  networks seen", which is misleading. Fixed in #381.
 - **Traceroute:** if a route gets shorter and a probe is lost, the destination can be listed under
-  more than one hop across rounds (`withAnswers` in `MeasuringRound.kt`).
+  more than one hop across rounds (`withAnswers` in `MeasuringRound.kt`). Fixed in #380.
 - **Home:** no test covers the offline half of the stale-suggestion reset, or `HomeScreen` passing
   the suggestion into `HomeContent`. Clearing or pruning History brings the LAN Scan row back.
 - **L1:** near matches ("closed or filtered", the Cell Tower permission prompt, Monitor "No data")
@@ -98,4 +98,4 @@ Some of these were covered on December 23; see the
 - **Target-37 matrix (X5):** see the [readiness notes](../backlog/android17-readiness-2026-12-22.md),
   including the compileSdk 36 choice.
 - **16 KB check (N0):** load the arm64-v8a iperf library on a 16 KB device or image before the
-  February 1, 2027 block.
+  February 1, 2027 block. Done on December 23 in QEMU (#383), not on a phone.
