@@ -119,40 +119,34 @@ first upload for `com.ventouxlabs.netlens`:
       **Play Publish** (listing copy + assets remain in
       `fastlane/metadata/android/en-US/`).
 
-### Capturing phone screenshots (proven 2026-08-06)
+### Capturing phone screenshots
 
-The shipped set is **1080x2160 (2:1), RGB with no alpha** — Play rejects alpha, and the
-existing files set the ratio convention. Working recipe on the Pixel 9 Pro Fold:
+The current set was captured on December 23, 2026 on a Pixel 8 Pro: seven images, **1008x2016 (2:1), RGB
+with no alpha**. Play rejects alpha and limits the long side to twice the short side. The tagged release
+uploads whatever is in `phoneScreenshots/`, so refresh them before tagging.
 
-```bash
-D=4A111FDKD0000C; OUT=4619827677550801153   # OUTER display; the inner one captures black while folded
-adb -s $D shell am start -a android.intent.action.VIEW -d "netlens://feature/<route>" -p com.ventouxlabs.netlens
-sleep 2   # fire it TWICE - the first lands before nav is ready
-adb -s $D shell am start -a android.intent.action.VIEW -d "netlens://feature/<route>" -p com.ventouxlabs.netlens
-adb -s $D shell screencap -d $OUT -p > raw.png
-```
+1. Install a FOSS debug build under its own test package (change `applicationIdSuffix` locally), so the
+   installed app and its data are not touched. Clear the test app afterwards.
+2. Open each tool by link, wait for the screen, and check its title before capturing:
 
-Then crop with Pillow: `Image.open('raw.png').convert('RGB').crop((0,130,1080,130+2160))` —
-`convert('RGB')` drops the alpha, and dropping the top 130px removes the status bar and lands
-exactly on 2:1 with no padding.
+   ```bash
+   adb -s $D shell am start -a android.intent.action.VIEW -d "netlens://feature/<route>" -p <test package>
+   adb -s $D exec-out screencap -p > raw.png
+   magick raw.png -alpha off -crop 1008x2016+0+110 +repage -define png:color-type=2 out.png
+   ```
 
-Four things that cost time, so they are written down:
+   The offsets are for a 1008x2244 screen. On another phone, crop off the status bar and keep 2:1.
 
-- **`screencap` needs an explicit `-d <displayId>`** on a foldable or it writes a warning into
-  the PNG and corrupts it.
-- **Crop the status bar; do not try to clean it.** SysUI demo mode
-  (`settings put global sysui_demo_allowed 1`, then the `com.android.systemui.demo` broadcasts)
-  does fix the clock, carrier, roaming and battery — but **persistent/ongoing notification icons
-  survive it**, and those reveal which apps the device owner uses. Cropping removes the whole
-  class of leak. Remember to `exit` demo mode and reset `sysui_demo_allowed` to 0 afterwards.
-- **Confirm the destination before capturing.** Current builds accept `lanscan` (alias
-  `scan`), `devices`, and `wifi`. Verify the screen title after navigation instead of
-  assuming the intent opened the requested screen.
-- **Populate the device first.** A wiped phone yields empty forms. The current `4_ping.png`
-  shows a real ping to `8.8.8.8` with latency bars and summary stats; an empty Ping form is a
-  strictly worse listing image. **Before capturing, set custom names on inventoried devices**
-  (`Living Room TV`, `Office NAS`): the tagging feature hides real hostnames *and* makes the
-  screenshots look curated rather than accidental.
+Things that cost time, so they are written down:
+
+- **`screencap` needs an explicit `-d <displayId>`** on a foldable or it writes a warning into the PNG and
+  corrupts it. The inner display captures black while folded.
+- **Crop the status bar; do not try to clean it.** Notification icons survive SysUI demo mode and show
+  which apps the owner uses.
+- **Populate the app first, with made-up data.** A wiped app shows empty forms. The Devices image uses six
+  invented devices written to the test app's database (`Living Room TV`, `Office NAS`).
+- **Use public test hosts:** `1.1.1.1`, `example.com` and `f-droid.org`. Collapse the TLS certificate,
+  because its dates show the phone's time zone. A trace to a public host shows the owner's provider.
 
 **What not to show:** the Wi-Fi analyzer channel graph lists *neighbours'* SSIDs, which are
 often surnames or flat numbers — third-party data you cannot rename. Use the Coverage tab

@@ -138,7 +138,8 @@ private IPv4 address; the test is refused while a VPN is the default network. 64
 ### Requirements
 
 - JDK 17
-- Android SDK with compileSdk 35
+- Android SDK with compileSdk 35, NDK 27.1.12297006 and CMake 3.22.1
+- A network connection on the first build, to download the iPerf3 source used by LAN Throughput
 - Android Studio Ladybug or later (recommended)
 
 ### Build
