@@ -1,6 +1,6 @@
 > **Status: proposal, not adopted.** Produced on 2026-12-17 by a research and UX-study workflow and an adversarial review. Reddit and Play review sentiment could not be read, tap counts come from reading the code, and effort labels are estimates. Nothing here is committed to; the maintainer's answers to the open questions decide scope.
 
-> **Progress as of 2026-12-22.** Merged means merged to master. Nothing below is released (the latest tag is v1.7.0), and phone checks cover only what a PR or [handoff](../handoffs/) records.
+> **Progress as of 2026-12-23.** Merged means merged to master. Everything marked merged below shipped in v1.8.0, and phone checks cover only what a PR or [handoff](../handoffs/) records.
 >
 > | Item | Status | Left over |
 > | --- | --- | --- |

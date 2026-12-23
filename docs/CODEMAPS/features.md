@@ -63,7 +63,7 @@ the sheet has unsaved edits. Watch identity and scheduling are described in the
 [December 19 handoff](../handoffs/watch-by-identity-2026-12-19.md).
 
 **Wi-Fi Analyzer:** `ChannelRater` rates each 20 MHz channel of one band from the last scan, by signal and
-overlap. `WifiReportDialog` previews the network CSV and the survey comparison; Copy is free, Share is Pro.
+overlap. `ChannelGraphLayout` places the graph's curves with the same `ChannelRater.occupiedRange`. `WifiReportDialog` previews the network CSV and the survey comparison; Copy is free, Share is Pro.
 
 **Traceroute:** **Measure hops** (`MeasuringRound.kt`) repeats the trace's probe once per hop and pings each
 known address, up to 10 rounds. Addresses found later are kept at their hop, up to 3 per hop and 10 per
