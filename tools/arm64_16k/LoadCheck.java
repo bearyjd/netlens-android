@@ -2,8 +2,13 @@ import android.system.Os;
 import android.system.OsConstants;
 import java.io.File;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
 
 /** Runs inside the emulated 16 KB machine; see run.sh. Prints one PASS or FAIL line per check. */
 public class LoadCheck {
@@ -47,11 +52,19 @@ public class LoadCheck {
         check("page size", pageSize == 16384, pageSize + " on " + Os.uname().release + " " + Os.uname().machine);
 
         String error = load("/work/libcontrol4k.so");
-        check("4 KB-aligned control is refused", error != null, String.valueOf(error));
+        check("4 KB-aligned control is refused", error != null && error.contains("dlopen failed"), String.valueOf(error));
         error = load("/work/libcontrol16k.so");
         check("16 KB-aligned control loads", error == null, String.valueOf(error));
 
-        String[] libs = {"libandroidx.graphics.path.so", "libdatastore_shared_counter.so", "libnetlensiperf.so"};
+        List<String> libs = new ArrayList<>();
+        try (ZipFile apk = new ZipFile("/work/app.apk")) {
+            for (ZipEntry entry : Collections.list(apk.entries())) {
+                String name = entry.getName();
+                if (name.startsWith("lib/arm64-v8a/") && name.endsWith(".so")) {
+                    libs.add(name.substring(name.lastIndexOf('/') + 1));
+                }
+            }
+        }
         for (String lib : libs) {
             error = load(APK_LIBS + lib);
             check(lib + " loads from the APK", error == null, String.valueOf(error));
@@ -86,7 +99,7 @@ public class LoadCheck {
         check("cancel stops a 60 s run", ms < 30_000 && status.split("\\|")[1].equals("1"), status + " after " + ms + " ms");
 
         int after = openFds();
-        check("no sockets left open", after <= before + 1, before + " -> " + after);
+        check("no sockets left open", after <= before, before + " -> " + after);
         System.out.println(failures == 0 ? "RESULT ALL PASS" : "RESULT " + failures + " FAILED");
     }
 }

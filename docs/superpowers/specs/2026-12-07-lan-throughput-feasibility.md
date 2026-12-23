@@ -136,14 +136,18 @@ not a phone: QEMU emulated the CPU and booted the 16 KB kernel from Google's And
 (`arm64-v8a-ps16k-35_r05.zip`), and Android's own linker and runtime (`dalvikvm`) loaded the
 libraries straight from the APK. Android 15 has no compatibility mode that could hide a bad build.
 
-- `libnetlensiperf.so`, `libandroidx.graphics.path.so` and `libdatastore_shared_counter.so` load.
+- Every `LOAD` segment of its three arm64 libraries is aligned to 16 KB, and `zipalign -P 16` passes.
+- `libnetlensiperf.so`, `libandroidx.graphics.path.so` and `libdatastore_shared_counter.so` load. Only
+  iperf's own code is then run.
 - A 3-second iperf run to a server in the same machine finishes in each direction, and cancel stops a
   60-second run after 3 seconds with no socket left open.
-- A control library linked for 4 KB pages is refused, and the same code linked for 16 KB loads.
+- A control library linked the default way for 4 KB pages fails to load, and the same code linked for
+  16 KB loads. Some other 4 KB layouts do load and crash later, so the script checks the alignment of
+  every library as well.
 
 Not covered: a full Android boot, the app's screens, binding a socket to a Wi-Fi network, the APK that
 Google Play builds for a phone, and a real 16 KB phone. To repeat it after a change to the NDK, iperf
-or packaging (about two minutes after the 1.8 GB image download, with Podman):
+or packaging (about two minutes after the 1.8 GB image download, with Podman, a JDK, the SDK and an NDK):
 `tools/arm64_16k/run.sh <foss release apk> <work folder>`.
 
 ## First client scope
