@@ -1,5 +1,8 @@
 # Unreleased review handoff — December 7, 2026
 
+**Released:** v1.8.0 was tagged and published on December 23, 2026; see the
+[release handoff](release-v1.8.0-2026-12-23.md). The rest of this page is the record from before the tag.
+
 **Status on December 14, 2026: v1.8.0 (28) is a release candidate. It is not tagged and not
 published.** The latest tag and GitHub release are **v1.7.0 (27)**. #277 set the version to 1.8.0
 and dated the [changelog](../../CHANGELOG.md#180---2026-12-14) section.

@@ -1,7 +1,7 @@
 # NetLens competitive feature roadmap
 
 Status reviewed December 22, 2026 against the v1.7.0 release tag and master at `b4406682`.
-**v1.8.0 is a release candidate: not tagged, not published.** See the [changelog](../../CHANGELOG.md) for tagged releases. The phases are priorities,
+**v1.8.0 was tagged on December 23, 2026** ([release handoff](../handoffs/release-v1.8.0-2026-12-23.md)). See the [changelog](../../CHANGELOG.md) for tagged releases. The phases are priorities,
 not release commitments. The competitive baseline below was recorded in November 2026.
 
 Next-phase proposal (not adopted): [next-phase roadmap proposal](next-phase-roadmap-proposal-2026-12-17.md).
@@ -20,11 +20,9 @@ NetLens baseline references: [changelog](../../CHANGELOG.md), [feature map](../C
 
 ## Release readiness
 
-v1.8.0 (28) still needs a signed build, the maintainer's confirmation of the signing certificate
-SHA-256, the tag, the [F-Droid merge request](../fdroid-mr-1.8.0.md) (not submitted) and F-Droid
-verification. The 1.8.0 notes cover everything on master up to #371. See the
-[review handoff](../handoffs/unreleased-review-2026-12-07.md#remaining-release-steps) for the release
-steps and local verification, and it and the
+v1.8.0 (28) is tagged; its [release handoff](../handoffs/release-v1.8.0-2026-12-23.md) records
+publication. Still open: the [F-Droid merge request](../fdroid-mr-1.8.0.md) (not submitted) and F-Droid
+verification. See the [review handoff](../handoffs/unreleased-review-2026-12-07.md) and the
 [December 22 handoff](../handoffs/roadmap-run-2026-12-22.md#open-phone-checks) for open phone checks.
 
 | Area | Current status | Remaining |
