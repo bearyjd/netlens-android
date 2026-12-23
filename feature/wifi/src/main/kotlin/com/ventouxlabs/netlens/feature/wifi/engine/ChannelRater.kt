@@ -36,8 +36,8 @@ object ChannelRater {
         (5180..5320 step 20).toList() + (5500..5720 step 20) + (5745..5825 step 20)
     private val SIX_GHZ_CHANNELS = (5955..7115 step 20).toList()
 
-    /** Frequency to number of channels few countries allow; listed only where a network covers them. */
-    private val RARE_CHANNELS = mapOf(2484 to 14, 5845 to 169, 5865 to 173, 5885 to 177, 5935 to 2)
+    /** Channels 14, 169, 173, 177 and 6 GHz 2: few countries allow them, so listed only where covered. */
+    private val RARE_CHANNELS = listOf(2484, 5845, 5865, 5885, 5935)
 
     /** Centres of the 320 MHz channels, which start every 160 MHz. */
     private val CENTRES_320 = 6105..6905 step 160
@@ -67,8 +67,7 @@ object ChannelRater {
                 count++
                 score += SignalQuality.normalize(network.level) * overlapMhz / CHANNEL_MHZ
             }
-            val number = RARE_CHANNELS[frequency] ?: ChannelCalculator.frequencyToChannel(frequency)
-            ChannelRating(number, crowding(score, count), count)
+            ChannelRating(ChannelCalculator.frequencyToChannel(frequency), crowding(score, count), count)
         }
         return BandRating(band, channels, ranges.count { (_, range) -> !range.complete })
     }
@@ -88,17 +87,19 @@ object ChannelRater {
             WifiBand.SIX_GHZ -> SIX_GHZ_CHANNELS
         }
         val spans = ranges.flatMap { it.spans }
-        val rare = RARE_CHANNELS.keys.filter { frequency -> spans.any { primary(frequency) in it } }
+        val rare = RARE_CHANNELS.filter { frequency -> spans.any { primary(frequency) in it } }
         return (usual + rare).sorted()
     }
 
     /**
+     * The spectrum a network uses, shared by the rating and the channel graph.
+     *
      * [WifiNetwork.frequency] is the primary 20 MHz channel, not the middle of a wide one. Up to
      * 160 MHz the 5/6 GHz blocks are fixed, so the primary gives the range; that avoids centre
      * frequencies, whose meaning for 160 MHz varies. 40 MHz on 2.4 GHz and 320 MHz can sit in two
      * places and need a reported centre.
      */
-    private fun occupiedRange(network: WifiNetwork): OccupiedRange {
+    internal fun occupiedRange(network: WifiNetwork): OccupiedRange {
         val primary = primary(network.frequency)
         val width = network.channelWidth
         val twoGhz = ChannelCalculator.bandForFrequency(network.frequency) == WifiBand.TWO_GHZ
@@ -144,9 +145,11 @@ object ChannelRater {
 
     private fun centred(centre: Int, width: Int) = Span(centre - width / 2, centre + width / 2)
 
-    private class OccupiedRange(val spans: List<Span>, val complete: Boolean)
+    /** Two [spans] for 80+80 MHz, else one: the primary 20 MHz alone when not [complete]. */
+    internal class OccupiedRange(val spans: List<Span>, val complete: Boolean)
 
-    private data class Span(val start: Int, val end: Int) {
+    /** A stretch of spectrum in MHz. */
+    internal data class Span(val start: Int, val end: Int) {
         operator fun contains(other: Span) = other.start >= start && other.end <= end
 
         fun overlapMhz(other: Span) = (minOf(end, other.end) - maxOf(start, other.start)).coerceAtLeast(0)

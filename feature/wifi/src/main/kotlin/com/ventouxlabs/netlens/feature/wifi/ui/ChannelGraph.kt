@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -32,17 +33,14 @@ fun ChannelGraph(
     val outlineColor = MaterialTheme.colorScheme.outline
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val textMeasurer = rememberTextMeasurer()
+    val layout = remember(networks) { channelGraphLayout(networks) }
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .height(200.dp),
     ) {
-        if (networks.isEmpty()) return@Canvas
-
-        val minChannel = (networks.minOf { it.channelNumber } - 1).coerceAtLeast(0)
-        val maxChannel = (networks.maxOf { it.channelNumber } + 1).coerceAtMost(250)
-        val channelRange = (maxChannel - minChannel).coerceAtLeast(1)
+        if (layout == null) return@Canvas
 
         val padding = 40.dp.toPx()
         val graphWidth = size.width - padding * 2
@@ -53,26 +51,23 @@ fun ChannelGraph(
         val dbmRange = maxDbm - minDbm
 
         drawAxisLines(padding, graphWidth, graphHeight, outlineColor)
-        drawChannelLabels(
-            textMeasurer, labelColor, padding, graphWidth, graphHeight,
-            minChannel, maxChannel, channelRange,
-        )
+        drawChannelLabels(textMeasurer, labelColor, padding, graphWidth, graphHeight, layout)
         drawDbmLabels(
             textMeasurer, labelColor, padding, graphHeight,
             minDbm, maxDbm,
         )
 
-        networks.forEach { network ->
+        layout.curves.forEach { curve ->
+            val network = curve.network
             val isConnected = network.bssid == connectedBssid
             val color = if (isConnected) primaryColor else tertiaryColor.copy(alpha = 0.6f)
             val fillColor = color.copy(alpha = if (isConnected) 0.3f else 0.15f)
 
-            val centerX = padding + ((network.channelNumber - minChannel).toFloat() / channelRange) * graphWidth
+            val centerX = padding + layout.fraction(curve.centre) * graphWidth
             val signalNorm = ((network.level - minDbm) / dbmRange).coerceIn(0f, 1f)
             val peakY = padding + graphHeight * (1f - signalNorm)
 
-            val widthChannels = (network.channelWidth / 5).coerceAtLeast(4)
-            val halfWidthPx = (widthChannels.toFloat() / channelRange) * graphWidth / 2f
+            val halfWidthPx = curve.width / layout.width * graphWidth / 2f
 
             val path = buildCurvePath(centerX, peakY, halfWidthPx, padding + graphHeight)
             drawPath(path, fillColor)
@@ -144,21 +139,12 @@ private fun DrawScope.drawChannelLabels(
     padding: Float,
     graphWidth: Float,
     graphHeight: Float,
-    minChannel: Int,
-    maxChannel: Int,
-    channelRange: Int,
+    layout: ChannelGraphLayout,
 ) {
-    val step = when {
-        channelRange > 100 -> 20
-        channelRange > 40 -> 10
-        channelRange > 15 -> 5
-        else -> 1
-    }
-    var ch = ((minChannel / step) + 1) * step
-    while (ch <= maxChannel) {
-        val x = padding + ((ch - minChannel).toFloat() / channelRange) * graphWidth
+    layout.ticks.forEach { tick ->
+        val x = padding + layout.fraction(tick.position) * graphWidth
         val layoutResult = textMeasurer.measure(
-            "$ch",
+            "${tick.channel}",
             TextStyle(fontSize = 9.sp, color = color),
         )
         drawText(
@@ -168,7 +154,6 @@ private fun DrawScope.drawChannelLabels(
                 y = padding + graphHeight + 4.dp.toPx(),
             ),
         )
-        ch += step
     }
 }
 

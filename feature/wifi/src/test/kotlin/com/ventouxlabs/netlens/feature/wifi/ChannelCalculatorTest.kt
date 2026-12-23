@@ -48,6 +48,20 @@ class ChannelCalculatorTest {
     }
 
     @Test
+    fun `channels above 165 belong to 5 GHz`() {
+        mapOf(5845 to 169, 5865 to 173, 5885 to 177).forEach { (frequency, channel) ->
+            assertEquals(channel, ChannelCalculator.frequencyToChannel(frequency))
+            assertEquals(WifiBand.FIVE_GHZ, ChannelCalculator.bandForFrequency(frequency))
+        }
+    }
+
+    @Test
+    fun `5935 MHz maps to 6 GHz channel 2`() {
+        assertEquals(2, ChannelCalculator.frequencyToChannel(5935))
+        assertEquals(WifiBand.SIX_GHZ, ChannelCalculator.bandForFrequency(5935))
+    }
+
+    @Test
     fun `5955 MHz maps to 6 GHz channel 1`() {
         assertEquals(1, ChannelCalculator.frequencyToChannel(5955))
     }
