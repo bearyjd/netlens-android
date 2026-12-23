@@ -145,6 +145,9 @@ Things that cost time, so they are written down:
   which apps the owner uses.
 - **Populate the app first, with made-up data.** A wiped app shows empty forms. The Devices image uses six
   invented devices written to the test app's database (`Living Room TV`, `Office NAS`).
+  The Home images use a saved scan of six devices (one `history_lanscan` row). Without a saved scan the
+  security score leaves out the device count, which lowers it, and the "Start here" row shows. The app
+  still works out the score itself, so do not edit the grade.
 - **Use public test hosts:** `1.1.1.1`, `example.com` and `f-droid.org`. Collapse the TLS certificate,
   because its dates show the phone's time zone. A trace to a public host shows the owner's provider.
 
