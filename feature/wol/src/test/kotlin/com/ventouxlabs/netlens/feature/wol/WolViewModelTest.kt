@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.wol
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import kotlinx.coroutines.Dispatchers
@@ -36,7 +37,7 @@ class WolViewModelTest {
         dao = FakeWolTargetDao()
         sender = FakeWolSender()
         savedState = SavedStateHandle()
-        viewModel = WolViewModel(sender, dao, FakeWolHistoryDao(), savedState)
+        viewModel = WolViewModel(sender, dao, FakeWolHistoryDao(), savedState, FakeLocalNetworkAccess())
     }
 
     /** A fresh ViewModel over the same saved state: what survives process death sees. */
@@ -45,6 +46,7 @@ class WolViewModelTest {
         dao,
         FakeWolHistoryDao(),
         SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) }),
+        FakeLocalNetworkAccess(),
     )
 
     @AfterEach

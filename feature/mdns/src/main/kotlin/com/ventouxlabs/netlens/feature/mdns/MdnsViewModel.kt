@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.data.dao.MdnsHistoryDao
 import com.ventouxlabs.netlens.core.data.model.MdnsHistoryEntry
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.network.LocalNetworkAccess
 import com.ventouxlabs.netlens.feature.mdns.engine.MdnsScanner
 import com.ventouxlabs.netlens.feature.mdns.model.MdnsUiState
 import kotlinx.serialization.encodeToString
@@ -24,6 +25,7 @@ import com.ventouxlabs.netlens.feature.mdns.model.MdnsService
 class MdnsViewModel @Inject constructor(
     private val mdnsScanner: MdnsScanner,
     private val mdnsHistoryDao: MdnsHistoryDao,
+    private val localNetworkAccess: LocalNetworkAccess,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MdnsUiState())
@@ -33,12 +35,18 @@ class MdnsViewModel @Inject constructor(
 
     fun startScan() {
         if (_uiState.value.isScanning) return
+        // Before any discovery: with access off, Android opens a device picker for every service type.
+        if (localNetworkAccess.isDenied()) {
+            _uiState.update { it.copy(localNetworkBlocked = true, error = null) }
+            return
+        }
 
         _uiState.update {
             it.copy(
                 services = emptyList(),
                 isScanning = true,
                 error = null,
+                localNetworkBlocked = false,
             )
         }
 
@@ -108,7 +116,18 @@ class MdnsViewModel @Inject constructor(
         scanJob?.cancel()
         scanJob = null
         _uiState.update { it.copy(isScanning = false) }
+        // Asked again before saving: a list gathered with access off is missing devices.
+        if (localNetworkAccess.isDenied()) {
+            _uiState.update { it.copy(localNetworkBlocked = true) }
+            return
+        }
         viewModelScope.launch { saveToHistory() }
+    }
+
+    /** Re-reads access once the user is back from Settings. Only a start or stop can bring the notice up. */
+    fun refreshLocalNetworkAccess() {
+        if (localNetworkAccess.isDenied()) return
+        _uiState.update { it.copy(localNetworkBlocked = false) }
     }
 
     private suspend fun saveToHistory() {

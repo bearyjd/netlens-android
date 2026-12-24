@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.lanthroughput
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -25,7 +26,7 @@ class LanThroughputScreenLifecycleTest {
     private val runner = FakeRunner().apply { gate = CompletableDeferred() }
 
     private fun startOnScreen(): LanThroughputViewModel {
-        val viewModel = LanThroughputViewModel(runner, FakeHistoryDao())
+        val viewModel = LanThroughputViewModel(runner, FakeHistoryDao(), FakeLocalNetworkAccess())
         compose.setContent { LanThroughputScreen(viewModel = viewModel) }
         compose.runOnUiThread {
             viewModel.setHost("192.168.1.50")

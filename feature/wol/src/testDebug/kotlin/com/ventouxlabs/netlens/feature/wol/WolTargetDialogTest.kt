@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.wol
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,7 +47,7 @@ class WolTargetDialogTest {
     @Before
     fun render() {
         runBlocking { targets.insert(SAVED) }
-        viewModel = WolViewModel(FakeWolSender(), targets, FakeWolHistoryDao(), SavedStateHandle())
+        viewModel = WolViewModel(FakeWolSender(), targets, FakeWolHistoryDao(), SavedStateHandle(), FakeLocalNetworkAccess())
         viewModel.onBroadcastIpChanged("10.0.0.255")
         viewModel.onPortChanged(4000)
         rule.setContent {

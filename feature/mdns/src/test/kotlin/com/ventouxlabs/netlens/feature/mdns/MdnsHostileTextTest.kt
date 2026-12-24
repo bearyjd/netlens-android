@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.mdns
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.data.dao.MdnsHistoryDao
 import com.ventouxlabs.netlens.core.data.model.MdnsHistoryEntry
 import com.ventouxlabs.netlens.feature.mdns.engine.FakeMdnsScanner
@@ -46,7 +47,7 @@ class MdnsHostileTextTest {
     fun `advertised text is flattened and look-alike names stay separate rows`() = runTest {
         val scanner = FakeMdnsScanner()
         val history = Saved()
-        val viewModel = MdnsViewModel(scanner, history)
+        val viewModel = MdnsViewModel(scanner, history, FakeLocalNetworkAccess())
         viewModel.startScan()
 
         scanner.emit(

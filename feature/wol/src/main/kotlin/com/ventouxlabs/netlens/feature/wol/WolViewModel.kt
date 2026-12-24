@@ -16,6 +16,7 @@ import com.ventouxlabs.netlens.core.data.dao.WolHistoryDao
 import com.ventouxlabs.netlens.core.data.dao.WolTargetDao
 import com.ventouxlabs.netlens.core.data.model.WolHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.WolTarget
+import com.ventouxlabs.netlens.core.network.LocalNetworkAccess
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.wol.engine.WolSender
 import com.ventouxlabs.netlens.feature.wol.engine.isValidBroadcastIp
@@ -29,6 +30,7 @@ class WolViewModel @Inject constructor(
     private val wolTargetDao: WolTargetDao,
     private val wolHistoryDao: WolHistoryDao,
     private val savedState: SavedStateHandle,
+    private val localNetworkAccess: LocalNetworkAccess,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -82,7 +84,13 @@ class WolViewModel @Inject constructor(
         _state.update { it.copy(port = port) }
     }
 
+    /** Every send ends here, so this is where a blocked local network stops them all. */
     fun sendWol(macAddress: String, broadcastIp: String, port: Int) {
+        if (localNetworkAccess.isDenied()) {
+            _state.update { it.copy(localNetworkBlocked = true, lastSentStatus = null, error = null) }
+            return
+        }
+        _state.update { it.copy(localNetworkBlocked = false) }
         viewModelScope.launch {
             wolSender.sendMagicPacket(macAddress, broadcastIp, port)
                 .onSuccess {
@@ -101,6 +109,12 @@ class WolViewModel @Inject constructor(
 
     fun sendWolToTarget(target: WolTarget) {
         sendWol(target.macAddress, target.broadcastIp, target.port)
+    }
+
+    /** Re-reads access once the user is back from Settings. Only a send can bring the notice up. */
+    fun refreshLocalNetworkAccess() {
+        if (localNetworkAccess.isDenied()) return
+        _state.update { it.copy(localNetworkBlocked = false) }
     }
 
     /** A new target starts from the Quick Send address and port, shown so they can be changed. */

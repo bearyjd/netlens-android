@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -51,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.feature.mdns.model.MdnsService
 import com.ventouxlabs.netlens.feature.mdns.model.MdnsUiState
 
@@ -68,6 +71,7 @@ fun MdnsScreen(
         uiState = uiState,
         onStartScan = viewModel::startScan,
         onStopScan = viewModel::stopScan,
+        onRecheckLocalNetwork = viewModel::refreshLocalNetworkAccess,
         onBack = onBack,
         onCopyResults = {
             ResultExporter.copyToClipboard(context, "mDNS Browser", viewModel.buildExportText())
@@ -82,13 +86,14 @@ fun MdnsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MdnsContent(
+internal fun MdnsContent(
     uiState: MdnsUiState,
     onStartScan: () -> Unit,
     onStopScan: () -> Unit,
     onBack: () -> Unit,
     onCopyResults: () -> Unit = {},
     onShareResults: (() -> Unit)? = null,
+    onRecheckLocalNetwork: () -> Unit = {},
 ) {
     Scaffold(
         topBar = {
@@ -140,6 +145,15 @@ private fun MdnsContent(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
+            if (uiState.localNetworkBlocked) {
+                LocalNetworkBlockedNotice(
+                    onRecheck = onRecheckLocalNetwork,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .verticalScroll(rememberScrollState()),
+                )
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -170,7 +184,8 @@ private fun MdnsContent(
             }
 
             if (uiState.services.isEmpty() && !uiState.isScanning) {
-                EmptyState()
+                // "No services discovered" would be a result, and nothing was looked for.
+                if (!uiState.localNetworkBlocked) EmptyState()
             } else {
                 LazyColumn(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),

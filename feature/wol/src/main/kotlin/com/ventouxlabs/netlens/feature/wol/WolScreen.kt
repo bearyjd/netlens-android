@@ -64,6 +64,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.data.model.WolTarget
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.resolve
 import com.ventouxlabs.netlens.feature.wol.model.WolUiState
 
@@ -150,55 +151,71 @@ fun WolScreen(
             }
         }
 
-        LazyColumn(
-            state = listState,
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Opened for one device: its filled-in form goes first, not below every saved target,
-            // where the nearest Send button would wake a different machine.
-            if (initialMac != null) quickSend()
-
-            item {
-                Text(
-                    text = stringResource(R.string.wol_label_saved_targets),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+            // Outside the list, so it is in view wherever the tapped Send button was.
+            if (uiState.localNetworkBlocked) {
+                LocalNetworkBlockedNotice(
+                    onRecheck = viewModel::refreshLocalNetworkAccess,
+                    modifier = Modifier
+                        .padding(vertical = 8.dp)
+                        .verticalScroll(rememberScrollState()),
                 )
             }
 
-            if (uiState.savedTargets.isEmpty()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Opened for one device: its filled-in form goes first, not below every saved target,
+                // where the nearest Send button would wake a different machine.
+                if (initialMac != null) quickSend()
+
                 item {
                     Text(
-                        text = stringResource(R.string.wol_empty_state),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 16.dp),
+                        text = stringResource(R.string.wol_label_saved_targets),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                     )
                 }
-            }
 
-            items(
-                items = uiState.savedTargets,
-                key = { it.id },
-            ) { target ->
-                WolTargetCard(
-                    target = target,
-                    onSend = { viewModel.sendWolToTarget(target) },
-                    onEdit = { viewModel.editTarget(target) },
-                    onDelete = { viewModel.deleteTarget(target) },
-                )
-            }
+                if (uiState.savedTargets.isEmpty()) {
+                    item {
+                        Text(
+                            text = stringResource(R.string.wol_empty_state),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 16.dp),
+                        )
+                    }
+                }
 
-            if (initialMac == null) {
-                item { Spacer(modifier = Modifier.height(16.dp)) }
-                quickSend()
-            }
+                items(
+                    items = uiState.savedTargets,
+                    key = { it.id },
+                ) { target ->
+                    WolTargetCard(
+                        target = target,
+                        onSend = { viewModel.sendWolToTarget(target) },
+                        onEdit = { viewModel.editTarget(target) },
+                        onDelete = { viewModel.deleteTarget(target) },
+                    )
+                }
 
-            item { Spacer(modifier = Modifier.height(80.dp)) }
+                if (initialMac == null) {
+                    item { Spacer(modifier = Modifier.height(16.dp)) }
+                    quickSend()
+                }
+
+                item { Spacer(modifier = Modifier.height(80.dp)) }
+            }
         }
     }
 

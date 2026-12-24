@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.iperf.RefusalReason
 import com.ventouxlabs.netlens.core.iperf.ThroughputDirection
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.withTabularFigures
 import com.ventouxlabs.netlens.feature.lanthroughput.model.LanThroughputUiState
 import com.ventouxlabs.netlens.feature.lanthroughput.model.RunState
@@ -65,6 +66,7 @@ fun LanThroughputScreen(
         onDirection = viewModel::setDirection,
         onStart = viewModel::start,
         onCancel = viewModel::cancel,
+        onRecheckLocalNetwork = viewModel::refreshLocalNetworkAccess,
         modifier = modifier,
     )
 }
@@ -80,6 +82,7 @@ internal fun LanThroughputContent(
     onDirection: (ThroughputDirection) -> Unit = {},
     onStart: () -> Unit = {},
     onCancel: () -> Unit = {},
+    onRecheckLocalNetwork: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -95,102 +98,113 @@ internal fun LanThroughputContent(
             )
         },
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Text(stringResource(R.string.lanthroughput_intro), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                stringResource(R.string.lanthroughput_server_command),
-                style = technicalStyle(MaterialTheme.typography.bodyLarge),
-            )
+        Column(Modifier.padding(padding)) {
+            // Above the scrolling form, so it is in view although Start is at the bottom.
+            if (state.localNetworkBlocked) {
+                LocalNetworkBlockedNotice(
+                    onRecheck = onRecheckLocalNetwork,
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .verticalScroll(rememberScrollState()),
+                )
+            }
 
-            val technical = technicalStyle(MaterialTheme.typography.bodyLarge)
-            OutlinedTextField(
-                value = state.host,
-                onValueChange = onHost,
-                enabled = state.inputsEnabled,
-                singleLine = true,
-                label = { Text(stringResource(R.string.lanthroughput_label_host)) },
-                placeholder = { Text(stringResource(R.string.lanthroughput_hint_host), style = technical) },
-                textStyle = technical,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = state.port,
-                onValueChange = onPort,
-                enabled = state.inputsEnabled,
-                singleLine = true,
-                label = { Text(stringResource(R.string.lanthroughput_label_port)) },
-                textStyle = technical,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Column(
+                modifier = Modifier
+                    .padding(horizontal = 16.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Text(stringResource(R.string.lanthroughput_intro), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.lanthroughput_server_command),
+                    style = technicalStyle(MaterialTheme.typography.bodyLarge),
+                )
 
-            Text(stringResource(R.string.lanthroughput_label_direction), style = MaterialTheme.typography.labelLarge)
-            val directions = ThroughputDirection.entries
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                directions.forEachIndexed { index, direction ->
-                    SegmentedButton(
-                        selected = state.direction == direction,
-                        onClick = { onDirection(direction) },
-                        enabled = state.inputsEnabled,
-                        shape = SegmentedButtonDefaults.itemShape(index, directions.size),
-                    ) {
-                        Text(
-                            stringResource(
-                                if (direction == ThroughputDirection.UPLOAD) {
-                                    R.string.lanthroughput_direction_upload
-                                } else {
-                                    R.string.lanthroughput_direction_download
-                                },
-                            ),
+                val technical = technicalStyle(MaterialTheme.typography.bodyLarge)
+                OutlinedTextField(
+                    value = state.host,
+                    onValueChange = onHost,
+                    enabled = state.inputsEnabled,
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.lanthroughput_label_host)) },
+                    placeholder = { Text(stringResource(R.string.lanthroughput_hint_host), style = technical) },
+                    textStyle = technical,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = state.port,
+                    onValueChange = onPort,
+                    enabled = state.inputsEnabled,
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.lanthroughput_label_port)) },
+                    textStyle = technical,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Text(stringResource(R.string.lanthroughput_label_direction), style = MaterialTheme.typography.labelLarge)
+                val directions = ThroughputDirection.entries
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    directions.forEachIndexed { index, direction ->
+                        SegmentedButton(
+                            selected = state.direction == direction,
+                            onClick = { onDirection(direction) },
+                            enabled = state.inputsEnabled,
+                            shape = SegmentedButtonDefaults.itemShape(index, directions.size),
+                        ) {
+                            Text(
+                                stringResource(
+                                    if (direction == ThroughputDirection.UPLOAD) {
+                                        R.string.lanthroughput_direction_upload
+                                    } else {
+                                        R.string.lanthroughput_direction_download
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                }
+
+                Text(stringResource(R.string.lanthroughput_label_duration), style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LanThroughputUiState.DURATIONS.forEach { seconds ->
+                        FilterChip(
+                            selected = state.seconds == seconds,
+                            onClick = { onSeconds(seconds) },
+                            enabled = state.inputsEnabled,
+                            label = { Text(stringResource(R.string.lanthroughput_duration_seconds, seconds)) },
                         )
                     }
                 }
-            }
 
-            Text(stringResource(R.string.lanthroughput_label_duration), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LanThroughputUiState.DURATIONS.forEach { seconds ->
-                    FilterChip(
-                        selected = state.seconds == seconds,
-                        onClick = { onSeconds(seconds) },
-                        enabled = state.inputsEnabled,
-                        label = { Text(stringResource(R.string.lanthroughput_duration_seconds, seconds)) },
-                    )
+                when (state.run) {
+                    RunState.Running, RunState.Stopping -> {
+                        Text(
+                            stringResource(
+                                if (state.run == RunState.Stopping) {
+                                    R.string.lanthroughput_status_stopping
+                                } else {
+                                    R.string.lanthroughput_status_running
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                        OutlinedButton(
+                            onClick = onCancel,
+                            enabled = state.run == RunState.Running,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) { Text(stringResource(R.string.lanthroughput_button_cancel)) }
+                    }
+                    else -> Button(onClick = onStart, enabled = state.supported, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.lanthroughput_button_start))
+                    }
                 }
-            }
 
-            when (state.run) {
-                RunState.Running, RunState.Stopping -> {
-                    Text(
-                        stringResource(
-                            if (state.run == RunState.Stopping) {
-                                R.string.lanthroughput_status_stopping
-                            } else {
-                                R.string.lanthroughput_status_running
-                            },
-                        ),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    OutlinedButton(
-                        onClick = onCancel,
-                        enabled = state.run == RunState.Running,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { Text(stringResource(R.string.lanthroughput_button_cancel)) }
-                }
-                else -> Button(onClick = onStart, enabled = state.supported, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.lanthroughput_button_start))
-                }
+                RunOutcome(state.run)
+                Spacer(Modifier.height(16.dp))
             }
-
-            RunOutcome(state.run)
-            Spacer(Modifier.height(16.dp))
         }
     }
 }

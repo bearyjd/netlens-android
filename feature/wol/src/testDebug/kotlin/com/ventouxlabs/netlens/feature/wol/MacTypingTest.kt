@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.wol
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -42,7 +43,7 @@ class MacTypingTest {
 
     @Before
     fun render() {
-        viewModel = WolViewModel(FakeWolSender(), FakeWolTargetDao(), FakeWolHistoryDao(), SavedStateHandle())
+        viewModel = WolViewModel(FakeWolSender(), FakeWolTargetDao(), FakeWolHistoryDao(), SavedStateHandle(), FakeLocalNetworkAccess())
         rule.setContent { WolScreen(viewModel = viewModel) }
     }
 

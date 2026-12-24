@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.wol
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -47,7 +48,7 @@ class WolScreenPrefillTest {
                 )
             }
         }
-        val viewModel = WolViewModel(sender, targets, FakeWolHistoryDao(), SavedStateHandle())
+        val viewModel = WolViewModel(sender, targets, FakeWolHistoryDao(), SavedStateHandle(), FakeLocalNetworkAccess())
         mac = initialMac
         rule.setContent { WolScreen(initialMac = mac, viewModel = viewModel) }
     }

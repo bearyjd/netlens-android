@@ -27,6 +27,11 @@ class LanThroughputRenderTest {
     }
 
     @Test
+    fun `the local network notice composes above the form`() {
+        paparazzi.snapshot { LanThroughputContent(state = filled.copy(localNetworkBlocked = true)) }
+    }
+
+    @Test
     fun `a finished download composes`() {
         val done = RunState.Done(ThroughputDirection.DOWNLOAD, "192.168.1.50", 187.3, 117_964_800, 5.04)
         paparazzi.snapshot { LanThroughputContent(state = filled.copy(direction = ThroughputDirection.DOWNLOAD, run = done)) }
