@@ -9,7 +9,7 @@ object PingOutputParser {
         Regex("""from\s+(\S+).*icmp_seq=(\d+).*ttl=(\d+).*time=(\d+\.?\d*)\s*ms""")
 
     private val TIMEOUT_REGEX =
-        Regex("""icmp_seq=(\d+).*(?:timed?\s*out|no answer|Destination Host Unreachable)""", RegexOption.IGNORE_CASE)
+        Regex("""icmp_seq=(\d+).*(?:timed?\s*out|no answer|Destination Host Unreachable|Destination unreachable:)""", RegexOption.IGNORE_CASE)
 
     private val STATS_PACKETS_REGEX =
         Regex("""(\d+)\s+packets?\s+transmitted.*?(\d+)\s+received.*?(\d+\.?\d*)%\s+packet\s+loss""")

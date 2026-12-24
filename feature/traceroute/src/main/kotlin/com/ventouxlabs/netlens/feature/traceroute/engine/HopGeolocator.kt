@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.traceroute.engine
 
+import com.ventouxlabs.netlens.core.network.parseIpLiteral
 import com.ventouxlabs.netlens.core.network.SsrfGuard
 import com.ventouxlabs.netlens.feature.traceroute.model.HopLocation
 import kotlinx.coroutines.CancellationException

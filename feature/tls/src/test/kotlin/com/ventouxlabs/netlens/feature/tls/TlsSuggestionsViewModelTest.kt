@@ -100,11 +100,15 @@ class TlsSuggestionsViewModelTest {
                 target("Dash", "-oProxyCommand"),
                 target("V6", "fe80::1"),
                 target("Fine", "fine.example", 8443),
+                target("Fine V6", "2001:db8::1", 8443),
             )
             val vm = viewModel()
             backgroundScope.launch { vm.sources.collect {} }
             assertNull(vm.sources.value.last)
-            assertEquals(listOf(NamedHost("Fine", "fine.example", 8443)), vm.sources.value.saved)
+            assertEquals(
+                listOf(NamedHost("Fine", "fine.example", 8443), NamedHost("Fine V6", "2001:db8::1", 8443)),
+                vm.sources.value.saved,
+            )
         }
 
     @Test

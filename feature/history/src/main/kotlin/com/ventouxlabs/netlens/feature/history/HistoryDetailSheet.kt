@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.data.model.HistoryDetailData
 import com.ventouxlabs.netlens.core.data.model.measuredLatencyMs
 import com.ventouxlabs.netlens.core.network.DisplayText
@@ -283,7 +284,7 @@ private fun TracerouteDetail(entry: com.ventouxlabs.netlens.core.data.model.Trac
 @Composable
 private fun TlsDetail(entry: com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        DetailRow("Host", "${entry.host}:${entry.port}")
+        DetailRow("Host", "${HostName.toAuthority(entry.host) ?: entry.host}:${entry.port}")
         DetailRow("Valid", if (entry.isValid) "Yes" else "No")
         DetailRow("Issuer", entry.issuer)
         DetailRow("Subject", entry.subject)

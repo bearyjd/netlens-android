@@ -39,6 +39,24 @@ class PingOutputParserTest {
     }
 
     @Test
+    fun `ping6 replies are read like ping's`() {
+        // Captured from /system/bin/ping6 on Android 17.
+        val result = PingOutputParser.parseReplyLine("64 bytes from ::1: icmp_seq=2 ttl=64 time=0.796 ms")
+        assertEquals(2, result!!.sequenceNumber)
+        assertEquals(0.796f, result.latencyMs)
+        assertEquals(64, result.ttl)
+        assertNull(PingOutputParser.parseReplyLine("PING ::1(::1) 56 data bytes"))
+    }
+
+    @Test
+    fun `a ping6 unreachable answer is a timeout`() {
+        val line = "From 2001:db8::1 icmp_seq=3 Destination unreachable: Address unreachable"
+        val result = PingOutputParser.parseReplyLine(line)
+        assertEquals(3, result!!.sequenceNumber)
+        assertTrue(result.isTimeout)
+    }
+
+    @Test
     fun `parseReplyLine with destination host unreachable`() {
         val line = "From 192.168.1.1 icmp_seq=2 Destination Host Unreachable"
         val result = PingOutputParser.parseReplyLine(line)

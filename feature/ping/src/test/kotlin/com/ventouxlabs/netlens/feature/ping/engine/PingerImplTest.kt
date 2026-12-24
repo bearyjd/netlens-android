@@ -2,6 +2,7 @@ package com.ventouxlabs.netlens.feature.ping.engine
 
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -35,6 +36,22 @@ class PingerImplTest {
             ".", "..", "nas.local..", "nas..local.", ".nas.local.", "nas-.local.", "-nas.local.",
             "nas_1.local.", "nas.local. ", "nas.local.\n", "nas.local./x", "8.8.8.8.", "127.1.", "123.",
         ).forEach { assertFalse(isValidPingHost(it), it) }
+    }
+
+    @Test
+    fun `an IPv6 address runs ping6 and everything else runs ping`() {
+        listOf("2001:db8::1", "fd00::1", "::1").forEach {
+            assertTrue(isValidPingHost(it), it)
+            assertEquals("ping6", pingProgram(it), it)
+        }
+        listOf("8.8.8.8", "example.com", "nas.local.").forEach { assertEquals("ping", pingProgram(it), it) }
+    }
+
+    @Test
+    fun `an IPv6 address that cannot be reached without its interface is refused`() {
+        listOf("fe80::1", "fe80::1%wlan0", "ff02::1", "[2001:db8::1]", "::ffff:8.8.8.8").forEach {
+            assertFalse(isValidPingHost(it), it)
+        }
     }
 
     @Test

@@ -2,6 +2,8 @@ package com.ventouxlabs.netlens.feature.tls.engine
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.ventouxlabs.netlens.core.network.isIpv6Target
+import com.ventouxlabs.netlens.core.network.parseIpLiteral
 import com.ventouxlabs.netlens.feature.tls.model.TlsCertInfo
 import com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult
 import java.net.Inet6Address
@@ -74,9 +76,12 @@ class TlsInspectorImpl internal constructor(
     /**
      * Whether the server's certificate is for [host]. A mismatch is reported, not thrown, so that
      * the chain can still be inspected.
+     *
+     * Older Android verifiers compare an address with the certificate's as text, so an address is
+     * put in the platform's own spelling first: "2001:DB8:0::1" and "2001:db8::1" are the same.
      */
     internal fun namesHost(host: String, session: SSLSession): Boolean =
-        verifier.verify(host.removeSuffix("."), session)
+        verifier.verify(parseIpLiteral(host)?.hostAddress ?: host.removeSuffix("."), session)
 
     /**
      * The TLS layer takes the server name from the address it connects to, and a name sent to the
@@ -99,7 +104,7 @@ class TlsInspectorImpl internal constructor(
         }
 
     private fun validateHost(host: String) {
-        require(isValidTlsHost(host)) { "Invalid host: must be a valid hostname" }
+        require(isValidTlsHost(host)) { INVALID_TLS_HOST }
     }
 
     private fun mapCertificate(cert: X509Certificate): TlsCertInfo {
@@ -135,6 +140,8 @@ class TlsInspectorImpl internal constructor(
 }
 
 private const val MAX_HOST_LENGTH = 253
+private const val INVALID_TLS_HOST =
+    "Invalid host: enter a hostname or IP address. IPv6 addresses that start with fe80 are not supported."
 
 // One trailing dot marks a fully qualified name; a number with one is not a name.
 private val HOST_PATTERN = Regex(
@@ -144,7 +151,8 @@ private val HOST_PATTERN = Regex(
 
 /** Whether [TlsInspectorImpl] will inspect [host]. Chips offer only hosts that pass. */
 fun isValidTlsHost(host: String): Boolean =
-    host.isNotBlank() &&
+    isIpv6Target(host) ||
+        host.isNotBlank() &&
         // The dot is not part of the name, so it does not count against the limit.
         host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
         !host.startsWith("-") &&
