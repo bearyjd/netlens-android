@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.data.dao.TlsHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
 import com.ventouxlabs.netlens.feature.tls.engine.TlsInspector
+import com.ventouxlabs.netlens.feature.tls.engine.isValidTlsHost
 import com.ventouxlabs.netlens.feature.tls.model.TlsUiState
 import javax.inject.Inject
 import com.ventouxlabs.netlens.core.network.DisplayText
@@ -74,7 +75,7 @@ class TlsViewModel @Inject constructor(
     fun runTarget(host: String, port: Int): Boolean {
         if (_uiState.value is TlsUiState.Loading || port !in 1..65535 ||
             !com.ventouxlabs.netlens.core.network.HostName.canRun(host) ||
-            !com.ventouxlabs.netlens.feature.tls.engine.isValidTlsHost(host)
+            !isValidTlsHost(host)
         ) return false
         inspect(host, port)
         return true
@@ -85,7 +86,8 @@ class TlsViewModel @Inject constructor(
         inspection = viewModelScope.launch {
             _uiState.value = TlsUiState.Loading
             try {
-                if (localTargets.isBlocked(host)) {
+                // A refused host is reported as such by the inspector itself.
+                if (isValidTlsHost(host) && localTargets.isBlocked(host)) {
                     _uiState.value = TlsUiState.LocalNetworkBlocked
                     return@launch
                 }

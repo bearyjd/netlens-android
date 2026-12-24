@@ -309,6 +309,24 @@ class LatencyMonitorViewModelTest {
     }
 
     @Test
+    fun `an address the pinger refuses is left to it while blocked`() = runTest(dispatcher) {
+        localAccess.denied = true
+        pinger.failure = IllegalArgumentException("Invalid host")
+        preferences.setLatencyMonitorEnabled(true)
+        preferences.setLatencyMonitorHost("fe80::1")
+        val viewModel = LatencyMonitorViewModel(pinger, preferences, detector, localTargets)
+        try {
+            runCurrent()
+
+            assertFalse(viewModel.state.value.localNetworkBlocked)
+            assertEquals(listOf("fe80::1"), pinger.hosts)
+        } finally {
+            viewModel.onPause()
+            runCurrent()
+        }
+    }
+
+    @Test
     fun `a public host is monitored while the local network is blocked`() = monitorTest { viewModel ->
         localAccess.denied = true
         runCurrent()

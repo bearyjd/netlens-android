@@ -58,6 +58,7 @@ class PingContentRenderTest {
                 onPausePing = {},
                 onResumePing = {},
                 onCopyResults = {},
+                onRecheckLocalNetwork = {},
             )
         }
     }

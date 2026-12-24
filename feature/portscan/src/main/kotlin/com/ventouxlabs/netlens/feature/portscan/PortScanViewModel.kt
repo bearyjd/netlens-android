@@ -19,6 +19,7 @@ import com.ventouxlabs.netlens.core.network.LocalTargetAccess
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.core.scan.engine.PortScanner
+import com.ventouxlabs.netlens.core.scan.engine.isValidScanHost
 import com.ventouxlabs.netlens.feature.portscan.model.PortScanUiState
 import javax.inject.Inject
 
@@ -98,7 +99,8 @@ class PortScanViewModel @Inject constructor(
         scanJob = viewModelScope.launch {
             try {
                 // A blocked port times out like a filtered one, so every port would be listed as closed.
-                if (localTargets.isBlocked(host)) {
+                // A refused host is reported as such by the scanner itself.
+                if (isValidScanHost(host) && localTargets.isBlocked(host)) {
                     _state.update { it.copy(isScanning = false, localNetworkBlocked = true) }
                     return@launch
                 }

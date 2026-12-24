@@ -1193,6 +1193,20 @@ class TracerouteViewModelTest {
     }
 
     @Test
+    fun `an address the tracer refuses is left to it while blocked`() = runTest {
+        localAccess.denied = true
+        fakeTracer.error = IllegalArgumentException("Invalid host")
+
+        listOf("fe80::1", "fd00::1").forEach { target ->
+            viewModel.startTrace(target)
+
+            assertFalse(viewModel.state.value.localNetworkBlocked, target)
+            assertEquals("Invalid host", viewModel.state.value.error, target)
+        }
+        assertTrue(historyDao.inserted.isEmpty())
+    }
+
+    @Test
     fun `public targets are traced while blocked, and local ones while allowed`() = runTest {
         fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1", rttMs = listOf(1f)))
         val public = listOf("8.8.8.8", "example.com")
@@ -1225,11 +1239,16 @@ class TracerouteViewModelTest {
         assertNull(state.hops[0].stats)
         assertEquals(1, state.hops[1].stats?.received)
         assertFalse(state.localNetworkBlocked)
+        val note = "not measured in the last round: Android blocks this app from the local network"
+        val lines = viewModel.buildExportText().lines()
+        assertEquals("    $note", lines[lines.indexOfFirst { it.startsWith("1  192.168.1.1") } + 1])
+        assertEquals(1, lines.count { note in it })
 
         localAccess.denied = false
         viewModel.measureHops()
         assertTrue(viewModel.state.value.blockedHops.isEmpty())
         assertEquals(1, viewModel.state.value.hops[0].stats?.sent)
+        assertFalse(note in viewModel.buildExportText())
     }
 
     @Test

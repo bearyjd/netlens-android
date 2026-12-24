@@ -226,6 +226,17 @@ class TlsViewModelTest {
     }
 
     @Test
+    fun `an address the inspector refuses is left to it while blocked`() = runTest {
+        localAccess.denied = true
+        fakeInspector.error = IllegalArgumentException("Invalid host")
+
+        listOf("fe80::1", "fd00::1").forEach {
+            viewModel.inspect(it)
+            assertEquals(TlsUiState.Error("Invalid host"), viewModel.uiState.value, it)
+        }
+    }
+
+    @Test
     fun `a local target is not inspected while Android blocks the local network`() = runTest {
         fakeInspector.result = TlsInspectResult("host", 443, "TLSv1.3", "cipher", emptyList(), namesHost = true)
         localAccess.denied = true

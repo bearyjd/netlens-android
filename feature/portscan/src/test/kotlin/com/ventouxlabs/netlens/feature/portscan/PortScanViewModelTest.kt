@@ -336,7 +336,7 @@ class PortScanViewModelTest {
         localAccess.denied = true
         fakePortScanner.results = listOf(PortResult(port = 80, serviceName = "HTTP", isOpen = false, latencyMs = 0))
 
-        (LOCAL_TARGETS + listOf("fe80::1", "fd00::1")).forEach { target ->
+        LOCAL_TARGETS.forEach { target ->
             viewModel.scan(target, listOf(80))
 
             val state = viewModel.state.value
@@ -360,6 +360,20 @@ class PortScanViewModelTest {
 
         assertFalse(viewModel.state.value.localNetworkBlocked)
         assertEquals(listOf("8.8.8.8", "example.com") + LOCAL_TARGETS, recordedHistory.map { it.host })
+    }
+
+    @Test
+    fun `an address the scanner refuses is left to it while blocked`() = runTest {
+        localAccess.denied = true
+        fakePortScanner.error = IllegalArgumentException("Invalid host")
+
+        listOf("fe80::1", "fd00::1").forEach { target ->
+            viewModel.scan(target, listOf(80))
+
+            assertFalse(viewModel.state.value.localNetworkBlocked, target)
+            assertEquals(UiText.Dynamic("Invalid host"), viewModel.state.value.error, target)
+        }
+        assertTrue(recordedHistory.isEmpty())
     }
 
     @Test

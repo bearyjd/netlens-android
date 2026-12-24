@@ -378,11 +378,13 @@ class TracerouteViewModel @Inject constructor(
                 val unreachable = if (hop.isUnreachable) "destination unreachable" else ""
                 sb.appendLine("${hop.hopNumber}  ${DisplayText.flatten(hop.ip) ?: "*"}  $rtt$unreachable$loc$anomaly")
                 hop.stats?.let { sb.appendLine("    ${statsLine(it)}") }
+                if (hop.ip in current.blockedHops) sb.appendLine("    $BLOCKED_HOP_LINE")
             }
             hop.laterAddresses.forEach { later ->
                 val ip = DisplayText.flatten(later.ip)
                 sb.appendLine("    answered at this hop in a measuring round: $ip${locationText(later.location)}")
                 later.stats?.let { sb.appendLine("        ${statsLine(it)}") }
+                if (later.ip in current.blockedHops) sb.appendLine("        $BLOCKED_HOP_LINE")
             }
         }
         return sb.toString().trimEnd()
@@ -406,6 +408,7 @@ class TracerouteViewModel @Inject constructor(
 
     private companion object {
         const val MEASURE_PARALLELISM = 4
+        const val BLOCKED_HOP_LINE = "not measured in the last round: Android blocks this app from the local network"
         const val OPENED_TARGET = "opened_traceroute_target"
     }
 }

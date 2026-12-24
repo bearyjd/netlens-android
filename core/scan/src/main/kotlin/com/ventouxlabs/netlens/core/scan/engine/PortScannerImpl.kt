@@ -15,6 +15,13 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import javax.inject.Inject
 
+// One trailing dot marks a fully qualified name; a number with one is not a name.
+private val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
+
+/** Whether [PortScannerImpl] will scan [host]. It refuses IPv6 literals. */
+fun isValidScanHost(host: String): Boolean =
+    host.isNotBlank() && !host.startsWith("-") && HOST_PATTERN.matches(host)
+
 class PortScannerImpl @Inject constructor() : PortScanner {
 
     override fun scan(
@@ -24,7 +31,7 @@ class PortScannerImpl @Inject constructor() : PortScanner {
     ): Flow<PortResult> = channelFlow {
         require(ports.size <= MAX_SCAN_PORTS) { "Too many ports: ${ports.size} exceeds limit of $MAX_SCAN_PORTS" }
         require(ports.all { it in 1..MAX_PORT }) { "All ports must be in range 1-65535" }
-        require(host.isNotBlank() && !host.startsWith("-") && HOST_PATTERN.matches(host)) { "Invalid host" }
+        require(isValidScanHost(host)) { "Invalid host" }
         val batches = ports.chunked(BATCH_SIZE)
         for (batch in batches) {
             coroutineScope {
@@ -79,7 +86,5 @@ class PortScannerImpl @Inject constructor() : PortScanner {
         const val MAX_SCAN_PORTS = 10_000
         const val MAX_PORT = 65535
         const val NS_PER_MS = 1_000_000L
-        // One trailing dot marks a fully qualified name; a number with one is not a name.
-        val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
     }
 }

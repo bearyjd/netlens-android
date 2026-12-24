@@ -37,6 +37,7 @@ class PingHostChipsTest {
             onPausePing = {},
             onResumePing = {},
             onCopyResults = {},
+            onRecheckLocalNetwork = {},
             suggestions = sources,
         )
     }

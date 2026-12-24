@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
@@ -47,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -60,6 +63,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
@@ -198,10 +202,10 @@ internal fun TracerouteContent(
     onStartTrace: (String) -> Unit,
     onStopTrace: () -> Unit,
     onNavigateToTool: (String, String) -> Unit,
+    onRecheckLocalNetwork: () -> Unit,
     modifier: Modifier = Modifier,
     onMeasure: () -> Unit = {},
     suggestions: HostSuggestionSources = HostSuggestionSources(),
-    onRecheckLocalNetwork: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val maxRtt = state.hops.maxOfOrNull { it.rttMs.firstOrNull() ?: 0f } ?: 1f
@@ -212,12 +216,19 @@ internal fun TracerouteContent(
         }
     }
 
+    val blockedScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(state.localNetworkBlocked) { blockedScroll.scrollTo(0) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            // The notice can fill a small screen, so the form below it must stay within reach.
+            // A blocked run has no results, so no list is nested in the scroll.
+            .then(if (state.localNetworkBlocked) Modifier.verticalScroll(blockedScroll) else Modifier)
             .padding(16.dp),
     ) {
-        // First, so that the form cannot push it off a small screen.
+        // First, so that it is in view when a run is refused.
         if (state.localNetworkBlocked) {
             LocalNetworkBlockedNotice(onRecheck = onRecheckLocalNetwork)
             Spacer(modifier = Modifier.height(12.dp))
@@ -271,7 +282,11 @@ internal fun TracerouteContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(
-                onClick = { onStartTrace(state.host) },
+                onClick = {
+                    // Another refused run shows the same notice, which may be scrolled out of view.
+                    scope.launch { blockedScroll.scrollTo(0) }
+                    onStartTrace(state.host)
+                },
                 enabled = state.host.isNotBlank() && !state.isTracing && !state.isMeasuring,
                 modifier = Modifier.weight(1f),
             ) {
@@ -373,19 +388,21 @@ internal fun TracerouteContent(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            items(state.hops, key = { it.hopNumber }) { hop ->
-                HopRow(
-                    hop = hop,
-                    maxRtt = maxRtt,
-                    measured = state.rounds > 0,
-                    blockedHops = state.blockedHops,
-                    onNavigateToTool = onNavigateToTool,
-                )
+        if (!state.localNetworkBlocked) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(state.hops, key = { it.hopNumber }) { hop ->
+                    HopRow(
+                        hop = hop,
+                        maxRtt = maxRtt,
+                        measured = state.rounds > 0,
+                        blockedHops = state.blockedHops,
+                        onNavigateToTool = onNavigateToTool,
+                    )
+                }
             }
         }
     }

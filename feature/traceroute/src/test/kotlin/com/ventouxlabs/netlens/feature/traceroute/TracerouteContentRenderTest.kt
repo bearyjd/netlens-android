@@ -35,6 +35,7 @@ class TracerouteContentRenderTest {
             onStartTrace = {},
             onStopTrace = {},
             onNavigateToTool = { _, _ -> },
+            onRecheckLocalNetwork = {},
         )
     }
 

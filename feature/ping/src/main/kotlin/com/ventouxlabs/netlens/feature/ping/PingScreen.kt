@@ -22,8 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
@@ -52,6 +54,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
 import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
@@ -225,9 +229,9 @@ internal fun PingContent(
     onPausePing: () -> Unit,
     onResumePing: () -> Unit,
     onCopyResults: () -> Unit,
+    onRecheckLocalNetwork: () -> Unit,
     modifier: Modifier = Modifier,
     suggestions: HostSuggestionSources = HostSuggestionSources(),
-    onRecheckLocalNetwork: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val countOptions = listOf(4, 8, 16)
@@ -251,12 +255,19 @@ internal fun PingContent(
         }
     }
 
+    val blockedScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(state.localNetworkBlocked) { blockedScroll.scrollTo(0) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            // The notice can fill a small screen, so the form below it must stay within reach.
+            // A blocked run has no results, so no list is nested in the scroll.
+            .then(if (state.localNetworkBlocked) Modifier.verticalScroll(blockedScroll) else Modifier)
             .padding(16.dp),
     ) {
-        // First, so that the form cannot push it off a small screen.
+        // First, so that it is in view when a run is refused.
         if (state.localNetworkBlocked) {
             LocalNetworkBlockedNotice(onRecheck = onRecheckLocalNetwork)
             Spacer(modifier = Modifier.height(12.dp))
@@ -351,6 +362,8 @@ internal fun PingContent(
             } else {
                 Button(
                     onClick = {
+                        // Another refused run shows the same notice, which may be scrolled out of view.
+                        scope.launch { blockedScroll.scrollTo(0) }
                         if (state.mode == PingMode.CONTINUOUS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
                                 != PackageManager.PERMISSION_GRANTED
@@ -456,23 +469,25 @@ internal fun PingContent(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            items(
-                timeline,
-                key = { entry ->
+        if (!state.localNetworkBlocked) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(
+                    timeline,
+                    key = { entry ->
+                        when (entry) {
+                            is PingTimelineEntry.Sample -> "sample:${entry.result.segment}:${entry.result.sequenceNumber}"
+                            is PingTimelineEntry.Unsampled -> "pause:${entry.pause.segment}"
+                        }
+                    },
+                ) { entry ->
                     when (entry) {
-                        is PingTimelineEntry.Sample -> "sample:${entry.result.segment}:${entry.result.sequenceNumber}"
-                        is PingTimelineEntry.Unsampled -> "pause:${entry.pause.segment}"
+                        is PingTimelineEntry.Sample -> ResultRow(result = entry.result, recovery = entry.recovery)
+                        is PingTimelineEntry.Unsampled -> PauseRow(durationMs = entry.pause.durationMs)
                     }
-                },
-            ) { entry ->
-                when (entry) {
-                    is PingTimelineEntry.Sample -> ResultRow(result = entry.result, recovery = entry.recovery)
-                    is PingTimelineEntry.Unsampled -> PauseRow(durationMs = entry.pause.durationMs)
                 }
             }
         }

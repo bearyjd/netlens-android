@@ -9,6 +9,7 @@ import com.ventouxlabs.netlens.core.network.LocalTargetAccess
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
+import com.ventouxlabs.netlens.feature.ping.engine.isValidPingHost
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -80,7 +81,8 @@ class LatencyMonitorViewModel @Inject constructor(
         }
         pingJob = viewModelScope.launch {
             // Resuming the screen restarts this too, so returning from Settings asks again.
-            if (localTargets.isBlocked(host)) {
+            // A refused host is reported as such by the pinger itself.
+            if (isValidPingHost(host) && localTargets.isBlocked(host)) {
                 _state.update { it.copy(localNetworkBlocked = true, isRunning = false) }
                 return@launch
             }

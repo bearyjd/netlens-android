@@ -36,6 +36,7 @@ class PortScanContentRenderTest {
             onScan = { _, _ -> },
             onCancel = {},
             onNavigateToTool = { _, _ -> },
+            onRecheckLocalNetwork = {},
             onOpenService = {},
         )
     }

@@ -33,6 +33,7 @@ class TracerouteHostChipsTest {
             onStartTrace = { started += it },
             onStopTrace = {},
             onNavigateToTool = { _, _ -> },
+            onRecheckLocalNetwork = {},
             suggestions = sources,
         )
     }
