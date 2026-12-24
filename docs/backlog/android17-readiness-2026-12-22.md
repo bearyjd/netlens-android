@@ -2,14 +2,14 @@
 
 Scope: X5 in the [next-phase proposal](next-phase-roadmap-proposal-2026-12-17.md).
 This is the spike, not the bump. targetSdk stays 36 until the Play deadline for 37
-is published. Nothing here was run on a phone or emulator: no device was attached and
-no system image is installed on the build host. Every "device check" row is still open.
+is published. The desk part was written without a device; results from a Pixel 8 Pro follow in the
+sections dated December 22 and 24, and rows not listed there are still open.
 
 ## What is settled
 
 - **Permission name.** `android.permission.ACCESS_LOCAL_NETWORK` is in the API 37.0
   and 37.1 `android.jar` and absent from API 36 (checked in the installed SDK). The
-  manifest does not declare it today, which is correct for target 36.
+  manifest does not declare it today, which is correct for target 36 (see the December 24 results).
 - **Share grants.** Both FileProvider shares already set an explicit
   `FLAG_GRANT_READ_URI_PERMISSION` and a `ClipData` on the inner `ACTION_SEND`:
   `DiagnosisCsvShare.kt` and `WifiReportDialog.kt`. `ResultExporter` shares text only
@@ -153,6 +153,24 @@ What this means for the bump:
   it records most of the LAN as gone. The same applies to a scan cut short by a revoke.
 - mDNS needs a single request for the permission before browsing. Browsing ~8 types in
   parallel without it gives the user a wall of system dialogs.
+
+## Target-36 results (2026-12-24, same Pixel 8 Pro)
+
+**The released app is affected now, before any target bump.** With a target-36 build that does not
+declare the permission, Android 17 still adds `ACCESS_LOCAL_NETWORK` and grants it. Settings lists it
+under **Nearby devices**, as "Allow to keep app working". After choosing **Don't allow** there:
+
+- LAN Scan of the /24 found 1 device, the phone itself.
+- Port Scanner showed 1 open port on the gateway and listed the rest as "Closed".
+- Ping to the gateway failed with `sendmsg: Operation not permitted` (checked with `run-as`, permission
+  revoked over adb).
+
+"Allow to keep app working" was no longer offered afterwards; only "Allow" and "Don't allow" were.
+
+**Do not declare the permission before the target bump.** Updating the installed app to the same build
+with a `<uses-permission>` line for it switched the grant off (`granted=false`). The implicit grant
+carries the flag `REVOKE_WHEN_REQUESTED`. So a build that declares it must also ask for it, and until
+then the app can only detect the denial and point to Settings.
 
 ## Device matrix still to run (target-37 build)
 
