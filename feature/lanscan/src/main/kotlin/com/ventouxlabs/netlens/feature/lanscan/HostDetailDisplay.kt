@@ -12,7 +12,7 @@ internal enum class PortScanAction { CANCEL, RESCAN, RETRY }
 /** The button beside the port scan heading, if any. A blocked scan has no results yet can be retried. */
 internal fun portScanAction(state: HostDetailState): PortScanAction? = when {
     state.isScanning -> PortScanAction.CANCEL
-    state.blockedByVpn -> PortScanAction.RETRY
+    state.blockedByVpn || state.canRetry -> PortScanAction.RETRY
     state.portResults.isNotEmpty() -> PortScanAction.RESCAN
     else -> null
 }

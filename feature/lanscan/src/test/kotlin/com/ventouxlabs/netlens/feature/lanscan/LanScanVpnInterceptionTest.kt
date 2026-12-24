@@ -6,6 +6,7 @@ import com.ventouxlabs.netlens.core.data.model.LanScanHistoryEntry
 import com.ventouxlabs.netlens.core.data.testing.FakeKnownDeviceDao
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceInfo
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceProvider
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.scan.NewDeviceNotifier
 import com.ventouxlabs.netlens.core.scan.engine.FakeArpTableReader
@@ -91,6 +92,7 @@ class LanScanVpnInterceptionTest {
             portScanner = ports,
             lanNetworkBinder = binder,
             interceptionDetector = interception,
+            localNetworkAccess = FakeLocalNetworkAccess(),
             networkInterfaceProvider = object : NetworkInterfaceProvider {
                 override fun getNetworkInterfaces() = interfaces
                 override fun getActiveNetworkInterface() = activeInterface

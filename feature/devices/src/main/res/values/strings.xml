@@ -139,6 +139,7 @@
     <string name="devices_watch_notif_prompt">Enable notifications to receive new-device alerts.</string>
     <string name="devices_watch_unresolved">Can\'t watch this network — connect to Wi-Fi and try again.</string>
     <string name="devices_watch_no_gateway_proof">NetLens cannot verify this router securely, so nothing was watched.</string>
+    <string name="devices_watch_local_network_blocked">Android is blocking NetLens from your local network. In the app settings, tap Permissions, then Nearby devices, then Allow.</string>
     <string name="devices_rewatch">Re-watch this network</string>
     <string name="devices_rewatch_message">Keep the history and settings for %1$s and use the router certificate on %2$s for future checks? Confirm only if these are the same network.</string>
     <string name="devices_rewatch_wrong_network">Connect to the saved network. Re-watch is available only when the router’s hardware address is unavailable.</string>
@@ -156,6 +157,7 @@
     <string name="devices_watch_status_checked">%1$s, last checked %2$s.</string>
     <string name="devices_watch_status_never">%1$s, not checked yet.</string>
     <string name="devices_watch_status_skipped_vpn">Skipped at %1$s: VPN.</string>
+    <string name="devices_watch_status_local_network">Not checked at %1$s: Android blocked local network access.</string>
     <string name="devices_watch_status_unverified">Couldn’t verify this network at %1$s.</string>
     <string name="devices_watch_status_away">Not on a watched network at %1$s.</string>
     <string name="devices_watch_status_failed">Failed at %1$s.</string>

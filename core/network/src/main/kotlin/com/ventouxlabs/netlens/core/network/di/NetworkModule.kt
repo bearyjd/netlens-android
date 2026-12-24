@@ -6,6 +6,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import com.ventouxlabs.netlens.core.network.ConnectivityManagerNetworkInterfaceProvider
 import com.ventouxlabs.netlens.core.network.ConnectivityManagerNetworkMonitor
+import com.ventouxlabs.netlens.core.network.LocalNetworkAccess
+import com.ventouxlabs.netlens.core.network.LocalNetworkAccessImpl
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceProvider
 import com.ventouxlabs.netlens.core.network.NetworkMonitor
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
@@ -32,4 +34,7 @@ abstract class NetworkModule {
     abstract fun bindProbeInterceptionDetector(
         impl: ProbeInterceptionDetectorImpl,
     ): ProbeInterceptionDetector
+
+    @Binds
+    abstract fun bindLocalNetworkAccess(impl: LocalNetworkAccessImpl): LocalNetworkAccess
 }

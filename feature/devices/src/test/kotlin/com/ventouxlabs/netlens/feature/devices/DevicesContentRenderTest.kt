@@ -85,6 +85,7 @@ class DevicesContentRenderTest {
                 WatchStatusLine(WatchCadence.THIRTY_MIN, WatchRunRecord(at, at + 1, WatchRunResult.SKIPPED_BY_VPN), formatTime = { "14:05" })
                 WatchStatusLine(WatchCadence.FIFTEEN_MIN, WatchRunRecord(null, at, WatchRunResult.NOT_ON_WATCHED_NETWORK), formatTime = { "14:05" })
                 WatchStatusLine(WatchCadence.ONE_HOUR, WatchRunRecord(at, at + 1, WatchRunResult.COULD_NOT_VERIFY), formatTime = { "14:05" })
+                WatchStatusLine(WatchCadence.ONE_HOUR, WatchRunRecord(at, at + 1, WatchRunResult.LOCAL_NETWORK_BLOCKED), formatTime = { "14:05" })
                 WatchStatusLine(WatchCadence.SIX_HOURS, WatchRunRecord(at, at + 1, WatchRunResult.FAILED), formatTime = { "14:05" })
             }
         }

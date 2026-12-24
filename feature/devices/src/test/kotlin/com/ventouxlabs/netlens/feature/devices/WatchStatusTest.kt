@@ -21,7 +21,7 @@ class WatchStatusTest {
 
     @Test
     fun `each run that did not check says why`() {
-        listOf(WatchRunResult.SKIPPED_BY_VPN, WatchRunResult.NOT_ON_WATCHED_NETWORK, WatchRunResult.COULD_NOT_VERIFY, WatchRunResult.FAILED).forEach {
+        listOf(WatchRunResult.SKIPPED_BY_VPN, WatchRunResult.NOT_ON_WATCHED_NETWORK, WatchRunResult.COULD_NOT_VERIFY, WatchRunResult.LOCAL_NETWORK_BLOCKED, WatchRunResult.FAILED).forEach {
             assertEquals(it, WatchRunRecord(lastSweptAt = 1, lastAttemptAt = 2, lastResult = it).shownReason())
         }
     }
@@ -51,5 +51,16 @@ class WatchStatusTest {
         assertFalse(DevicesUiState(masterWatchEnabled = false, watchedNetworks = listOf(home)).showWatchStatus)
         assertFalse(DevicesUiState(masterWatchEnabled = true, watchedNetworks = emptyList()).showWatchStatus)
         assertFalse(DevicesUiState(masterWatchEnabled = true, watchedNetworks = listOf(home.copy(watchEnabled = false))).showWatchStatus)
+    }
+
+    @Test
+    fun `the blocked notice follows the current state of a running watch, not the last run`() {
+        val on = DevicesUiState(masterWatchEnabled = true, watchedNetworks = listOf(home), localNetworkDenied = true)
+        assertTrue(on.showLocalNetworkBlocked)
+        assertFalse(on.copy(masterWatchEnabled = false).showLocalNetworkBlocked)
+        val blockedRun = WatchRunRecord(lastAttemptAt = 2, lastResult = WatchRunResult.LOCAL_NETWORK_BLOCKED)
+        assertFalse(on.copy(localNetworkDenied = false, watchRun = blockedRun).showLocalNetworkBlocked)
+        // One notice at a time: with the local network blocked, turning the VPN off would not help.
+        assertFalse(on.copy(watchSkippedByVpn = true).showWatchSkippedByVpn)
     }
 }

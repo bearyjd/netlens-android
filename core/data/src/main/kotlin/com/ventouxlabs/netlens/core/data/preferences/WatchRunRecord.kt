@@ -16,6 +16,9 @@ enum class WatchRunResult {
 
     /** A watch covers this subnet, but its identity could not be verified. */
     COULD_NOT_VERIFY,
+
+    /** Android kept the app off the local network, so nothing was checked or recorded. */
+    LOCAL_NETWORK_BLOCKED,
 }
 
 /** Epoch millis; null where nothing has happened yet. */

@@ -72,6 +72,7 @@ import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey
 import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.PermissionStatus
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.StampChip
@@ -165,6 +166,8 @@ fun DevicesScreen(
                 cadence = uiState.cadence,
                 masterEnabled = uiState.masterWatchEnabled,
                 showSkippedByVpn = uiState.showWatchSkippedByVpn,
+                showLocalNetworkBlocked = uiState.showLocalNetworkBlocked,
+                onRecheckLocalNetwork = viewModel::refreshLocalNetworkAccess,
                 showStatus = uiState.showWatchStatus,
                 watchRun = uiState.watchRun,
                 onRewatch = viewModel::rewatch,
@@ -490,6 +493,8 @@ private fun WatchSection(
     cadence: WatchCadence,
     masterEnabled: Boolean,
     showSkippedByVpn: Boolean,
+    showLocalNetworkBlocked: Boolean,
+    onRecheckLocalNetwork: () -> Unit,
     showStatus: Boolean,
     watchRun: WatchRunRecord,
     onRewatch: (WatchedNetworkEntity) -> Unit,
@@ -555,6 +560,9 @@ private fun WatchSection(
         }
         if (showStatus) {
             WatchStatusLine(cadence, watchRun)
+        }
+        if (showLocalNetworkBlocked) {
+            LocalNetworkBlockedNotice(onRecheck = onRecheckLocalNetwork)
         }
         if (showSkippedByVpn) {
             WatchSkippedByVpnNotice()
@@ -626,6 +634,7 @@ internal fun WatchStatusLine(
     val why = when (run.shownReason()) {
         null, WatchRunResult.SWEPT -> null
         WatchRunResult.SKIPPED_BY_VPN -> stringResource(R.string.devices_watch_status_skipped_vpn, attempt)
+        WatchRunResult.LOCAL_NETWORK_BLOCKED -> stringResource(R.string.devices_watch_status_local_network, attempt)
         WatchRunResult.COULD_NOT_VERIFY -> stringResource(R.string.devices_watch_status_unverified, attempt)
         WatchRunResult.NOT_ON_WATCHED_NETWORK -> stringResource(R.string.devices_watch_status_away, attempt)
         WatchRunResult.FAILED -> stringResource(R.string.devices_watch_status_failed, attempt)
