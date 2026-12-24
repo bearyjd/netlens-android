@@ -3,6 +3,7 @@ package com.ventouxlabs.netlens.feature.portscan
 import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AssistChip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -40,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.LocalStatusColors
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.StatusColors
@@ -58,6 +62,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.scan.model.PortResult
 import com.ventouxlabs.netlens.core.scan.model.PortRiskLevel
 import com.ventouxlabs.netlens.core.scan.engine.ServiceIntentLauncher
@@ -120,6 +125,7 @@ fun PortScanScreen(
             onScan = { host, ports -> viewModel.scan(host, ports) },
             onCancel = viewModel::cancelScan,
             onNavigateToTool = onNavigateToTool,
+            onRecheckLocalNetwork = viewModel::refreshLocalNetworkAccess,
             onOpenService = { launch ->
                 if (!ServiceIntentLauncher.launch(context, launch)) {
                     Toast.makeText(
@@ -148,6 +154,7 @@ internal fun PortScanContent(
     onCancel: () -> Unit,
     onNavigateToTool: (String, String) -> Unit,
     onOpenService: (ServiceLaunch) -> Unit,
+    onRecheckLocalNetwork: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The host lives in the ViewModel, not in a local `rememberSaveable`: arriving from another
@@ -156,12 +163,25 @@ internal fun PortScanContent(
     val host = state.host
     var selectedPreset by rememberSaveable { mutableIntStateOf(PRESET_COMMON) }
 
+    val blockedScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(state.localNetworkBlocked) { blockedScroll.scrollTo(0) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            // The notice can fill a small screen, so the form below it must stay within reach.
+            // A blocked run has no results, so no list is nested in the scroll.
+            .then(if (state.localNetworkBlocked) Modifier.verticalScroll(blockedScroll) else Modifier)
             .padding(horizontal = 16.dp),
     ) {
         Spacer(modifier = Modifier.height(8.dp))
+
+        // First, so that it is in view when a run is refused.
+        if (state.localNetworkBlocked) {
+            LocalNetworkBlockedNotice(onRecheck = onRecheckLocalNetwork)
+            Spacer(modifier = Modifier.height(12.dp))
+        }
 
         OutlinedTextField(
             value = host,
@@ -211,6 +231,8 @@ internal fun PortScanContent(
         } else {
             Button(
                 onClick = {
+                    // Another refused run shows the same notice, which may be scrolled out of view.
+                    scope.launch { blockedScroll.scrollTo(0) }
                     val ports = portsForPreset(selectedPreset)
                     onScan(host.trim(), ports)
                 },
@@ -247,20 +269,22 @@ internal fun PortScanContent(
             Spacer(modifier = Modifier.height(8.dp))
         }
 
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            val sortedResults = state.results.sortedWith(
-                compareBy<PortResult> { it.riskLevel.sortOrder }.thenBy { it.port },
-            )
-            items(sortedResults, key = { it.port }) { result ->
-                PortResultRow(
-                    result = result,
-                    host = host.trim(),
-                    onNavigateToTool = onNavigateToTool,
-                    onOpenService = onOpenService,
+        if (!state.localNetworkBlocked) {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                val sortedResults = state.results.sortedWith(
+                    compareBy<PortResult> { it.riskLevel.sortOrder }.thenBy { it.port },
                 )
+                items(sortedResults, key = { it.port }) { result ->
+                    PortResultRow(
+                        result = result,
+                        host = host.trim(),
+                        onNavigateToTool = onNavigateToTool,
+                        onOpenService = onOpenService,
+                    )
+                }
             }
         }
     }

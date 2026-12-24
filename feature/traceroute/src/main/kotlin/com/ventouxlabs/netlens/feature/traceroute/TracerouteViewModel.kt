@@ -27,6 +27,7 @@ import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
 import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.core.network.HostName
+import com.ventouxlabs.netlens.core.network.LocalTargetAccess
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.fakesPingReplies
 import com.ventouxlabs.netlens.feature.traceroute.engine.AnomalyDetector
@@ -35,6 +36,7 @@ import com.ventouxlabs.netlens.feature.traceroute.engine.PingFailedException
 import com.ventouxlabs.netlens.feature.traceroute.engine.Tracer
 import com.ventouxlabs.netlens.feature.traceroute.engine.addresses
 import com.ventouxlabs.netlens.feature.traceroute.engine.addressesToPing
+import com.ventouxlabs.netlens.feature.traceroute.engine.isValidTracerouteHost
 import com.ventouxlabs.netlens.feature.traceroute.engine.parseIpLiteral
 import com.ventouxlabs.netlens.feature.traceroute.engine.routeProbes
 import com.ventouxlabs.netlens.feature.traceroute.engine.withAnswers
@@ -57,6 +59,7 @@ class TracerouteViewModel @Inject constructor(
     private val hopGeolocator: HopGeolocator,
     private val interceptionDetector: ProbeInterceptionDetector,
     private val savedState: SavedStateHandle,
+    private val localTargets: LocalTargetAccess,
 ) : ViewModel() {
 
     // Initial host handed to the screen, then the host field, once a saved target was opened.
@@ -116,6 +119,9 @@ class TracerouteViewModel @Inject constructor(
                 error = null,
                 pingFailed = false,
                 vpnAnswering = false,
+                localNetworkBlocked = false,
+                blockedHops = emptySet(),
+                localAccessRestored = false,
                 completedHost = null,
                 rounds = 0,
                 isMeasuring = false,
@@ -126,6 +132,11 @@ class TracerouteViewModel @Inject constructor(
         traceJob = viewModelScope.launch {
             var failed = false
             try {
+                // A refused host is reported as such by the trace itself.
+                if (isValidTracerouteHost(host) && localTargets.isBlocked(host)) {
+                    if (run == currentRun) _state.update { it.copy(localNetworkBlocked = true) }
+                    return@launch
+                }
                 if (answeredByVpn(host)) {
                     showVpnAnswering()
                     return@launch
@@ -184,6 +195,15 @@ class TracerouteViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Re-reads access once the user is back from Settings. Only a new trace can bring the notice up.
+     * Hops left out of the last round stay listed, because they still have no measurement.
+     */
+    fun refreshLocalNetworkAccess() {
+        if (localTargets.isDenied()) return
+        _state.update { it.copy(localNetworkBlocked = false, localAccessRestored = it.blockedHops.isNotEmpty()) }
+    }
+
     fun stopTrace() {
         traceJob?.cancel()
         // The cancelled run's own cleanup is skipped once it is no longer current.
@@ -216,17 +236,24 @@ class TracerouteViewModel @Inject constructor(
                 }
                 val answers = eachLimited(probes) { tracer.probe(it.target, it.ttl) }
                 val found = withAnswers(current.hops, answers)
-                val samples = eachLimited(addressesToPing(found)) { tracer.roundTrip(it) }
+                // Android still shows the private hops of a public route, but blocks an echo to them.
+                val pingable = addressesToPing(found)
+                val blocked = if (localTargets.isDenied()) pingable.filter { localTargets.isBlocked(it) } else emptyList()
+                val samples = eachLimited(pingable - blocked.toSet()) { tracer.roundTrip(it) }
                 // A VPN that came up meanwhile answers these probes itself.
                 if (answeredByVpn(host, targets)) {
                     if (run == currentRun) discardForVpn()
                     return@launch
                 }
                 if (run != currentRun) return@launch
+                // Access can come back while the round runs, after it chose what to leave out.
+                val restored = blocked.isNotEmpty() && !localTargets.isDenied()
                 // Nothing of the round is shown before this point, so a discarded one leaves nothing.
                 _state.update {
                     it.copy(
                         hops = withSamples(found, samples),
+                        blockedHops = blocked.toSet(),
+                        localAccessRestored = restored,
                         rounds = it.rounds + 1,
                         isMeasuring = false,
                         isBusy = true,
@@ -359,11 +386,13 @@ class TracerouteViewModel @Inject constructor(
                 val unreachable = if (hop.isUnreachable) "destination unreachable" else ""
                 sb.appendLine("${hop.hopNumber}  ${DisplayText.flatten(hop.ip) ?: "*"}  $rtt$unreachable$loc$anomaly")
                 hop.stats?.let { sb.appendLine("    ${statsLine(it)}") }
+                if (hop.ip in current.blockedHops) sb.appendLine("    $BLOCKED_HOP_LINE")
             }
             hop.laterAddresses.forEach { later ->
                 val ip = DisplayText.flatten(later.ip)
                 sb.appendLine("    answered at this hop in a measuring round: $ip${locationText(later.location)}")
                 later.stats?.let { sb.appendLine("        ${statsLine(it)}") }
+                if (later.ip in current.blockedHops) sb.appendLine("        $BLOCKED_HOP_LINE")
             }
         }
         return sb.toString().trimEnd()
@@ -387,6 +416,7 @@ class TracerouteViewModel @Inject constructor(
 
     private companion object {
         const val MEASURE_PARALLELISM = 4
+        const val BLOCKED_HOP_LINE = "not measured in the last round: Android was blocking this app from the local network"
         const val OPENED_TARGET = "opened_traceroute_target"
     }
 }

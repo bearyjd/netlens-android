@@ -12,15 +12,18 @@ import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.data.dao.TlsHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
 import com.ventouxlabs.netlens.feature.tls.engine.TlsInspector
+import com.ventouxlabs.netlens.feature.tls.engine.isValidTlsHost
 import com.ventouxlabs.netlens.feature.tls.model.TlsUiState
 import javax.inject.Inject
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.network.LocalTargetAccess
 import com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult
 
 @HiltViewModel
 class TlsViewModel @Inject constructor(
     private val inspector: TlsInspector,
     private val tlsHistoryDao: TlsHistoryDao,
+    private val localTargets: LocalTargetAccess,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<TlsUiState>(TlsUiState.Idle)
@@ -56,6 +59,13 @@ class TlsViewModel @Inject constructor(
         return true
     }
 
+    /** Re-reads access once the user is back from Settings. Only a new inspection can bring the notice up. */
+    fun refreshLocalNetworkAccess() {
+        if (_uiState.value is TlsUiState.LocalNetworkBlocked && !localTargets.isDenied()) {
+            _uiState.value = TlsUiState.Idle
+        }
+    }
+
     /** Drops the result and any running inspection, for when the address changes under the screen. */
     fun reset() {
         inspection?.cancel()
@@ -65,7 +75,7 @@ class TlsViewModel @Inject constructor(
     fun runTarget(host: String, port: Int): Boolean {
         if (_uiState.value is TlsUiState.Loading || port !in 1..65535 ||
             !com.ventouxlabs.netlens.core.network.HostName.canRun(host) ||
-            !com.ventouxlabs.netlens.feature.tls.engine.isValidTlsHost(host)
+            !isValidTlsHost(host)
         ) return false
         inspect(host, port)
         return true
@@ -76,6 +86,11 @@ class TlsViewModel @Inject constructor(
         inspection = viewModelScope.launch {
             _uiState.value = TlsUiState.Loading
             try {
+                // A refused host is reported as such by the inspector itself.
+                if (isValidTlsHost(host) && localTargets.isBlocked(host)) {
+                    _uiState.value = TlsUiState.LocalNetworkBlocked
+                    return@launch
+                }
                 val result = inspector.inspect(host, port).flattened()
                 _uiState.value = TlsUiState.Success(result)
                 saveToHistory(result)

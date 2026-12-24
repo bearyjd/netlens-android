@@ -62,6 +62,7 @@ class PingPermissionRestoreTest {
                     onPausePing = {},
                     onResumePing = {},
                     onCopyResults = {},
+                    onRecheckLocalNetwork = {},
                 )
             }
         }

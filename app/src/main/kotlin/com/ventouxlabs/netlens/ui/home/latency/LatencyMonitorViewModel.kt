@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.ventouxlabs.netlens.R
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.network.HostName
+import com.ventouxlabs.netlens.core.network.LocalTargetAccess
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
+import com.ventouxlabs.netlens.feature.ping.engine.isValidPingHost
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -30,6 +32,7 @@ class LatencyMonitorViewModel @Inject constructor(
     private val pinger: Pinger,
     private val preferences: UserPreferencesRepository,
     private val interceptionDetector: ProbeInterceptionDetector,
+    private val localTargets: LocalTargetAccess,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(LatencyMonitorState())
@@ -67,9 +70,22 @@ class LatencyMonitorViewModel @Inject constructor(
         stopPinging()
         currentPingHost = host
         _state.update {
-            it.copy(dataPoints = emptyList(), summary = null, error = null, vpnAnswering = false, isRunning = true)
+            it.copy(
+                dataPoints = emptyList(),
+                summary = null,
+                error = null,
+                vpnAnswering = false,
+                localNetworkBlocked = false,
+                isRunning = true,
+            )
         }
         pingJob = viewModelScope.launch {
+            // Resuming the screen restarts this too, so returning from Settings asks again.
+            // A refused host is reported as such by the pinger itself.
+            if (isValidPingHost(host) && localTargets.isBlocked(host)) {
+                _state.update { it.copy(localNetworkBlocked = true, isRunning = false) }
+                return@launch
+            }
             // Before the first reply, so that a fabricated figure is never shown. Resuming the
             // screen restarts this, which covers a VPN turned on while the app was left.
             checkInterception(host)

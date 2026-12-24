@@ -5,6 +5,8 @@ import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.testing.FakeDataStore
 import com.ventouxlabs.netlens.core.data.testing.FakeKeyValueStore
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
+import com.ventouxlabs.netlens.core.network.testing.testLocalTargetAccess
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingerImpl
@@ -38,6 +40,8 @@ class LatencyMonitorViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val pinger = FakePinger()
     private val detector = FakeProbeInterceptionDetector()
+    private val localAccess = FakeLocalNetworkAccess()
+    private val localTargets = testLocalTargetAccess(localAccess, names = mapOf("router.home" to "192.168.1.1"))
     private val preferences = UserPreferencesRepository(FakeDataStore(), FakeKeyValueStore())
 
     @BeforeEach
@@ -53,7 +57,7 @@ class LatencyMonitorViewModelTest {
     /** Runs [block] with an enabled monitor, and stops its endless loops before the test ends. */
     private fun monitorTest(block: suspend TestScope.(LatencyMonitorViewModel) -> Unit) = runTest(dispatcher) {
         preferences.setLatencyMonitorEnabled(true)
-        val viewModel = LatencyMonitorViewModel(pinger, preferences, detector)
+        val viewModel = LatencyMonitorViewModel(pinger, preferences, detector, localTargets)
         try {
             block(viewModel)
         } finally {
@@ -237,7 +241,7 @@ class LatencyMonitorViewModelTest {
     fun `a saved host the engine refuses is reported instead of crashing`() = runTest(dispatcher) {
         preferences.setLatencyMonitorEnabled(true)
         preferences.setLatencyMonitorHost("google com")
-        val viewModel = LatencyMonitorViewModel(PingerImpl(), preferences, detector)
+        val viewModel = LatencyMonitorViewModel(PingerImpl(), preferences, detector, localTargets)
         try {
             runCurrent()
 
@@ -262,7 +266,7 @@ class LatencyMonitorViewModelTest {
     fun `a host saved with a space beside a dot is pinged without it`() = runTest(dispatcher) {
         preferences.setLatencyMonitorEnabled(true)
         preferences.setLatencyMonitorHost("google. com")
-        val viewModel = LatencyMonitorViewModel(pinger, preferences, detector)
+        val viewModel = LatencyMonitorViewModel(pinger, preferences, detector, localTargets)
         try {
             runCurrent()
 
@@ -273,6 +277,62 @@ class LatencyMonitorViewModelTest {
             viewModel.onPause()
             runCurrent()
         }
+    }
+
+    @Test
+    fun `a local host is not pinged while blocked, and is once access is allowed`() = runTest(dispatcher) {
+        localAccess.denied = true
+        preferences.setLatencyMonitorEnabled(true)
+        preferences.setLatencyMonitorHost("router.home")
+        val viewModel = LatencyMonitorViewModel(pinger, preferences, detector, localTargets)
+        try {
+            runCurrent()
+
+            assertTrue(viewModel.state.value.localNetworkBlocked)
+            assertFalse(viewModel.state.value.isRunning)
+            assertNull(viewModel.state.value.error)
+            assertTrue(pinger.hosts.isEmpty())
+
+            // To Settings and back.
+            viewModel.onPause()
+            runCurrent()
+            localAccess.denied = false
+            viewModel.onResume()
+            runCurrent()
+
+            assertFalse(viewModel.state.value.localNetworkBlocked)
+            assertEquals(listOf("router.home"), pinger.hosts)
+        } finally {
+            viewModel.onPause()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun `an address the pinger refuses is left to it while blocked`() = runTest(dispatcher) {
+        localAccess.denied = true
+        pinger.failure = IllegalArgumentException("Invalid host")
+        preferences.setLatencyMonitorEnabled(true)
+        preferences.setLatencyMonitorHost("fe80::1")
+        val viewModel = LatencyMonitorViewModel(pinger, preferences, detector, localTargets)
+        try {
+            runCurrent()
+
+            assertFalse(viewModel.state.value.localNetworkBlocked)
+            assertEquals(listOf("fe80::1"), pinger.hosts)
+        } finally {
+            viewModel.onPause()
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun `a public host is monitored while the local network is blocked`() = monitorTest { viewModel ->
+        localAccess.denied = true
+        runCurrent()
+
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+        assertEquals(listOf("1.1.1.1"), pinger.hosts)
     }
 
     private class FakePinger : Pinger {

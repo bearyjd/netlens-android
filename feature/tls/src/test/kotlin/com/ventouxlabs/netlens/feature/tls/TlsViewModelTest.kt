@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
+import com.ventouxlabs.netlens.core.network.testing.testLocalTargetAccess
 import com.ventouxlabs.netlens.core.data.dao.TlsHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
 import com.ventouxlabs.netlens.feature.tls.engine.FakeTlsInspector
@@ -27,12 +29,14 @@ class TlsViewModelTest {
 
     private lateinit var fakeInspector: FakeTlsInspector
     private lateinit var viewModel: TlsViewModel
+    private val localAccess = FakeLocalNetworkAccess()
+    private val localTargets = testLocalTargetAccess(localAccess, names = mapOf("nas.home" to "192.168.1.20"))
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakeInspector = FakeTlsInspector()
-        viewModel = TlsViewModel(fakeInspector, FakeTlsHistoryDao())
+        viewModel = TlsViewModel(fakeInspector, FakeTlsHistoryDao(), localTargets)
     }
 
     @AfterEach
@@ -205,7 +209,7 @@ class TlsViewModelTest {
     fun `a certificate for another name is warned about and not recorded as valid`() = runTest {
         val cert = TlsCertInfo("other.example", "CA", "1", "2025-01-01", "2027-01-01", "SHA256withRSA", false, 365)
         val history = FakeTlsHistoryDao()
-        val model = TlsViewModel(fakeInspector, history)
+        val model = TlsViewModel(fakeInspector, history, localTargets)
         fakeInspector.result =
             TlsInspectResult("example.com", 443, "TLSv1.3", "cipher", listOf(cert), namesHost = false)
 
@@ -219,6 +223,40 @@ class TlsViewModelTest {
     fun `buildExportText returns empty when not Success`() = runTest {
         val text = viewModel.buildExportText()
         assertEquals("", text)
+    }
+
+    @Test
+    fun `an address the inspector refuses is left to it while blocked`() = runTest {
+        localAccess.denied = true
+        fakeInspector.error = IllegalArgumentException("Invalid host")
+
+        listOf("fe80::1", "fd00::1").forEach {
+            viewModel.inspect(it)
+            assertEquals(TlsUiState.Error("Invalid host"), viewModel.uiState.value, it)
+        }
+    }
+
+    @Test
+    fun `a local target is not inspected while Android blocks the local network`() = runTest {
+        fakeInspector.result = TlsInspectResult("host", 443, "TLSv1.3", "cipher", emptyList(), namesHost = true)
+        localAccess.denied = true
+
+        listOf("192.168.1.1", "nas.home").forEach {
+            viewModel.inspect(it)
+            assertEquals(TlsUiState.LocalNetworkBlocked, viewModel.uiState.value, it)
+        }
+        viewModel.refreshLocalNetworkAccess()
+        assertEquals(TlsUiState.LocalNetworkBlocked, viewModel.uiState.value)
+
+        viewModel.inspect("8.8.8.8")
+        assertTrue(viewModel.uiState.value is TlsUiState.Success)
+
+        viewModel.inspect("nas.home")
+        localAccess.denied = false
+        viewModel.refreshLocalNetworkAccess()
+        assertEquals(TlsUiState.Idle, viewModel.uiState.value)
+        viewModel.inspect("nas.home")
+        assertTrue(viewModel.uiState.value is TlsUiState.Success)
     }
 }
 

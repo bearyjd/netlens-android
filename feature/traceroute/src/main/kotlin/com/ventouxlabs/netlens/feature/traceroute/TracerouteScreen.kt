@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
@@ -47,6 +49,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,10 +61,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.HostSuggestionChips
 import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.ResultActions
@@ -182,6 +189,7 @@ fun TracerouteScreen(
             onMeasure = viewModel::measureHops,
             onNavigateToTool = onNavigateToTool,
             suggestions = suggestionSources,
+            onRecheckLocalNetwork = viewModel::refreshLocalNetworkAccess,
             modifier = Modifier.padding(innerPadding),
         )
     }
@@ -196,6 +204,7 @@ internal fun TracerouteContent(
     onStartTrace: (String) -> Unit,
     onStopTrace: () -> Unit,
     onNavigateToTool: (String, String) -> Unit,
+    onRecheckLocalNetwork: () -> Unit,
     modifier: Modifier = Modifier,
     onMeasure: () -> Unit = {},
     suggestions: HostSuggestionSources = HostSuggestionSources(),
@@ -209,11 +218,29 @@ internal fun TracerouteContent(
         }
     }
 
+    // The notice re-reads access itself, but a public route with left-out hops does not show it.
+    if (state.blockedHops.isNotEmpty()) {
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRecheckLocalNetwork() }
+    }
+
+    val blockedScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(state.localNetworkBlocked) { blockedScroll.scrollTo(0) }
+
     Column(
         modifier = modifier
             .fillMaxSize()
+            // The notice can fill a small screen, so the form below it must stay within reach.
+            // A blocked run has no results, so no list is nested in the scroll.
+            .then(if (state.localNetworkBlocked) Modifier.verticalScroll(blockedScroll) else Modifier)
             .padding(16.dp),
     ) {
+        // First, so that it is in view when a run is refused.
+        if (state.localNetworkBlocked) {
+            LocalNetworkBlockedNotice(onRecheck = onRecheckLocalNetwork)
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -262,7 +289,11 @@ internal fun TracerouteContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Button(
-                onClick = { onStartTrace(state.host) },
+                onClick = {
+                    // Another refused run shows the same notice, which may be scrolled out of view.
+                    scope.launch { blockedScroll.scrollTo(0) }
+                    onStartTrace(state.host)
+                },
                 enabled = state.host.isNotBlank() && !state.isTracing && !state.isMeasuring,
                 modifier = Modifier.weight(1f),
             ) {
@@ -364,13 +395,22 @@ internal fun TracerouteContent(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            items(state.hops, key = { it.hopNumber }) { hop ->
-                HopRow(hop = hop, maxRtt = maxRtt, measured = state.rounds > 0, onNavigateToTool = onNavigateToTool)
+        if (!state.localNetworkBlocked) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                items(state.hops, key = { it.hopNumber }) { hop ->
+                    HopRow(
+                        hop = hop,
+                        maxRtt = maxRtt,
+                        measured = state.rounds > 0,
+                        blockedHops = state.blockedHops,
+                        accessRestored = state.localAccessRestored,
+                        onNavigateToTool = onNavigateToTool,
+                    )
+                }
             }
         }
     }
@@ -382,6 +422,8 @@ private fun HopRow(
     hop: TracerouteHop,
     maxRtt: Float,
     measured: Boolean,
+    blockedHops: Set<String>,
+    accessRestored: Boolean,
     onNavigateToTool: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -442,7 +484,7 @@ private fun HopRow(
                                 )
                             }
                             hop.stats?.let { stats -> HopStatsText(stats) }
-                            if (measured && hop.ip != null && !isPingable(hop.ip)) NotMeasuredText()
+                            if (measured && hop.ip != null) NotMeasuredText(hop.ip, blockedHops, accessRestored)
                             hop.location?.let { loc -> HopLocationRow(loc) }
                         }
 
@@ -469,7 +511,7 @@ private fun HopRow(
                 }
 
                 // Outside the branch above: a hop that timed out in the trace can answer in a round.
-                hop.laterAddresses.forEach { later -> LaterAddressBlock(later) }
+                hop.laterAddresses.forEach { later -> LaterAddressBlock(later, blockedHops, accessRestored) }
 
                 if (hop.anomalies.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -504,7 +546,7 @@ private fun HopRow(
 }
 
 @Composable
-private fun LaterAddressBlock(later: LaterAddress) {
+private fun LaterAddressBlock(later: LaterAddress, blockedHops: Set<String>, accessRestored: Boolean) {
     Column(modifier = Modifier.padding(start = 40.dp, top = 6.dp)) {
         Text(
             text = stringResource(R.string.traceroute_hop_later_address),
@@ -518,15 +560,21 @@ private fun LaterAddressBlock(later: LaterAddress) {
             ),
         )
         later.stats?.let { HopStatsText(it) }
-        if (!isPingable(later.ip)) NotMeasuredText()
+        NotMeasuredText(later.ip, blockedHops, accessRestored)
         later.location?.let { HopLocationRow(it) }
     }
 }
 
 @Composable
-private fun NotMeasuredText() {
+private fun NotMeasuredText(ip: String, blockedHops: Set<String>, accessRestored: Boolean) {
+    val reason = when {
+        !isPingable(ip) -> R.string.traceroute_hop_not_measured
+        ip in blockedHops && accessRestored -> R.string.traceroute_hop_not_measured_restored
+        ip in blockedHops -> R.string.traceroute_hop_not_measured_blocked
+        else -> return
+    }
     Text(
-        text = stringResource(R.string.traceroute_hop_not_measured),
+        text = stringResource(reason),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

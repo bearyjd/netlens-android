@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ventouxlabs.netlens.R
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.LocalStatusColors
 import com.ventouxlabs.netlens.core.ui.Spacing
 import com.ventouxlabs.netlens.core.ui.resolve
@@ -71,6 +72,12 @@ fun LatencyDetailCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = LocalStatusColors.current.warn,
                 )
+                Spacer(modifier = Modifier.height(Spacing.sm))
+            }
+
+            if (state.localNetworkBlocked) {
+                // The monitor itself starts again, and asks again, when the screen resumes.
+                LocalNetworkBlockedNotice(onRecheck = {})
                 Spacer(modifier = Modifier.height(Spacing.sm))
             }
 

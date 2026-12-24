@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.HostSuggestionChips
 import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.OnNewLinkedValue
@@ -208,6 +209,10 @@ fun TlsScreen(
                 ) {
                     CircularProgressIndicator()
                 }
+            }
+
+            is TlsUiState.LocalNetworkBlocked -> {
+                LocalNetworkBlockedNotice(onRecheck = viewModel::refreshLocalNetworkAccess)
             }
 
             is TlsUiState.Error -> {

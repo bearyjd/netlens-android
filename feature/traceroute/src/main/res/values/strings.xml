@@ -39,6 +39,8 @@
     <string name="traceroute_hop_stats_times">min %1$s · avg %2$s · max %3$s ms</string>
     <string name="traceroute_hop_stats_no_reply">No reply</string>
     <string name="traceroute_hop_not_measured">Not measured: this kind of address cannot be pinged on its own</string>
+    <string name="traceroute_hop_not_measured_blocked">Not measured: Android is blocking NetLens from your local network. To allow it, open NetLens in Android settings, tap Permissions, then Nearby devices, then Allow.</string>
+    <string name="traceroute_hop_not_measured_restored">Not measured in the last round: Android was blocking NetLens from your local network.</string>
     <string name="traceroute_hop_later_address">Answered at this hop in a measuring round:</string>
     <string name="traceroute_open_and_run">Open and run</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.tls
 
+import com.ventouxlabs.netlens.core.network.testing.testLocalTargetAccess
 import com.ventouxlabs.netlens.core.data.dao.TlsHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
 import com.ventouxlabs.netlens.feature.tls.engine.FakeTlsInspector
@@ -58,7 +59,7 @@ class TlsHostileTextTest {
         val inspector = FakeTlsInspector()
         inspector.result = TlsInspectResult("example.com", 443, "TLSv1.3", "cipher", listOf(cert), namesHost = true)
         val history = Saved()
-        val viewModel = TlsViewModel(inspector, history)
+        val viewModel = TlsViewModel(inspector, history, testLocalTargetAccess())
 
         viewModel.inspect("example.com")
 
@@ -73,7 +74,7 @@ class TlsHostileTextTest {
     fun `a handshake error that quotes the certificate is flattened`() = runTest {
         val inspector = FakeTlsInspector()
         inspector.error = IllegalStateException("bad certificate CN=a\u202Eb\nc")
-        val viewModel = TlsViewModel(inspector, Saved())
+        val viewModel = TlsViewModel(inspector, Saved(), testLocalTargetAccess())
 
         viewModel.inspect("example.com")
 
