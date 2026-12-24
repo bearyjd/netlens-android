@@ -3,7 +3,7 @@
 Read this page to choose the right on-demand context; it is not a running history.
 For current product priorities and release readiness, see the [feature roadmap](backlog/competitive-feature-roadmap.md).
 
-- **Latest release (v1.8.0):** [release handoff](handoffs/release-v1.8.0-2026-12-23.md) records publication, F-Droid status, and open issues. Previous: [v1.7.0](handoffs/release-v1.7.0-2026-12-05.md).
+- **Latest release (v1.9.0):** [release handoff](handoffs/release-v1.9.0-2026-12-24.md) records publication, F-Droid status, and open issues. Previous: [v1.8.0](handoffs/release-v1.8.0-2026-12-23.md).
 - **v1.8.0 review before release:** [review handoff](handoffs/unreleased-review-2026-12-07.md) records open device checks and the local verification.
 - **Overnight run, December 14:** [handoff](handoffs/overnight-2026-12-14.md) lists what merged, the two open PRs and what 1.8.0 still needs.
 - **Roadmap run, December 16:** [handoff](handoffs/roadmap-run-2026-12-16.md) lists the six PRs merged after the overnight run, the review findings, and what is still open (outage context, phone checks, release steps).
