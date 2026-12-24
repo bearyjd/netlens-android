@@ -29,6 +29,7 @@ import com.ventouxlabs.netlens.core.data.model.KnownDeviceSearch
 import com.ventouxlabs.netlens.core.data.model.LanScanHistoryEntry
 import com.ventouxlabs.netlens.core.data.model.LanScanInventoryEntry
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.network.LocalNetworkAccess
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceInfo
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceProvider
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
@@ -91,6 +92,7 @@ class LanScanViewModel @Inject constructor(
     private val scanLocationProvider: ScanLocationProvider,
     private val networkIdentity: NetworkIdentity,
     private val interceptionDetector: ProbeInterceptionDetector,
+    private val localNetworkAccess: LocalNetworkAccess,
     private val lanScanInventoryDao: LanScanInventoryDao? = null,
 ) : ViewModel() {
 
@@ -321,8 +323,20 @@ class LanScanViewModel @Inject constructor(
         return ScanCoordinates(latitude, longitude)
     }
 
+    /** Re-reads access once the user is back from Settings. Only a new start can bring a notice up. */
+    fun refreshLocalNetworkAccess() {
+        if (localNetworkAccess.isDenied()) return
+        _uiState.update { it.copy(localNetworkBlocked = false) }
+        _hostDetail.update { it?.copy(localNetworkBlocked = false) }
+    }
+
+    /** Every way to start a scan ends here, so this is where a blocked local network stops them all. */
     fun startScan(location: ScanCoordinates? = null) {
         if (scanJob?.isActive == true) return
+        if (localNetworkAccess.isDenied()) {
+            _uiState.update { it.copy(localNetworkBlocked = true) }
+            return
+        }
 
         val (subnet, prefixLength, subnetInfo) = when (_uiState.value.rangeMode) {
             ScanRangeMode.CUSTOM -> {
@@ -360,6 +374,7 @@ class LanScanViewModel @Inject constructor(
                 rangeError = null,
                 deviceCount = 0,
                 emptyScanReason = null,
+                localNetworkBlocked = false,
             )
         }
 
@@ -467,6 +482,13 @@ class LanScanViewModel @Inject constructor(
                 }
                 network = scanNetwork(identityAtStart, _uiState.value.devices)
                 bound
+            }
+
+            // Access went away during the run, so an unknown part of it probed nothing. What was found
+            // stays on screen under the notice, but it is not a scan worth recording.
+            if (localNetworkAccess.isDenied()) {
+                _uiState.update { it.copy(isScanning = false, localNetworkBlocked = true) }
+                return@launch
             }
 
             // Nothing was swept, so there is nothing to show, record or add to the inventory.
@@ -703,6 +725,10 @@ class LanScanViewModel @Inject constructor(
     fun scanHostPorts(ports: List<Int> = WellKnownPorts.TOP_1000_PORTS) {
         val detail = _hostDetail.value ?: return
         hostScanJob?.cancel()
+        if (localNetworkAccess.isDenied()) {
+            blockHostScan()
+            return
+        }
         hostScanJob = viewModelScope.launch {
             _hostDetail.update {
                 it?.copy(
@@ -712,6 +738,8 @@ class LanScanViewModel @Inject constructor(
                     enrichedResults = emptyList(),
                     error = null,
                     blockedByVpn = false,
+                    localNetworkBlocked = false,
+                    canRetry = false,
                 )
             }
             try {
@@ -724,6 +752,12 @@ class LanScanViewModel @Inject constructor(
                 }
                 if (blocked) {
                     _hostDetail.update { it?.copy(isScanning = false, blockedByVpn = true) }
+                    return@launch
+                }
+                if (localNetworkAccess.isDenied()) {
+                    // A port that timed out while the local network was blocked is not a closed one.
+                    _hostDetail.update { it?.copy(portResults = emptyList(), enrichedResults = emptyList(), openCount = 0) }
+                    blockHostScan()
                     return@launch
                 }
                 val currentDetail = _hostDetail.value ?: return@launch
@@ -747,6 +781,12 @@ class LanScanViewModel @Inject constructor(
             } catch (e: Exception) {
                 _hostDetail.update { it?.copy(isScanning = false, error = e.message ?: "Port scan failed") }
             }
+        }
+    }
+
+    private fun blockHostScan() {
+        _hostDetail.update {
+            it?.copy(isScanning = false, error = null, blockedByVpn = false, localNetworkBlocked = true, canRetry = true)
         }
     }
 

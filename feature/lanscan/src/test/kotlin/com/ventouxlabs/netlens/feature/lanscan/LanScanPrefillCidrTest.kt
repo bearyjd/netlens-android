@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.lanscan
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceInfo
 import com.ventouxlabs.netlens.core.data.testing.FakeKnownDeviceDao
@@ -46,6 +47,7 @@ class LanScanPrefillCidrTest {
             portScanner = FakePortScanner(),
             lanNetworkBinder = binder,
             interceptionDetector = FakeProbeInterceptionDetector(),
+            localNetworkAccess = FakeLocalNetworkAccess(),
             networkInterfaceProvider = networks,
             lanScanHistoryDao = FakeLanScanHistoryDao(),
             knownDeviceDao = FakeKnownDeviceDao(),

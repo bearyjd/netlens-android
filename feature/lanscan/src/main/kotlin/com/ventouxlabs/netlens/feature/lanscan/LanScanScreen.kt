@@ -85,6 +85,7 @@ import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.feature.lanscan.model.DeviceSortField
 import com.ventouxlabs.netlens.feature.lanscan.model.EmptyScanReason
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.PermissionStatus
 import com.ventouxlabs.netlens.core.ui.rememberPermissionGate
 import com.ventouxlabs.netlens.core.ui.swipeToFillSuggestion
@@ -198,6 +199,7 @@ fun LanScanScreen(
         onInventorySearchChanged = viewModel::setInventorySearchQuery,
         onInventorySortFieldChanged = viewModel::setInventorySortField,
         onToggleInventorySortOrder = viewModel::toggleInventorySortOrder,
+        onRecheckLocalNetwork = viewModel::refreshLocalNetworkAccess,
     )
 }
 
@@ -243,6 +245,7 @@ private fun LanScanContent(
     onInventorySearchChanged: (String) -> Unit = {},
     onInventorySortFieldChanged: (DeviceSortField) -> Unit = {},
     onToggleInventorySortOrder: () -> Unit = {},
+    onRecheckLocalNetwork: () -> Unit = {},
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
     val showCustomField = uiState.rangeMode == ScanRangeMode.CUSTOM
@@ -256,6 +259,7 @@ private fun LanScanContent(
             onNavigateToTool = onNavigateToTool,
             onShareJson = onShareJson,
             onOpenService = onOpenService,
+            onRecheckLocalNetwork = onRecheckLocalNetwork,
         )
     }
 
@@ -386,6 +390,7 @@ private fun LanScanContent(
                     onSmartScan = onSmartScan,
                     onStartScan = onStartScan,
                     onDeviceClick = onDeviceClick,
+                    onRecheckLocalNetwork = onRecheckLocalNetwork,
                 )
                 LanScanTab.HISTORY -> HistoryTabContent(
                     entries = uiState.historyEntries,
@@ -439,7 +444,15 @@ internal fun ScanTabContent(
     onStartScan: () -> Unit,
     onDeviceClick: (LanDevice) -> Unit,
     onSmartScan: (String) -> Unit = {},
+    onRecheckLocalNetwork: () -> Unit = {},
 ) {
+    // First, so that neither the options nor earlier results can push it off the screen.
+    if (uiState.localNetworkBlocked) {
+        LocalNetworkBlockedNotice(
+            onRecheck = onRecheckLocalNetwork,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+    }
     if (uiState.smartScanRangeChanged) {
         Text(
             stringResource(R.string.lanscan_smart_changed),
@@ -562,6 +575,7 @@ internal fun ScanTabContent(
     // stale reason can never surface mid-scan.
     val emptyScanReason = uiState.emptyScanReason
     if (emptyScanReason != null &&
+        !uiState.localNetworkBlocked &&
         uiState.devices.isEmpty() &&
         !uiState.isScanning &&
         uiState.error == null

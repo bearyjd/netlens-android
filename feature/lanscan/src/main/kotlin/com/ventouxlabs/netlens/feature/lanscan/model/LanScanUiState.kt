@@ -13,6 +13,11 @@ data class LanScanUiState(
     val deviceCount: Int = 0,
     /** Why the last scan came back empty, when "empty" is not an answer worth trusting. */
     val emptyScanReason: EmptyScanReason? = null,
+    /**
+     * Android blocks the app from the local network: the last start scanned nothing, or a scan lost
+     * access before it ended. Neither was saved. [devices] still holds what was on screen at the time.
+     */
+    val localNetworkBlocked: Boolean = false,
     val rangeMode: ScanRangeMode = ScanRangeMode.AUTO,
     val customRange: String = "",
     val manualLatitude: String = "",

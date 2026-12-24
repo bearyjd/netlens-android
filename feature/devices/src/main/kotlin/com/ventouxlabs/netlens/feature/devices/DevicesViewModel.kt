@@ -12,6 +12,7 @@ import com.ventouxlabs.netlens.core.scan.network.NetworkKey
 import com.ventouxlabs.netlens.core.scan.network.NetworkKeyCanonicalizer
 import com.ventouxlabs.netlens.core.scan.network.NetworkKeys
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.network.LocalNetworkAccess
 import com.ventouxlabs.netlens.core.data.dao.KnownDeviceDao
 import com.ventouxlabs.netlens.core.data.dao.WatchedNetworkDao
 import com.ventouxlabs.netlens.core.data.di.DefaultDispatcher
@@ -70,6 +71,7 @@ class DevicesViewModel @Inject constructor(
     private val networkKeys: NetworkKeyCanonicalizer,
     @DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
     private val transactions: TransactionRunner,
+    private val localNetworkAccess: LocalNetworkAccess,
 ) : ViewModel() {
 
     private val _searchQuery = MutableStateFlow("")
@@ -92,7 +94,7 @@ class DevicesViewModel @Inject constructor(
     private var saveJob: Job? = null
     private var alertLookupJob: Job? = null
 
-    private val _uiState = MutableStateFlow(DevicesUiState())
+    private val _uiState = MutableStateFlow(DevicesUiState(localNetworkDenied = localNetworkAccess.isDenied()))
     val uiState: StateFlow<DevicesUiState> = _uiState.asStateFlow()
     val alerts = knownDeviceDao.observeAlerts()
 
@@ -143,6 +145,7 @@ class DevicesViewModel @Inject constructor(
                         cadence = it.cadence,
                         masterWatchEnabled = it.masterWatchEnabled,
                         watchSkippedByVpn = it.watchSkippedByVpn,
+                        localNetworkDenied = it.localNetworkDenied,
                         watchRun = it.watchRun,
                         autoMergeEnabled = it.autoMergeEnabled,
                         suggestions = it.suggestions,
@@ -211,6 +214,12 @@ class DevicesViewModel @Inject constructor(
             val (survivor, loser) = survivorAndLoser(pair, rows) ?: return@mapNotNull null
             buildMergeSuggestionUi(pair, survivor, loser, identifiers.getOrPut(loser.id) { inventory.identifiersFor(loser.id) })
         }
+    }
+
+    /** Re-reads access once the user is back from Settings. */
+    fun refreshLocalNetworkAccess() {
+        val denied = localNetworkAccess.isDenied()
+        _uiState.update { it.copy(localNetworkDenied = denied) }
     }
 
     fun openSuggestions() { _uiState.update { it.copy(suggestionsOpen = true, suggestionMessage = null) } }
@@ -510,6 +519,11 @@ class DevicesViewModel @Inject constructor(
                 // A readable but unusable MAC (junk, multicast) is the old "can't watch" case, not a probe case.
                 if (networkIdentity.currentGatewayMac() != null) {
                     _uiState.update { it.copy(watchError = R.string.devices_watch_unresolved) }
+                    return@launch
+                }
+                // The probe could only time out, and "cannot verify this router" would blame the router.
+                if (localNetworkAccess.isDenied()) {
+                    _uiState.update { it.copy(watchError = R.string.devices_watch_local_network_blocked) }
                     return@launch
                 }
                 val proof = networkIdentity.probeGatewayKey()

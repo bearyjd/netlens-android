@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.lanscan
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceInfo
 import com.ventouxlabs.netlens.core.network.NetworkInterfaceProvider
@@ -83,6 +84,7 @@ class ScanNetworkAttributionTest {
             portScanner = FakePortScanner(),
             lanNetworkBinder = binder,
             interceptionDetector = interception,
+            localNetworkAccess = FakeLocalNetworkAccess(),
             networkInterfaceProvider = object : NetworkInterfaceProvider {
                 override fun getNetworkInterfaces() = interfaces
                 override fun getActiveNetworkInterface() = active

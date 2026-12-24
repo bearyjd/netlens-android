@@ -2,6 +2,8 @@
 <resources>
     <string name="permission_blocked_note">Android is not showing this permission prompt any more. Turn the permission on in the app settings.</string>
     <string name="permission_open_settings">Open settings</string>
+    <string name="local_network_blocked_title">Local network access is off</string>
+    <string name="local_network_blocked_message">Android is blocking NetLens from your local network, so results would be wrong. To allow it, open settings, tap Permissions, then Nearby devices, then Allow.</string>
     <string name="host_suggestion_gateway">Gateway %1$s</string>
     <string name="host_suggestion_saved_cd">%1$s, %2$s</string>
     <string name="host_paste">Paste</string>

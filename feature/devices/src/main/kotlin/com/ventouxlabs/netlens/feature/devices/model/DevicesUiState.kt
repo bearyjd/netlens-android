@@ -14,6 +14,8 @@ data class DevicesUiState(
     val masterWatchEnabled: Boolean = false,
     /** The `watchSkippedByVpn` preference: a VPN kept the last background sweep from checking. */
     val watchSkippedByVpn: Boolean = false,
+    /** Android blocks the app from the local network right now, so no check can work. */
+    val localNetworkDenied: Boolean = false,
     /** What the last background run did; empty until one has. See [showWatchStatus]. */
     val watchRun: WatchRunRecord = WatchRunRecord(),
     /** The `autoMergeDevices` preference; null until it has loaded, so a stored "off" never shows as on. */
@@ -46,13 +48,17 @@ data class DevicesUiState(
     /** The network waiting for the user's confirmation; nothing is stored until they confirm it. */
     val watchConfirm: WatchConfirm? = null,
 ) {
-    /** Said only while a watch looks switched on; with it off, a skipped sweep is no surprise. */
     /** The status line is about a running watch: shown with the switch on and a network being watched. */
     val showWatchStatus: Boolean
         get() = masterWatchEnabled && watchedNetworks.any { it.watchEnabled }
 
+    /** The current state, not the last run's: a blocked run stays in the status line after access returns. */
+    val showLocalNetworkBlocked: Boolean
+        get() = showWatchStatus && localNetworkDenied
+
+    /** Said only while a watch looks switched on; with it off, a skipped sweep is no surprise. */
     val showWatchSkippedByVpn: Boolean
-        get() = showWatchStatus && (watchRun.lastResult?.let { it == WatchRunResult.SKIPPED_BY_VPN } ?: watchSkippedByVpn)
+        get() = showWatchStatus && !localNetworkDenied && (watchRun.lastResult?.let { it == WatchRunResult.SKIPPED_BY_VPN } ?: watchSkippedByVpn)
 }
 
 /**

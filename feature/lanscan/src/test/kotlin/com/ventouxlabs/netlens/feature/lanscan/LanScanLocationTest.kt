@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.lanscan
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
 import com.ventouxlabs.netlens.core.scan.engine.FakeArpTableReader
@@ -53,6 +54,7 @@ class LanScanLocationTest {
             portScanner = FakePortScanner(),
             lanNetworkBinder = FakeLanNetworkBinder(),
             interceptionDetector = FakeProbeInterceptionDetector(),
+            localNetworkAccess = FakeLocalNetworkAccess(),
             networkInterfaceProvider = FakeNetworkInterfaceProvider(),
             lanScanHistoryDao = FakeLanScanHistoryDao(),
             knownDeviceDao = FakeKnownDeviceDao(),

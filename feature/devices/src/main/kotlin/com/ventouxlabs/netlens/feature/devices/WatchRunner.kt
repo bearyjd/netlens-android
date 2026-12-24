@@ -4,6 +4,7 @@ import com.ventouxlabs.netlens.core.data.dao.WatchedNetworkDao
 import com.ventouxlabs.netlens.core.data.model.WatchedNetworkEntity
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.preferences.WatchRunResult
+import com.ventouxlabs.netlens.core.network.LocalNetworkAccess
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.routesRangeThroughVpn
 import com.ventouxlabs.netlens.core.scan.DeviceInventoryRepository
@@ -28,6 +29,9 @@ sealed interface WatchOutcome {
      * them itself or carries them somewhere not known to be the watched network.
      */
     data object SkippedByVpn : WatchOutcome
+
+    /** Nothing recorded: Android blocks the local network, where every device would look absent. */
+    data object LocalNetworkBlocked : WatchOutcome
     data class Swept(val deviceCount: Int) : WatchOutcome
 }
 
@@ -43,6 +47,7 @@ class WatchRunner @Inject constructor(
     private val networkKeyCanonicalizer: NetworkKeyCanonicalizer,
     private val interceptionDetector: ProbeInterceptionDetector,
     private val userPreferences: UserPreferencesRepository,
+    private val localNetworkAccess: LocalNetworkAccess,
 ) {
     /** Runs once and records how it ended, so the screen can say so; the outcome is also returned. */
     suspend fun run(): WatchOutcome {
@@ -51,6 +56,7 @@ class WatchRunner @Inject constructor(
             when (outcome) {
                 is WatchOutcome.Swept -> WatchRunResult.SWEPT
                 WatchOutcome.SkippedByVpn -> WatchRunResult.SKIPPED_BY_VPN
+                WatchOutcome.LocalNetworkBlocked -> WatchRunResult.LOCAL_NETWORK_BLOCKED
                 WatchOutcome.CouldNotVerify -> WatchRunResult.COULD_NOT_VERIFY
                 WatchOutcome.NoGateway, WatchOutcome.NotWatched -> WatchRunResult.NOT_ON_WATCHED_NETWORK
             },
@@ -65,6 +71,9 @@ class WatchRunner @Inject constructor(
         if (enabled.isEmpty()) return WatchOutcome.NotWatched
         var keys = networkIdentity.currentNetworkKeys()
         if (keys.isEmpty()) return WatchOutcome.NoGateway
+        // Before matching: the router's certificate cannot be read either, so a watched network would
+        // be reported as one that could not be verified.
+        if (localNetworkAccess.isDenied()) return WatchOutcome.LocalNetworkBlocked
         val currentSubnet = networkIdentity.currentSubnet()
         // Only a gateway MAC / gateway id (or an alias of one) can match a watched network: the l3
         // hint is shared by countless networks, so an l3-only match would sweep a hotel into the home inventory.
@@ -104,6 +113,8 @@ class WatchRunner @Inject constructor(
             .filterIsInstance<DiscoveryEvent.Finished>()
             .first()
             .devices
+        // Asked again, like the VPN below: access lost during the sweep cut it short.
+        if (localNetworkAccess.isDenied()) return WatchOutcome.LocalNetworkBlocked
         // Asked again: a VPN turned on during the sweep would have handled the rest of it.
         if (interceptionDetector.routesRangeThroughVpn(subnet, prefix)) return skippedByVpn()
         deviceInventoryRepository.persistScan(devices, networkId = watched.id, network = NetworkContext(keys, networkIdentity.currentNetworkLabel()))

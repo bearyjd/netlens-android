@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.devices
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.scan.testing.InventoryFakes
 import com.ventouxlabs.netlens.core.scan.network.FakeNetworkIdentity
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -71,6 +72,7 @@ class DeviceTaggingTest {
             networkKeys = InventoryFakes().networkKeys,
             defaultDispatcher = UnconfinedTestDispatcher(),
             transactions = com.ventouxlabs.netlens.core.data.testing.FakeTransactionRunner(),
+            localNetworkAccess = FakeLocalNetworkAccess(),
         )
         viewModelStore.put("devices", viewModel)
     }

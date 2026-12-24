@@ -49,6 +49,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.LocalStatusColors
 import com.ventouxlabs.netlens.core.scan.model.DiscoveryMethod
 import com.ventouxlabs.netlens.feature.lanscan.model.HostDetailState
@@ -68,6 +69,7 @@ internal fun HostDetailSheet(
     onNavigateToTool: (String, String) -> Unit,
     onShareJson: (() -> Unit)?,
     onOpenService: (ServiceLaunch) -> Unit,
+    onRecheckLocalNetwork: () -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -282,6 +284,10 @@ internal fun HostDetailSheet(
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
+            }
+
+            if (state.localNetworkBlocked) {
+                item { LocalNetworkBlockedNotice(onRecheck = onRecheckLocalNetwork, modifier = Modifier.padding(vertical = 8.dp)) }
             }
 
             // Grouped port results by risk level

@@ -18,4 +18,8 @@ data class HostDetailState(
     val error: String? = null,
     /** The port scan did not run: the active VPN would have reported ports that are not open. */
     val blockedByVpn: Boolean = false,
+    /** The latest port scan did not run or was dropped: Android blocks the local network, so every port would look closed. */
+    val localNetworkBlocked: Boolean = false,
+    /** Set with [localNetworkBlocked] and kept once access returns, so the scan can be retried. */
+    val canRetry: Boolean = false,
 )

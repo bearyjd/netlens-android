@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.devices
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.scan.network.FakeNetworkIdentity
 import com.ventouxlabs.netlens.core.data.model.NetworkKeyAliasEntity
@@ -48,6 +49,7 @@ class WatchRunnerTest {
         keys: NetworkKeyCanonicalizer = InventoryFakes().networkKeys,
         interception: FakeProbeInterceptionDetector = FakeProbeInterceptionDetector(),
         preferences: UserPreferencesRepository = preferences(),
+        access: FakeLocalNetworkAccess = FakeLocalNetworkAccess(),
     ) = WatchRunner(
         identity,
         watchedDao,
@@ -58,6 +60,7 @@ class WatchRunnerTest {
         keys,
         interception,
         preferences,
+        access,
     ) to repo
 
     private fun preferences() = UserPreferencesRepository(FakeDataStore(), FakeKeyValueStore())
@@ -288,6 +291,7 @@ class WatchRunnerTest {
             "SKIPPED_BY_VPN" to WatchRunResult.SKIPPED_BY_VPN,
             "NOT_ON_WATCHED_NETWORK" to WatchRunResult.NOT_ON_WATCHED_NETWORK,
             "FAILED" to WatchRunResult.FAILED,
+            "COULD_NOT_VERIFY" to WatchRunResult.COULD_NOT_VERIFY,
         ).forEach { (name, result) ->
             store.edit { it[key] = name }
             assertEquals(result, preferences.watchRunRecord.first().lastResult)
@@ -585,6 +589,7 @@ class WatchRunnerTest {
         notifier: RecordingNewDeviceNotifier,
         scanner: FakeSubnetScanner,
         watchedDao: FakeWatchedNetworkDao,
+        access: FakeLocalNetworkAccess = FakeLocalNetworkAccess(),
     ): WatchRunner {
         val oui = FakeOuiLookup()
         return WatchRunner(
@@ -597,6 +602,7 @@ class WatchRunnerTest {
             fakes.networkKeys,
             FakeProbeInterceptionDetector(),
             preferences(),
+            access,
         )
     }
 
@@ -649,5 +655,67 @@ class WatchRunnerTest {
         realRunner(fakes, notifier, scanner, dao).run()
 
         assertEquals(listOf(listOf("192.168.1.11")), notifier.batches.map { b -> b.map { it.ip } })
+    }
+
+    @Test
+    fun `a blocked local network is recorded as such and probes nothing`() = runTest {
+        val preferences = preferences().apply { recordWatchRun(WatchRunResult.SWEPT, 1_000L) }
+        val sweep = RecordingSweep()
+        val (r, repo) = runner(
+            homeIdentity(), FakeWatchedNetworkDao().also(::watchedHome), sweep,
+            preferences = preferences, access = FakeLocalNetworkAccess(denied = true),
+        )
+
+        assertEquals(WatchOutcome.LocalNetworkBlocked, r.run())
+
+        assertEquals(0, sweep.runs)
+        assertTrue(repo.calls.isEmpty())
+        val record = preferences.watchRunRecord.first()
+        assertEquals(WatchRunResult.LOCAL_NETWORK_BLOCKED, record.lastResult)
+        assertEquals(1_000L, record.lastSweptAt)
+        assertTrue(record.lastAttemptAt!! > 1_000L)
+    }
+
+    @Test
+    fun `a blocked run does not blame the router it could not reach`() = runTest {
+        val identity = FakeNetworkIdentity().apply { gatewayMac = null; gatewayIp = "192.168.1.1"; subnet = "192.168.1.0/24" }
+        val (r, _) = runner(identity, FakeWatchedNetworkDao().also(::watchedHome), access = FakeLocalNetworkAccess(denied = true))
+
+        assertEquals(WatchOutcome.LocalNetworkBlocked, r.run())
+        assertEquals(0, identity.probeCalls)
+    }
+
+    @Test
+    fun `a sweep that loses access part-way records no devices`() = runTest {
+        val access = FakeLocalNetworkAccess()
+        val sweep = RecordingSweep(during = { access.denied = true })
+        val (r, repo) = runner(homeIdentity(), FakeWatchedNetworkDao().also(::watchedHome), sweep, access = access)
+
+        assertEquals(WatchOutcome.LocalNetworkBlocked, r.run())
+        assertEquals(1, sweep.runs)
+        assertTrue(repo.calls.isEmpty())
+    }
+
+    @Test
+    fun `a blocked run changes no inventory or alerts, and the next allowed run checks again`() = runTest {
+        val fakes = InventoryFakes()
+        val notifier = RecordingNewDeviceNotifier()
+        val access = FakeLocalNetworkAccess()
+        val scanner = oneDevice()
+        val r = realRunner(fakes, notifier, scanner, FakeWatchedNetworkDao().also(::watchedHome), access)
+        r.run()
+        val before = fakes.known.getAllDevices().first()
+
+        access.denied = true
+        scanner.devices = listOf(LanDevice(ip = "192.168.1.99"))
+        r.run()
+
+        assertEquals(before, fakes.known.getAllDevices().first())
+        assertTrue(fakes.known.observeAlerts().first().isEmpty())
+        assertTrue(notifier.batches.isEmpty())
+
+        access.denied = false
+        assertEquals(WatchOutcome.Swept(1), r.run())
+        assertEquals(listOf(listOf("192.168.1.99")), notifier.batches.map { b -> b.map { it.ip } })
     }
 }

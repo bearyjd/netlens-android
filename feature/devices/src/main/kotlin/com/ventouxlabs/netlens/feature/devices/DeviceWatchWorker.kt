@@ -34,6 +34,7 @@ class DeviceWatchWorker(
                 is WatchOutcome.NotWatched,
                 is WatchOutcome.Swept,
                 is WatchOutcome.SkippedByVpn,
+                is WatchOutcome.LocalNetworkBlocked,
                 -> Result.success()
             }
         } catch (e: kotlinx.coroutines.CancellationException) {

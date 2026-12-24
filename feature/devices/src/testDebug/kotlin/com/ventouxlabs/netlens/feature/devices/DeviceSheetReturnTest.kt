@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.lifecycle.ViewModelStore
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.data.model.KnownDeviceEntity
 import com.ventouxlabs.netlens.core.data.model.UserDetails
 import com.ventouxlabs.netlens.core.data.model.userDetails
@@ -70,6 +71,7 @@ class DeviceSheetReturnTest {
             networkKeys = InventoryFakes().networkKeys,
             defaultDispatcher = Dispatchers.Main.immediate,
             transactions = FakeTransactionRunner(),
+            localNetworkAccess = FakeLocalNetworkAccess(),
         )
         viewModelStore.put("devices", viewModel)
         known.seed(

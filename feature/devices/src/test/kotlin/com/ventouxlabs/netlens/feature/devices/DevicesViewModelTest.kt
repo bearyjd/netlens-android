@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.devices
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.scan.network.FakeNetworkIdentity
 import com.ventouxlabs.netlens.core.scan.network.NetworkKey
 import com.ventouxlabs.netlens.feature.devices.model.WatchConfirm
@@ -57,6 +58,7 @@ class DevicesViewModelTest {
     private lateinit var scheduler: RecordingWatchScheduler
     private lateinit var viewModel: DevicesViewModel
 
+    private val access = FakeLocalNetworkAccess()
     private val viewModelStore = ViewModelStore()
     private val dataStoreScopes = mutableListOf<CoroutineScope>()
 
@@ -94,6 +96,7 @@ class DevicesViewModelTest {
             RecordingDeviceInventoryRepository(), scheduler, fakes.networkKeys,
             UnconfinedTestDispatcher(),
             transactions = com.ventouxlabs.netlens.core.data.testing.FakeTransactionRunner(),
+            localNetworkAccess = access,
         )
         viewModelStore.put("devices", viewModel)
     }
@@ -400,6 +403,28 @@ class DevicesViewModelTest {
     }
 
     @Test
+    fun `with the local network blocked the router is not probed or blamed`() = runTest {
+        macLessNetwork(probe = null)
+        access.denied = true
+        viewModel.watchCurrentNetwork()
+        assertEquals(R.string.devices_watch_local_network_blocked, viewModel.uiState.value.watchError)
+        assertEquals(0, identity.probeCalls)
+        assertNull(viewModel.uiState.value.watchConfirm)
+    }
+
+    @Test
+    fun `the blocked state survives a search and clears when read again after access returns`() = runTest {
+        access.denied = true
+        viewModel.refreshLocalNetworkAccess()
+        viewModel.setSearchQuery("print")
+        assertTrue(viewModel.uiState.value.localNetworkDenied)
+
+        access.denied = false
+        viewModel.refreshLocalNetworkAccess()
+        assertFalse(viewModel.uiState.value.localNetworkDenied)
+    }
+
+    @Test
     fun `without a MAC and without a proven key nothing is watched and the user is told why`() = runTest {
         macLessNetwork(probe = null)
         viewModel.watchCurrentNetwork()
@@ -617,6 +642,7 @@ class DevicesViewModelTest {
             RecordingDeviceInventoryRepository(), standardScheduler, InventoryFakes().networkKeys,
             StandardTestDispatcher(testScheduler),
             transactions = com.ventouxlabs.netlens.core.data.testing.FakeTransactionRunner(),
+            localNetworkAccess = FakeLocalNetworkAccess(),
         )
         viewModelStore.put("devices-standard", vm)
         return vm to standardScheduler

@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.lanscan
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.scan.network.FakeNetworkIdentity
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +66,7 @@ class DeviceInventoryTest {
             portScanner = FakePortScanner(),
             lanNetworkBinder = FakeLanNetworkBinder(),
             interceptionDetector = FakeProbeInterceptionDetector(),
+            localNetworkAccess = FakeLocalNetworkAccess(),
             networkInterfaceProvider = StubNetworkInterfaceProvider(),
             lanScanHistoryDao = StubLanScanHistoryDao(),
             knownDeviceDao = fakeKnownDeviceDao,

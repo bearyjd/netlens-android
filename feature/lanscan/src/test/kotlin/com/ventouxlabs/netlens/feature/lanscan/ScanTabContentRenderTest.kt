@@ -1,6 +1,7 @@
 package com.ventouxlabs.netlens.feature.lanscan
 
 import app.cash.paparazzi.Paparazzi
+import com.ventouxlabs.netlens.core.scan.model.LanDevice
 import com.ventouxlabs.netlens.feature.lanscan.model.EmptyScanReason
 import com.ventouxlabs.netlens.feature.lanscan.model.LanScanUiState
 import org.junit.Rule
@@ -72,6 +73,17 @@ class ScanTabContentRenderTest {
                 progress = 0.4f,
                 subnetInfo = "192.168.1.0/24",
                 emptyScanReason = EmptyScanReason.NETWORK_UNREACHABLE,
+            ),
+        )
+    }
+
+    @Test
+    fun `the blocked local network notice renders above earlier results`() {
+        render(
+            LanScanUiState(
+                subnetInfo = "192.168.1.0/24",
+                devices = listOf(LanDevice(ip = "192.168.1.7")),
+                localNetworkBlocked = true,
             ),
         )
     }
