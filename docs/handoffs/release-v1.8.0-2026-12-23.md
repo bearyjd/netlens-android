@@ -27,4 +27,9 @@ The release is version code 28. The annotated tag `v1.8.0` points to commit
   and look for a failed build if it has not changed by about December 30.
 - **Phone checks:** most checks ran on debug builds on a Pixel 8 Pro. What was not tried is listed in the
   [review handoff](unreleased-review-2026-12-07.md) and the [changelog](../../CHANGELOG.md).
+- **After 1.8.0, tried on a Pixel 8 Pro on December 24 (debug build, Android 17):** the channel graph
+  matches the crowding card on 2.4, 5 and 6 GHz, including 160 MHz networks, and its axis labels stay
+  readable at 200% text. The Wake-on-LAN target window saves, cancels and rejects bad input as
+  intended. Not tried: 5 GHz channels 169 to 177, 80+80 and 320 MHz networks, sending to a real
+  computer, TalkBack.
 - **Baseline profile:** refreshed after this release (#384), so 1.8.0 itself carries the November 26 one.

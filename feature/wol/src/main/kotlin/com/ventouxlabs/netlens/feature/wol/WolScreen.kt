@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.data.model.WolTarget
@@ -211,9 +213,13 @@ internal typealias DialogFrame = @Composable (
     dismissButton: @Composable () -> Unit,
 ) -> Unit
 
+// By default the dialog keeps its height when the keyboard opens, which hides the buttons on a small
+// screen or with large text. Padding for the insets makes it shrink instead, and the fields scroll.
 private val AlertDialogFrame: DialogFrame = { onDismiss, title, text, confirmButton, dismissButton ->
     AlertDialog(
         onDismissRequest = onDismiss,
+        modifier = Modifier.safeDrawingPadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = title,
         text = text,
         confirmButton = confirmButton,
