@@ -1,5 +1,8 @@
 package com.ventouxlabs.netlens.feature.ping
 
+import com.ventouxlabs.netlens.core.ui.IpVersionChips
+import com.ventouxlabs.netlens.core.network.parseIpLiteral
+import com.ventouxlabs.netlens.core.network.IpVersion
 import com.ventouxlabs.netlens.feature.ping.engine.isValidPingHost
 import com.ventouxlabs.netlens.core.network.HostName
 import android.Manifest
@@ -201,6 +204,7 @@ fun PingScreen(
             onHostChange = viewModel::onHostChange,
             onModeChanged = viewModel::onModeChanged,
             onCountChanged = viewModel::onCountChanged,
+            onIpVersionChanged = viewModel::onIpVersionChanged,
             onStartPing = viewModel::startPing,
             onStopPing = viewModel::stopPing,
             onPausePing = viewModel::pausePing,
@@ -231,6 +235,7 @@ internal fun PingContent(
     onCopyResults: () -> Unit,
     onRecheckLocalNetwork: () -> Unit,
     modifier: Modifier = Modifier,
+    onIpVersionChanged: (IpVersion) -> Unit = {},
     suggestions: HostSuggestionSources = HostSuggestionSources(),
 ) {
     val context = LocalContext.current
@@ -346,6 +351,14 @@ internal fun PingContent(
             }
             Spacer(modifier = Modifier.height(12.dp))
         }
+
+        // An address already says which version it is.
+        IpVersionChips(
+            selected = state.ipVersion,
+            onSelect = onIpVersionChanged,
+            enabled = !state.isPinging && parseIpLiteral(state.host.trim()) == null,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),

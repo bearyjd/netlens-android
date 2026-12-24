@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.traceroute
 
+import com.ventouxlabs.netlens.core.network.IpVersion
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
@@ -1193,11 +1194,39 @@ class TracerouteViewModelTest {
     }
 
     @Test
+    fun `a trace runs with the chosen IP version, and an opened target goes back to Automatic`() = runTest {
+        viewModel.onIpVersionChange(IpVersion.IPV6)
+        viewModel.startTrace("example.com")
+        viewModel.openTarget("example.com")
+        viewModel.startTrace("example.com")
+
+        assertEquals(listOf(IpVersion.IPV6, IpVersion.AUTOMATIC), fakeTracer.tracedVersions)
+    }
+
+    @Test
+    fun `a name without an address of the chosen version is not traced`() = runTest {
+        fakeTracer.lacking = setOf("example.com")
+        viewModel.onIpVersionChange(IpVersion.IPV6)
+
+        viewModel.startTrace("example.com")
+
+        val state = viewModel.state.value
+        assertEquals(IpVersion.IPV6, state.noAddressFor)
+        assertFalse(state.isTracing || state.isBusy)
+        assertTrue(fakeTracer.tracedHosts.isEmpty())
+        assertTrue(historyDao.inserted.isEmpty())
+
+        fakeTracer.lacking = emptySet()
+        viewModel.startTrace("example.com")
+        assertNull(viewModel.state.value.noAddressFor)
+    }
+
+    @Test
     fun `an address the tracer refuses is left to it while blocked`() = runTest {
         localAccess.denied = true
         fakeTracer.error = IllegalArgumentException("Invalid host")
 
-        listOf("fe80::1", "fd00::1").forEach { target ->
+        listOf("fe80::1", "ff02::1").forEach { target ->
             viewModel.startTrace(target)
 
             assertFalse(viewModel.state.value.localNetworkBlocked, target)

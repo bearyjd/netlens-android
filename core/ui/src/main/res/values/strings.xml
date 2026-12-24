@@ -10,4 +10,9 @@
     <string name="host_paste_invalid">Copy a single valid host or IP address for this tool.</string>
     <!-- Result words shared by tools. Use one only where it is exactly true: a check that never ran. -->
     <string name="result_not_tested">Not tested</string>
+    <string name="ip_version_automatic">Automatic</string>
+    <string name="ip_version_4" translatable="false">IPv4</string>
+    <string name="ip_version_6" translatable="false">IPv6</string>
+    <string name="ip_version_no_ipv4">No IPv4 address was found for this name on this network. Choose Automatic or IPv6.</string>
+    <string name="ip_version_no_ipv6">No IPv6 address was found for this name on this network. Choose Automatic or IPv4.</string>
 </resources>

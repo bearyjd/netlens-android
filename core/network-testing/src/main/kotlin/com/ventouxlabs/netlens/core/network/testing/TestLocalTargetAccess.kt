@@ -9,7 +9,7 @@ import kotlinx.coroutines.Dispatchers
 
 /**
  * The real target check over fakes, with [names] in place of DNS. A name that is not listed does not
- * resolve, and nothing here ever reaches a resolver: only text made of address characters is parsed.
+ * resolve, one with several addresses lists them with spaces, and nothing here ever reaches a resolver: only text made of address characters is parsed.
  */
 fun testLocalTargetAccess(
     access: LocalNetworkAccess = FakeLocalNetworkAccess(),
@@ -19,9 +19,10 @@ fun testLocalTargetAccess(
     localNetworkAccess = access,
     interceptionDetector = detector,
     resolve = { host ->
-        val literal = names[host] ?: host
-        if (!ADDRESS_CHARACTERS.matches(literal)) throw UnknownHostException(host)
-        InetAddress.getByName(literal)
+        (names[host] ?: host).split(' ').map { literal ->
+            if (!ADDRESS_CHARACTERS.matches(literal)) throw UnknownHostException(host)
+            InetAddress.getByName(literal)
+        }
     },
     dispatcher = Dispatchers.Unconfined,
 )

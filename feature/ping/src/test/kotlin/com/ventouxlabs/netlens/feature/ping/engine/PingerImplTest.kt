@@ -2,7 +2,6 @@ package com.ventouxlabs.netlens.feature.ping.engine
 
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -39,12 +38,10 @@ class PingerImplTest {
     }
 
     @Test
-    fun `an IPv6 address runs ping6 and everything else runs ping`() {
+    fun `an IPv6 address is accepted`() {
         listOf("2001:db8::1", "fd00::1", "::1").forEach {
             assertTrue(isValidPingHost(it), it)
-            assertEquals("ping6", pingProgram(it), it)
         }
-        listOf("8.8.8.8", "example.com", "nas.local.").forEach { assertEquals("ping", pingProgram(it), it) }
     }
 
     @Test

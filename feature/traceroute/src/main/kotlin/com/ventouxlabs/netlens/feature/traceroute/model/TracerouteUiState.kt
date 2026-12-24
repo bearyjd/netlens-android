@@ -1,13 +1,19 @@
 package com.ventouxlabs.netlens.feature.traceroute.model
 
+import com.ventouxlabs.netlens.core.network.IpVersion
+
 const val MAX_ROUNDS = 10
 
 data class TracerouteUiState(
     val host: String = "",
+    /** The choice on screen for the next trace of a name. */
+    val ipVersion: IpVersion = IpVersion.AUTOMATIC,
     val hops: List<TracerouteHop> = emptyList(),
     val isTracing: Boolean = false,
     val isGeoLoading: Boolean = false,
     val error: String? = null,
+    /** Nothing was traced: the name has no address of this version, which the user chose. */
+    val noAddressFor: IpVersion? = null,
     /** Ping could not send a probe. Hops found before that stay on screen. */
     val pingFailed: Boolean = false,
     /** A VPN answers probes itself, so there are no hops to show. */

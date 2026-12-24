@@ -1,5 +1,10 @@
 package com.ventouxlabs.netlens.feature.traceroute.engine
 
+import java.net.InetAddress
+import com.ventouxlabs.netlens.core.network.pingProgram
+import com.ventouxlabs.netlens.core.network.lookUpAddresses
+import com.ventouxlabs.netlens.core.network.isIpv6Target
+import com.ventouxlabs.netlens.core.network.IpVersion
 import com.ventouxlabs.netlens.core.network.parseIpLiteral
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -18,14 +23,22 @@ private val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\
 
 /** Whether [TracerImpl] will run for [host]. A caller asks before offering a host that Start would refuse. */
 fun isValidTracerouteHost(host: String): Boolean =
-    // The trailing dot is not part of the name, so it does not count against the limit.
-    host.isNotBlank() && host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
+    isIpv6Target(host) ||
+        // The trailing dot is not part of the name, so it does not count against the limit.
+        host.isNotBlank() && host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
         !host.startsWith("-") && HOST_PATTERN.matches(host)
 
-class TracerImpl internal constructor(private val runPing: (List<String>) -> String) : Tracer {
+private const val INVALID_TRACEROUTE_HOST =
+    "Invalid host: enter a hostname or IP address. IPv6 addresses that start with fe80 are not supported."
+
+class TracerImpl internal constructor(
+    // By default a name does not resolve, so a test reaches no DNS server unless it says so.
+    private val lookUp: suspend (String) -> List<InetAddress> = { emptyList() },
+    private val runPing: (List<String>) -> String,
+) : Tracer {
 
     @Inject
-    constructor() : this(::runPingProcess)
+    constructor() : this(::lookUpAddresses, ::runPingProcess)
 
     private companion object {
         // iputils prints the source as "1.2.3.4" or "name (1.2.3.4)", with a colon after it on
@@ -51,7 +64,7 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
         // The address in that line: "PING name (1.2.3.4) 56(84)", or "PING name(2001:db8::7) 56" for IPv6.
         val TARGET_REGEX = Regex("""^PING [^\s(]+ ?\(([^()\s]+)\)""", RegexOption.MULTILINE)
         // Printed after the header when the probe never left, for example when a firewall refuses it.
-        val SEND_FAILED_REGEX = Regex("""^ping: sendmsg: """, RegexOption.MULTILINE)
+        val SEND_FAILED_REGEX = Regex("""^ping6?: sendmsg: """, RegexOption.MULTILINE)
 
         /** The made-up reply reported in issue #236 took about 3 s. */
         const val REPLY_WAIT_SECONDS = 5
@@ -61,17 +74,23 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
     }
 
     private fun validateHost(host: String): String {
-        require(isValidTracerouteHost(host)) { "Invalid host" }
+        require(isValidTracerouteHost(host)) { INVALID_TRACEROUTE_HOST }
         return host
     }
 
-    override fun trace(host: String, maxHops: Int): Flow<TracerouteHop> = flow {
+    override suspend fun lacksAddress(host: String, version: IpVersion): Boolean =
+        com.ventouxlabs.netlens.core.network.lacksAddress(host, version, lookUp)
+
+    override fun trace(host: String, maxHops: Int, version: IpVersion): Flow<TracerouteHop> = flow {
         val sanitized = validateHost(host)
+        if (maxHops < 1) return@flow
+        // Once, so that every probe of a trace takes the same IP version.
+        val program = pingProgram(sanitized, version, lookUp)
 
         for (ttl in 1..maxHops) {
             if (!coroutineContext.isActive) break
 
-            val output = runPing(listOf("ping", "-n", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", sanitized))
+            val output = runPing(listOf(program, "-n", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", sanitized))
 
             // If the first probe cannot be sent, every later one would read as a timeout too. After
             // that a failure is taken as one lost hop, so a brief drop does not cut the path short.
@@ -87,7 +106,7 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
 
     override suspend fun replies(address: String): Boolean = withContext(Dispatchers.IO) {
         val wait = REPLY_WAIT_SECONDS.toString()
-        val command = listOf("ping", "-n", "-c", "1", "-W", wait, "--", validateHost(address))
+        val command = listOf(programFor(validateHost(address)), "-n", "-c", "1", "-W", wait, "--", address)
         try {
             REPLY_REGEX.containsMatchIn(runPing(command))
         } catch (_: IOException) {
@@ -98,7 +117,7 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
     override suspend fun roundTrip(address: String): Float? = withContext(Dispatchers.IO) {
         if (!isPingable(address)) return@withContext null
         try {
-            parseRoundTrip(runPing(listOf("ping", "-n", "-c", "1", "-W", "2", "--", address)))
+            parseRoundTrip(runPing(listOf(programFor(address), "-n", "-c", "1", "-W", "2", "--", address)))
         } catch (_: IOException) {
             null
         }
@@ -107,13 +126,16 @@ class TracerImpl internal constructor(private val runPing: (List<String>) -> Str
     override suspend fun probe(target: String, ttl: Int): TtlAnswer? = withContext(Dispatchers.IO) {
         if (!isPingable(target)) return@withContext null
         val output = try {
-            runPing(listOf("ping", "-n", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", target))
+            runPing(listOf(programFor(target), "-n", "-c", "1", "-t", ttl.toString(), "-W", "2", "--", target))
         } catch (_: IOException) {
             return@withContext null
         }
         parseReply(ttl, output)?.ip?.let { TtlAnswer(it, arrived = true) }
             ?: parseExceeded(ttl, output).ip?.let { TtlAnswer(it, arrived = false) }
     }
+
+    /** For an address, which needs no lookup. */
+    private fun programFor(address: String): String = if (isIpv6Target(address)) "ping6" else "ping"
 
     private fun parseTarget(output: String): String? =
         TARGET_REGEX.find(output)?.groupValues?.get(1)?.substringBefore('%')?.takeIf { parseIpLiteral(it) != null }

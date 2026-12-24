@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.traceroute.engine
 
+import java.net.InetAddress
+import com.ventouxlabs.netlens.core.network.IpVersion
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
@@ -132,7 +134,51 @@ class TracerImplTest {
         assertTrue(commands.isEmpty(), commands.toString())
     }
 
+    @Test
+    fun `an IPv6 target is traced, probed and pinged with ping6`() = runTest {
+        val commands = mutableListOf<List<String>>()
+        val tracer = recordingTracer(commands, REPLY6)
+
+        val hops = tracer.trace("2001:db8::7", maxHops = 3).toList()
+        tracer.roundTrip("2001:db8::7")
+        tracer.probe("2001:db8::7", ttl = 3)
+
+        assertEquals(listOf("2001:db8::7"), hops.map { it.ip })
+        assertEquals("2001:db8::7", hops.single().probedIp)
+        assertEquals(listOf("ping6", "ping6", "ping6"), commands.map { it.first() })
+    }
+
+    @Test
+    fun `a name is looked up once and every probe takes the same version`() = runTest {
+        val commands = mutableListOf<List<String>>()
+        var lookups = 0
+        val tracer = TracerImpl(
+            lookUp = {
+                lookups++
+                listOf(InetAddress.getByName("2001:db8::7"))
+            },
+        ) { command ->
+            commands.add(command)
+            "PING six.example(2001:db8::7) 56 data bytes\n\n--- six.example ping statistics ---\n"
+        }
+
+        tracer.trace("six.example", maxHops = 3).toList()
+        tracer.trace("six.example", maxHops = 1, version = IpVersion.IPV4).toList()
+
+        assertEquals(listOf("ping6", "ping6", "ping6", "ping"), commands.map { it.first() })
+        assertEquals(1, lookups)
+    }
+
+    @Test
+    fun `an address that needs its interface is refused`() = runTest {
+        listOf("fe80::1", "fe80::1%wlan0", "ff02::1").forEach {
+            assertThrows<IllegalArgumentException>(it) { tracer.trace(it, maxHops = 0).toList() }
+        }
+    }
+
     private companion object {
+        const val REPLY6 = "PING 2001:db8::7(2001:db8::7) 56 data bytes\n" +
+            "64 bytes from 2001:db8::7: icmp_seq=1 ttl=57 time=12.5 ms\n"
         const val REPLY = "PING 1.2.3.4 (1.2.3.4) 56(84) bytes of data.\n" +
             "64 bytes from 1.2.3.4: icmp_seq=1 ttl=57 time=12.5 ms\n"
     }

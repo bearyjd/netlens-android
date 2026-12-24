@@ -1,11 +1,19 @@
 package com.ventouxlabs.netlens.feature.traceroute.engine
 
+import com.ventouxlabs.netlens.core.network.IpVersion
 import kotlinx.coroutines.flow.Flow
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
 
 interface Tracer {
     /** Fails with [PingFailedException] when ping cannot send a probe to [host]. */
-    fun trace(host: String, maxHops: Int = 30): Flow<TracerouteHop>
+    fun trace(
+        host: String,
+        maxHops: Int = 30,
+        version: IpVersion = IpVersion.AUTOMATIC,
+    ): Flow<TracerouteHop>
+
+    /** Whether [host] is a name with no address of the chosen [version], so a trace could only fail. */
+    suspend fun lacksAddress(host: String, version: IpVersion): Boolean
 
     /** Whether one ping of [address] is answered by an echo reply. No answer, or no way to ping, is false. */
     suspend fun replies(address: String): Boolean

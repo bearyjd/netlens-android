@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.ui.home.latency
 
+import com.ventouxlabs.netlens.core.network.IpVersion
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ventouxlabs.netlens.R
@@ -82,7 +83,7 @@ class LatencyMonitorViewModel @Inject constructor(
         pingJob = viewModelScope.launch {
             // Resuming the screen restarts this too, so returning from Settings asks again.
             // A refused host is reported as such by the pinger itself.
-            if (isValidPingHost(host) && localTargets.isBlocked(host)) {
+            if (isValidPingHost(host) && localTargets.isBlocked(host, IpVersion.AUTOMATIC)) {
                 _state.update { it.copy(localNetworkBlocked = true, isRunning = false) }
                 return@launch
             }

@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.ping.engine
 
+import com.ventouxlabs.netlens.core.network.IpVersion
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,14 @@ class FakePinger : Pinger {
     /** A fixed ping of one of these hosts gets this flow instead of [results]. */
     val flowsByHost = mutableMapOf<String, Flow<PingResult>>()
     val hosts = mutableListOf<String>()
+
+    /** The IP version each run in [hosts] was given. */
+    val versions = mutableListOf<IpVersion>()
+
+    /** Names without an address of the chosen version. */
+    var lacking: Set<String> = emptySet()
+
+    override suspend fun lacksAddress(host: String, version: IpVersion) = host in lacking
 
     /**
      * Keep the flow open after emitting instead of completing, as a real ping process does
@@ -31,8 +40,9 @@ class FakePinger : Pinger {
      */
     var emitDelayMs: Long = 0L
 
-    override fun ping(host: String, count: Int): Flow<PingResult> {
+    override fun ping(host: String, count: Int, version: IpVersion): Flow<PingResult> {
         hosts.add(host)
+        versions.add(version)
         flowsByHost[host]?.let { return it }
         return flow {
             error?.let { throw it }
@@ -44,8 +54,9 @@ class FakePinger : Pinger {
         }
     }
 
-    override fun pingContinuous(host: String): Flow<PingResult> {
+    override fun pingContinuous(host: String, version: IpVersion): Flow<PingResult> {
         hosts.add(host)
+        versions.add(version)
         continuousRuns?.let { return it() }
         return flow {
             error?.let { throw it }

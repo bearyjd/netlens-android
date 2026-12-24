@@ -16,6 +16,7 @@ class LocalTargetAccessTest {
         "nas.home" to "192.168.1.20",
         "v6.home" to "fd00::20",
         "example.com" to "93.184.216.34",
+        "split.home" to "2001:db8::20 192.168.1.20",
     )
 
     private var ownAddress: String? = null
@@ -32,7 +33,7 @@ class LocalTargetAccessTest {
         override suspend fun staysOnThePhone(address: String) = address == ownAddress
     }
 
-    private fun blocked(host: String, denied: Boolean = true): Boolean = runBlocking {
+    private fun blocked(host: String, denied: Boolean = true, version: IpVersion? = null): Boolean = runBlocking {
         LocalTargetAccess(
             localNetworkAccess = object : LocalNetworkAccess {
                 override fun isDenied() = denied
@@ -41,10 +42,19 @@ class LocalTargetAccessTest {
             resolve = {
                 lookups.add(it)
                 if (it.none { c -> c.isDigit() || c == ':' } && it !in names) throw UnknownHostException(it)
-                InetAddress.getByName(names[it] ?: it)
+                (names[it] ?: it).split(' ').map(InetAddress::getByName)
             },
             dispatcher = Dispatchers.Unconfined,
-        ).isBlocked(host)
+        ).isBlocked(host, version)
+    }
+
+    @Test
+    fun `a name is judged by the address its ping goes to`() {
+        assertFalse(blocked("split.home"))
+        assertTrue(blocked("split.home", version = IpVersion.AUTOMATIC))
+        assertTrue(blocked("split.home", version = IpVersion.IPV4))
+        assertFalse(blocked("split.home", version = IpVersion.IPV6))
+        assertFalse(blocked("nas.home", version = IpVersion.IPV6))
     }
 
     @Test

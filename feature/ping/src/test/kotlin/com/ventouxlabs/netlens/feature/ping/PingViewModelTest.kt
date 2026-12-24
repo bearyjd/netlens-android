@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.ping
 
+import com.ventouxlabs.netlens.core.network.IpVersion
 import kotlinx.coroutines.CompletableDeferred
 import com.ventouxlabs.netlens.core.network.UNUSED_IPV4_HOSTS
 import kotlinx.coroutines.awaitCancellation
@@ -112,6 +113,32 @@ class PingViewModelTest {
     @AfterEach
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `a run uses the chosen IP version, and an opened target goes back to Automatic`() = runTest {
+        viewModel.onIpVersionChanged(IpVersion.IPV6)
+        viewModel.startPing("example.com", 4)
+        assertTrue(viewModel.buildExportText("").contains("IP version: IPv6"))
+        viewModel.runFixed("example.com", 4)
+
+        val runs = fakePinger.hosts.zip(fakePinger.versions).filter { it.first == "example.com" }
+        assertEquals(listOf(IpVersion.IPV6, IpVersion.AUTOMATIC), runs.map { it.second })
+        assertFalse(viewModel.buildExportText("").contains("IP version"))
+    }
+
+    @Test
+    fun `a name without an address of the chosen version is not pinged`() = runTest {
+        fakePinger.lacking = setOf("example.com")
+        viewModel.onModeChanged(PingMode.CONTINUOUS)
+        viewModel.onIpVersionChanged(IpVersion.IPV6)
+
+        viewModel.startPing("example.com", 4)
+
+        val state = viewModel.state.value
+        assertFalse(state.isPinging)
+        assertEquals(UiText.Resource(com.ventouxlabs.netlens.core.ui.R.string.ip_version_no_ipv6), state.error)
+        assertTrue(fakePinger.hosts.isEmpty())
     }
 
     @Test

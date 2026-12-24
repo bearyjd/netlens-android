@@ -41,7 +41,8 @@ app (single Activity)
 │                        ResultActions — the shared TopAppBar copy/share row, 14 screens;
 │                        PermissionGate — PermissionStatus, rememberPermissionGate,
 │                        openAppSettings; LocalNetworkBlockedNotice (Android 17 blocks the LAN);
-│                        HostSuggestions — orderHostSuggestions, host chips, tap-only Paste)
+│                        HostSuggestions — orderHostSuggestions, host chips, tap-only Paste;
+│                        IpVersionChips — over core:network's IpVersion)
 ├── core:oui            (MAC vendor lookup)
 └── baselineprofile     (Macrobenchmark profile generation)
 

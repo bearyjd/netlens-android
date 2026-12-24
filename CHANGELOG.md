@@ -11,9 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **DNS Lookup over HTTPS.** Settings → DNS resolver now also takes the `https://` address of a DNS over
   HTTPS server. Lookups then go to that server only, and a failed one is not repeated over plain DNS.
   Results show the server's name but not the rest of its address, which can hold a personal ID.
-- **IPv6 addresses in Ping, the latency monitor, Port Scanner and TLS Inspector.** Before, they were
-  refused, even when tapped from a DNS Lookup result. Names still use IPv4 in Ping. Addresses that start
-  with `fe80` are not supported, because they only work together with a network interface.
+- **IPv6 addresses in Ping, the latency monitor, Traceroute, Port Scanner and TLS Inspector.** Before,
+  they were refused, even when tapped from a DNS Lookup result. Addresses that start with `fe80` are
+  not supported, because they only work together with a network interface.
+- **Ping and Traceroute can use a name's IPv4 or IPv6 address.** Automatic uses IPv4 when the name has
+  an IPv4 address, as before, and now reaches names that only have IPv6.
 
 ## [1.9.0] - 2026-12-24
 

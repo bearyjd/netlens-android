@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import com.ventouxlabs.netlens.core.network.IpVersion
 import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.NamedHost
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteUiState
@@ -24,6 +25,7 @@ class TracerouteHostChipsTest {
 
     private val sources = HostSuggestionSources("192.168.1.1", "example.com", listOf(NamedHost("NAS", "nas.local")))
     private val picked = mutableListOf<String>()
+    private val versions = mutableListOf<IpVersion>()
     private val started = mutableListOf<String>()
 
     private fun render(state: TracerouteUiState) = rule.setContent {
@@ -35,6 +37,7 @@ class TracerouteHostChipsTest {
             onNavigateToTool = { _, _ -> },
             onRecheckLocalNetwork = {},
             suggestions = sources,
+            onIpVersionChange = { versions += it },
         )
     }
 
@@ -88,5 +91,19 @@ class TracerouteHostChipsTest {
     fun aSavedChipIsAnnouncedWithItsHost() {
         render(TracerouteUiState())
         rule.onNodeWithContentDescription("NAS, nas.local").assertExists()
+    }
+
+    @Test
+    fun theIpVersionCanBeChosenForANameButNotForAnAddress() {
+        render(TracerouteUiState(host = "x.example"))
+        rule.onNodeWithText("IPv6").performClick()
+        assertEquals(listOf(IpVersion.IPV6), versions)
+    }
+
+    @Test
+    fun anAddressLeavesNoIpVersionToChoose() {
+        render(TracerouteUiState(host = "2001:db8::1"))
+        rule.onNodeWithText("IPv6").assertIsNotEnabled()
+        rule.onNodeWithText("Automatic").assertIsNotEnabled()
     }
 }
