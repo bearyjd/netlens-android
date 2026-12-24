@@ -119,6 +119,7 @@ class DevicesViewModelTest {
             }
             assertEquals(1, state.devices.size)
             assertEquals("printer", state.devices.first().hostname)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -141,6 +142,7 @@ class DevicesViewModelTest {
 
             userPreferences.setWatchSkippedByVpn(false)
             awaitStateWhere { !it.showWatchSkippedByVpn }
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
