@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.ping
 
+import com.ventouxlabs.netlens.core.network.parseIpLiteral
+import com.ventouxlabs.netlens.core.network.IpVersion
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -25,6 +27,7 @@ import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.LocalTargetAccess
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.fakesPingReplies
+import com.ventouxlabs.netlens.core.ui.R as CoreUiR
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.feature.ping.engine.Pinger
 import com.ventouxlabs.netlens.feature.ping.engine.PingTimeoutFiller
@@ -61,6 +64,7 @@ class PingViewModel @Inject constructor(
             host = openedTargetForm?.get(0).orEmpty(),
             mode = openedTargetForm?.get(1)?.let(PingMode::valueOf) ?: PingMode.FIXED,
             selectedCount = savedStateHandle[SELECTED_COUNT] ?: 4,
+            ipVersion = savedStateHandle.get<String>(IP_VERSION)?.let(IpVersion::valueOf) ?: IpVersion.AUTOMATIC,
         ),
     )
     val state: StateFlow<PingUiState> = _state.asStateFlow()
@@ -124,6 +128,12 @@ class PingViewModel @Inject constructor(
         _state.update { it.copy(selectedCount = count) }
     }
 
+    fun onIpVersionChanged(version: IpVersion) {
+        if (_state.value.isPinging) return
+        savedStateHandle[IP_VERSION] = version.name
+        _state.update { it.copy(ipVersion = version) }
+    }
+
     fun runFixed(host: String, count: Int): Boolean {
         if (count !in listOf(4, 8, 16) || !HostName.canRun(host) || !isValidPingHost(host)) return false
         if (!loadTarget(PingTargetOptions(host, count))) return false
@@ -136,6 +146,8 @@ class PingViewModel @Inject constructor(
         if (current.isPinging) return false
         val count = target.packetCount ?: current.selectedCount
         savedStateHandle[SELECTED_COUNT] = count
+        // A target carries no IP version, so the choice goes back to Automatic with the rest.
+        savedStateHandle[IP_VERSION] = IpVersion.AUTOMATIC.name
         // The cleared run's checks carry on, because its history row waits for them, but they
         // must not warn on the opened target.
         pingSessionId++
@@ -172,6 +184,7 @@ class PingViewModel @Inject constructor(
         cumulativeLatencySum = 0.0
         cumulativeLatencyCount = 0
         val isContinuous = _state.value.mode == PingMode.CONTINUOUS
+        val version = _state.value.ipVersion
         val runTarget = PingTargetOptions(host, count.takeUnless { isContinuous })
         _state.update {
             it.copy(
@@ -179,6 +192,8 @@ class PingViewModel @Inject constructor(
                 isPaused = false,
                 pauses = emptyList(),
                 resultTarget = runTarget,
+                // An address has one version, whatever the choice says.
+                resultIpVersion = if (parseIpLiteral(host) == null) version else IpVersion.AUTOMATIC,
                 results = emptyList(),
                 summary = null,
                 error = null,
@@ -199,18 +214,23 @@ class PingViewModel @Inject constructor(
             return
         }
 
-        if (!localTargets.isDenied()) {
-            beginRun(currentSessionId, host, count, isContinuous)
+        val mayLackAddress = version != IpVersion.AUTOMATIC && parseIpLiteral(host) == null
+        if (!localTargets.isDenied() && !mayLackAddress) {
+            beginRun(currentSessionId, host, count, isContinuous, version)
             return
         }
         // Also before the service starts, for the same reason. The name is looked up off this thread.
         accessJob = viewModelScope.launch {
-            val blocked = localTargets.isBlocked(host)
+            val missing = mayLackAddress && pinger.lacksAddress(host, version)
+            val blocked = !missing && localTargets.isBlocked(host, version)
             if (currentSessionId != pingSessionId) return@launch
-            if (blocked) {
+            if (missing) {
+                val message = if (version == IpVersion.IPV6) CoreUiR.string.ip_version_no_ipv6 else CoreUiR.string.ip_version_no_ipv4
+                _state.update { it.copy(isPinging = false, error = UiText.Resource(message)) }
+            } else if (blocked) {
                 _state.update { it.copy(isPinging = false, localNetworkBlocked = true) }
             } else {
-                beginRun(currentSessionId, host, count, isContinuous)
+                beginRun(currentSessionId, host, count, isContinuous, version)
             }
         }
     }
@@ -220,7 +240,13 @@ class PingViewModel @Inject constructor(
         if (!localTargets.isDenied()) _state.update { it.copy(localNetworkBlocked = false) }
     }
 
-    private fun beginRun(currentSessionId: Int, host: String, count: Int, isContinuous: Boolean) {
+    private fun beginRun(
+        currentSessionId: Int,
+        host: String,
+        count: Int,
+        isContinuous: Boolean,
+        version: IpVersion,
+    ) {
         startTime = currentTimeMs()
         pausedTotalMs = 0
         val toggles = MutableStateFlow(0)
@@ -242,9 +268,9 @@ class PingViewModel @Inject constructor(
         }
 
         val flow = if (isContinuous) {
-            pinger.pausableContinuous(host, toggles)
+            pinger.pausableContinuous(host, version, toggles)
         } else {
-            pinger.ping(host, count)
+            pinger.ping(host, count, version)
         }
 
         restartWatchdog(currentSessionId, isContinuous, host)
@@ -650,6 +676,11 @@ class PingViewModel @Inject constructor(
         if (current.mode == PingMode.CONTINUOUS) {
             sb.appendLine("Mode: Continuous")
         }
+        when (current.resultIpVersion) {
+            IpVersion.AUTOMATIC -> Unit
+            IpVersion.IPV4 -> sb.appendLine("IP version: IPv4")
+            IpVersion.IPV6 -> sb.appendLine("IP version: IPv6")
+        }
         pingTimeline(current.results, current.pauses).forEach { sb.appendLine(exportLine(it)) }
         if (current.endedPausedTooLong) sb.appendLine(pausedTooLongNote)
         current.summary?.let { s ->
@@ -713,6 +744,7 @@ class PingViewModel @Inject constructor(
 
     companion object {
         private const val OPENED_TARGET_FORM = "opened_ping_target_form"
+        private const val IP_VERSION = "ping_ip_version"
         private const val SELECTED_COUNT = "ping_selected_count"
         private const val ROLLING_BUFFER_SIZE = 100
         private const val MAX_CONTINUOUS_DURATION_MS = 3_600_000L

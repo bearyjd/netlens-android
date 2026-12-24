@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.ui.home.latency
 
+import com.ventouxlabs.netlens.core.network.IpVersion
 import com.ventouxlabs.netlens.R
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.testing.FakeDataStore
@@ -342,9 +343,11 @@ class LatencyMonitorViewModelTest {
         /** What a continuous run emits; [replies] never completes, as a live ping does not. */
         var output: Flow<PingResult> = replies
 
-        override fun ping(host: String, count: Int): Flow<PingResult> = error("The monitor pings continuously")
+        override fun ping(host: String, count: Int, version: IpVersion): Flow<PingResult> = error("The monitor pings continuously")
 
-        override fun pingContinuous(host: String): Flow<PingResult> {
+        override suspend fun lacksAddress(host: String, version: IpVersion) = false
+
+        override fun pingContinuous(host: String, version: IpVersion): Flow<PingResult> {
             hosts.add(host)
             return failure?.let { cause -> flow { throw cause } } ?: output
         }

@@ -1,5 +1,7 @@
 package com.ventouxlabs.netlens.feature.ping.engine
 
+import com.ventouxlabs.netlens.core.network.pingProgram
+import com.ventouxlabs.netlens.core.network.IpVersion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -24,29 +26,31 @@ fun isValidPingHost(host: String): Boolean =
         host.isNotBlank() && host.removeSuffix(".").length <= MAX_HOST_LENGTH &&
         !host.startsWith("-") && HOST_PATTERN.matches(host)
 
-/**
- * The program that can reach [host]. Android's `ping` knows only IPv4 and calls an IPv6 address an
- * unknown host; `ping6` is a separate program with the same options and output. A name stays on `ping`.
- */
-internal fun pingProgram(host: String): String = if (isIpv6Target(host)) "ping6" else "ping"
-
 class PingerImpl @Inject constructor() : Pinger {
 
-    override fun ping(host: String, count: Int): Flow<PingResult> =
-        runPingProcess(host, listOf(pingProgram(host), "-c", count.toString(), "--", host))
+    override fun ping(host: String, count: Int, version: IpVersion): Flow<PingResult> =
+        runPingProcess(host, version, listOf("-c", count.toString(), "--", host))
 
     // The 1s send interval (explicit -i 1 here, the default for the fixed run above) is
     // mirrored by PingViewModel.WATCHDOG_INTERVAL_MS — change one and the watchdog paints
     // phantom timeouts. No test can link a process argument to a ViewModel constant.
-    override fun pingContinuous(host: String): Flow<PingResult> =
-        runPingProcess(host, listOf(pingProgram(host), "-i", "1", "--", host))
+    override fun pingContinuous(host: String, version: IpVersion): Flow<PingResult> =
+        runPingProcess(host, version, listOf("-i", "1", "--", host))
 
-    private fun runPingProcess(host: String, args: List<String>): Flow<PingResult> = callbackFlow {
+    override suspend fun lacksAddress(host: String, version: IpVersion): Boolean =
+        com.ventouxlabs.netlens.core.network.lacksAddress(host, version)
+
+    private fun runPingProcess(
+        host: String,
+        version: IpVersion,
+        args: List<String>,
+    ): Flow<PingResult> = callbackFlow {
         // Inside the flow, so that a refused host reaches the collector's `catch`. Thrown from the
         // call that builds the flow, it passed every caller's handling and crashed the app.
         require(isValidPingHost(host)) { INVALID_PING_HOST }
+        val command = listOf(pingProgram(host, version)) + args
         val process = withContext(Dispatchers.IO) {
-            ProcessBuilder(args)
+            ProcessBuilder(command)
                 .redirectErrorStream(true)
                 .start()
         }

@@ -95,6 +95,8 @@ Stores can offer a new version at different times.
 - **Host suggestions:** chips under the host field in Ping, DNS Lookup, Traceroute and TLS Inspector
   offer the last host and your saved targets, and your router in Ping and Traceroute. **Paste** reads
   the clipboard only when you tap it. A chip only fills the field.
+- **IPv4 or IPv6:** Ping and Traceroute use a name's IPv4 address when it has one. Choose **IPv6** under
+  the host field to use its IPv6 address. The choice is not kept in saved targets.
 - **Saved Traceroute and TLS targets:** save from the toolbar after a finished run. **Open** fills the
   form and **Open and run** starts it. They survive History cleanup and **Clear All**, like Ping
   targets and DNS queries.

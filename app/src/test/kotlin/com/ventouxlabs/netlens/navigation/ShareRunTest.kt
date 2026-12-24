@@ -34,7 +34,7 @@ class ShareRunTest {
             assertTrue(ShareRun.choices(it, null).isEmpty(), it)
         }
         assertEquals(
-            listOf(ShareTool.Ping, ShareTool.Tls, ShareTool.Whois),
+            listOf(ShareTool.Ping, ShareTool.Tls, ShareTool.Traceroute, ShareTool.Whois),
             ShareRun.choices("2001:db8::1", null).map { it.tool },
         )
         assertEquals(listOf(ShareTool.Whois), ShareRun.choices("fe80::1", null).map { it.tool })

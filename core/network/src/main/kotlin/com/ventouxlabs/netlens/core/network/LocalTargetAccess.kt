@@ -14,7 +14,7 @@ import kotlinx.coroutines.withContext
 class LocalTargetAccess(
     private val localNetworkAccess: LocalNetworkAccess,
     private val interceptionDetector: ProbeInterceptionDetector,
-    private val resolve: (String) -> InetAddress,
+    private val resolve: (String) -> List<InetAddress>,
     private val dispatcher: CoroutineDispatcher,
 ) {
 
@@ -22,24 +22,25 @@ class LocalTargetAccess(
     constructor(
         localNetworkAccess: LocalNetworkAccess,
         interceptionDetector: ProbeInterceptionDetector,
-    ) : this(localNetworkAccess, interceptionDetector, InetAddress::getByName, Dispatchers.IO)
+    ) : this(localNetworkAccess, interceptionDetector, { InetAddress.getAllByName(it).toList() }, Dispatchers.IO)
 
     /** Whether Android blocks the LAN at all, whatever the target. */
     fun isDenied(): Boolean = localNetworkAccess.isDenied()
 
     /**
      * True when probes of [host] would be dropped, so their failure says nothing about it. Looks
-     * nothing up unless access is denied. A name is judged by its first address, which is the one a
-     * socket or `ping` given that name goes to.
+     * nothing up unless access is denied. A name is judged by the one address the tool goes to: the
+     * first for a socket, and for a tool that pings, the first of the [pingVersion] it runs with.
      *
      * The phone's own addresses, and a target that a VPN carries, are not local network traffic to
      * Android. A name that does not resolve is left to the tool to report.
      */
-    suspend fun isBlocked(host: String): Boolean {
+    suspend fun isBlocked(host: String, pingVersion: IpVersion? = null): Boolean {
         if (!isDenied()) return false
         val address = withContext(dispatcher) {
             try {
-                resolve(host)
+                val addresses = resolve(host)
+                if (pingVersion == null) addresses.firstOrNull() else pingVersion.pick(addresses)
             } catch (_: Exception) {
                 null
             }

@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.traceroute
 
+import com.ventouxlabs.netlens.core.network.IpVersion
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -65,7 +66,12 @@ class TracerouteViewModel @Inject constructor(
     // Initial host handed to the screen, then the host field, once a saved target was opened.
     private val restored = savedState.get<ArrayList<String>>(OPENED_TARGET)
     private var initialHost = restored?.get(0)
-    private val _state = MutableStateFlow(TracerouteUiState(host = restored?.get(1).orEmpty()))
+    private val _state = MutableStateFlow(
+        TracerouteUiState(
+            host = restored?.get(1).orEmpty(),
+            ipVersion = savedState.get<String>(IP_VERSION)?.let(IpVersion::valueOf) ?: IpVersion.AUTOMATIC,
+        ),
+    )
     val state: StateFlow<TracerouteUiState> = _state.asStateFlow()
 
     private var traceJob: Job? = null
@@ -84,6 +90,8 @@ class TracerouteViewModel @Inject constructor(
         // A measuring round may still be running; it must not write into the fresh state.
         traceJob?.cancel()
         currentRun++
+        // A target carries no IP version, so the choice goes back to Automatic with the rest.
+        savedState[IP_VERSION] = IpVersion.AUTOMATIC.name
         _state.value = TracerouteUiState(host = host)
         rememberOpenedTarget()
         return true
@@ -92,6 +100,12 @@ class TracerouteViewModel @Inject constructor(
     fun onHostChange(host: String) {
         _state.update { it.copy(host = host) }
         if (savedState.contains(OPENED_TARGET)) rememberOpenedTarget()
+    }
+
+    fun onIpVersionChange(version: IpVersion) {
+        if (_state.value.isBusy || _state.value.isMeasuring) return
+        savedState[IP_VERSION] = version.name
+        _state.update { it.copy(ipVersion = version) }
     }
 
     private fun rememberOpenedTarget() {
@@ -110,6 +124,7 @@ class TracerouteViewModel @Inject constructor(
         val host = HostName.removeTypingSpaces(typedHost)
         if (host != typedHost) onHostChange(host)
         traceJob?.cancel()
+        val version = _state.value.ipVersion
         _state.update {
             it.copy(
                 isTracing = true,
@@ -117,6 +132,7 @@ class TracerouteViewModel @Inject constructor(
                 isGeoLoading = false,
                 hops = emptyList(),
                 error = null,
+                noAddressFor = null,
                 pingFailed = false,
                 vpnAnswering = false,
                 localNetworkBlocked = false,
@@ -133,7 +149,11 @@ class TracerouteViewModel @Inject constructor(
             var failed = false
             try {
                 // A refused host is reported as such by the trace itself.
-                if (isValidTracerouteHost(host) && localTargets.isBlocked(host)) {
+                if (isValidTracerouteHost(host) && tracer.lacksAddress(host, version)) {
+                    if (run == currentRun) _state.update { it.copy(noAddressFor = version) }
+                    return@launch
+                }
+                if (isValidTracerouteHost(host) && localTargets.isBlocked(host, version)) {
                     if (run == currentRun) _state.update { it.copy(localNetworkBlocked = true) }
                     return@launch
                 }
@@ -141,7 +161,7 @@ class TracerouteViewModel @Inject constructor(
                     showVpnAnswering()
                     return@launch
                 }
-                tracer.trace(host)
+                tracer.trace(host, version = version)
                     .catch { e ->
                         // A blocking ping can fail after the trace was stopped or replaced.
                         if (!currentCoroutineContext().isActive) return@catch
@@ -417,6 +437,7 @@ class TracerouteViewModel @Inject constructor(
     private companion object {
         const val MEASURE_PARALLELISM = 4
         const val BLOCKED_HOP_LINE = "not measured in the last round: Android was blocking this app from the local network"
+        const val IP_VERSION = "traceroute_ip_version"
         const val OPENED_TARGET = "opened_traceroute_target"
     }
 }

@@ -1,5 +1,9 @@
 package com.ventouxlabs.netlens.feature.traceroute
 
+import com.ventouxlabs.netlens.core.ui.R as CoreUiR
+import com.ventouxlabs.netlens.core.ui.IpVersionChips
+import com.ventouxlabs.netlens.core.network.parseIpLiteral
+import com.ventouxlabs.netlens.core.network.IpVersion
 import com.ventouxlabs.netlens.feature.traceroute.engine.isValidTracerouteHost
 import com.ventouxlabs.netlens.core.network.HostName
 import androidx.compose.foundation.background
@@ -187,6 +191,7 @@ fun TracerouteScreen(
             onStartTrace = viewModel::startTrace,
             onStopTrace = viewModel::stopTrace,
             onMeasure = viewModel::measureHops,
+            onIpVersionChange = viewModel::onIpVersionChange,
             onNavigateToTool = onNavigateToTool,
             suggestions = suggestionSources,
             onRecheckLocalNetwork = viewModel::refreshLocalNetworkAccess,
@@ -207,6 +212,7 @@ internal fun TracerouteContent(
     onRecheckLocalNetwork: () -> Unit,
     modifier: Modifier = Modifier,
     onMeasure: () -> Unit = {},
+    onIpVersionChange: (IpVersion) -> Unit = {},
     suggestions: HostSuggestionSources = HostSuggestionSources(),
 ) {
     val listState = rememberLazyListState()
@@ -280,6 +286,14 @@ internal fun TracerouteContent(
             },
             onPick = { onHostChange(it.host) },
             enabled = !state.isBusy && !state.isMeasuring,
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        // An address already says which version it is.
+        IpVersionChips(
+            selected = state.ipVersion,
+            onSelect = onIpVersionChange,
+            enabled = !state.isBusy && !state.isMeasuring && parseIpLiteral(state.host.trim()) == null,
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -370,6 +384,17 @@ internal fun TracerouteContent(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = error,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+
+        state.noAddressFor?.let { version ->
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(
+                    if (version == IpVersion.IPV6) CoreUiR.string.ip_version_no_ipv6 else CoreUiR.string.ip_version_no_ipv4,
+                ),
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
             )

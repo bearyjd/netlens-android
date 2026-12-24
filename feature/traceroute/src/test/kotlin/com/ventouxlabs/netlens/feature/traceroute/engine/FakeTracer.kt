@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.traceroute.engine
 
+import com.ventouxlabs.netlens.core.network.IpVersion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import com.ventouxlabs.netlens.feature.traceroute.model.TracerouteHop
@@ -10,6 +11,14 @@ class FakeTracer : Tracer {
 
     /** Hosts a trace was actually run against. */
     val tracedHosts = mutableListOf<String>()
+
+    /** The IP version each trace in [tracedHosts] was given. */
+    val tracedVersions = mutableListOf<IpVersion>()
+
+    /** Names without an address of the chosen version. */
+    var lacking: Set<String> = emptySet()
+
+    override suspend fun lacksAddress(host: String, version: IpVersion) = host in lacking
 
     /** Runs after the last hop, before the flow completes. */
     var beforeCompletion: () -> Unit = {}
@@ -80,8 +89,9 @@ class FakeTracer : Tracer {
         return address in answering
     }
 
-    override fun trace(host: String, maxHops: Int): Flow<TracerouteHop> = flow {
+    override fun trace(host: String, maxHops: Int, version: IpVersion): Flow<TracerouteHop> = flow {
         tracedHosts.add(host)
+        tracedVersions.add(version)
         error?.let { throw it }
         hops.forEach { emit(it) }
         beforeCompletion()

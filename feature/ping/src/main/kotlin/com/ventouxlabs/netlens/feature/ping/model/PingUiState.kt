@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.ping.model
 
+import com.ventouxlabs.netlens.core.network.IpVersion
 import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
 import com.ventouxlabs.netlens.core.ui.UiText
 
@@ -20,7 +21,11 @@ data class PingUiState(
     val totalReceived: Int = 0,
     val elapsedMs: Long = 0,
     val selectedCount: Int = 4,
+    /** The choice on screen for the next run of a name. */
+    val ipVersion: IpVersion = IpVersion.AUTOMATIC,
     val resultTarget: PingTargetOptions? = null,
+    /** The choice the run on screen was started with. */
+    val resultIpVersion: IpVersion = IpVersion.AUTOMATIC,
     /** The active VPN answers probes itself, so a reply does not prove anything is at the address. */
     val vpnAnswering: Boolean = false,
     /** [vpnAnswering] held at some point of this run, so its replies stay suspect and it is not saved. */
