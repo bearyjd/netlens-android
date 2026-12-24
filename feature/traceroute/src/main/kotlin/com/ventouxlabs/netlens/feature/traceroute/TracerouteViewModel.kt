@@ -37,7 +37,7 @@ import com.ventouxlabs.netlens.feature.traceroute.engine.Tracer
 import com.ventouxlabs.netlens.feature.traceroute.engine.addresses
 import com.ventouxlabs.netlens.feature.traceroute.engine.addressesToPing
 import com.ventouxlabs.netlens.feature.traceroute.engine.isValidTracerouteHost
-import com.ventouxlabs.netlens.feature.traceroute.engine.parseIpLiteral
+import com.ventouxlabs.netlens.core.network.parseIpLiteral
 import com.ventouxlabs.netlens.feature.traceroute.engine.routeProbes
 import com.ventouxlabs.netlens.feature.traceroute.engine.withAnswers
 import com.ventouxlabs.netlens.feature.traceroute.engine.withSamples

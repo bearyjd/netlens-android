@@ -40,7 +40,7 @@
     <string name="ping_ended_paused_too_long">The run ended because it stayed paused for an hour.</string>
     <string name="ping_button_pause">Pause</string>
     <string name="ping_button_resume">Resume</string>
-    <string name="ping_error_invalid_host">Invalid host: must be a valid hostname or IPv4 address (IPv6 not supported)</string>
+    <string name="ping_error_invalid_host">Invalid host: enter a hostname or IP address. IPv6 addresses that start with fe80 are not supported.</string>
     <string name="ping_error_failed">Ping failed</string>
     <string name="ping_mode_fixed">Fixed</string>
     <string name="ping_mode_continuous">Continuous</string>

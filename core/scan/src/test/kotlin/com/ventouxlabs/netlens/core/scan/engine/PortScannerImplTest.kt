@@ -2,8 +2,13 @@ package com.ventouxlabs.netlens.core.scan.engine
 
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
 
 class PortScannerImplTest {
 
@@ -69,6 +74,27 @@ class PortScannerImplTest {
             "nas_1.local.", "nas.local. ", "nas.local.\n", "nas.local./x", "8.8.8.8.", "127.1.", "123.",
         ).forEach {
             assertThrows<IllegalArgumentException>(it) { scanner.scan(it, emptyList(), 1).toList() }
+        }
+    }
+
+    @Test
+    fun `an IPv6 address is accepted unless it needs its interface`() = runTest {
+        listOf("2001:db8::1", "fd00::1", "::1").forEach { scanner.scan(it, emptyList(), 1).toList() }
+        listOf("fe80::1", "fe80::1%wlan0", "ff02::1", "[::1]", "::1.").forEach {
+            assertThrows<IllegalArgumentException>(it) { scanner.scan(it, emptyList(), 1).toList() }
+        }
+    }
+
+    @Test
+    fun `an open port is found over IPv6`() = runTest {
+        val server = try {
+            ServerSocket(0, 1, InetAddress.getByName("::1"))
+        } catch (_: IOException) {
+            null
+        }
+        assumeTrue(server != null, "this machine has no IPv6 loopback")
+        server!!.use {
+            assertTrue(scanner.scan("::1", listOf(it.localPort), 1000).toList().single().isOpen)
         }
     }
 

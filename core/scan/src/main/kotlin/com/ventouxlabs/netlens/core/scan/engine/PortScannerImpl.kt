@@ -7,6 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
+import com.ventouxlabs.netlens.core.network.isIpv6Target
 import com.ventouxlabs.netlens.core.scan.model.PortResult
 import com.ventouxlabs.netlens.core.scan.model.PortRiskClassifier
 import com.ventouxlabs.netlens.core.scan.model.WellKnownPorts
@@ -18,9 +19,12 @@ import javax.inject.Inject
 // One trailing dot marks a fully qualified name; a number with one is not a name.
 private val HOST_PATTERN = Regex("^(?![0-9.]*\\.\$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.)*[a-zA-Z0-9](?:[a-zA-Z0-9\\-]{0,61}[a-zA-Z0-9])?\\.?\$")
 
-/** Whether [PortScannerImpl] will scan [host]. It refuses IPv6 literals. */
+/** Whether [PortScannerImpl] will scan [host]. */
 fun isValidScanHost(host: String): Boolean =
-    host.isNotBlank() && !host.startsWith("-") && HOST_PATTERN.matches(host)
+    isIpv6Target(host) || host.isNotBlank() && !host.startsWith("-") && HOST_PATTERN.matches(host)
+
+private const val INVALID_SCAN_HOST =
+    "Invalid host: enter a hostname or IP address. IPv6 addresses that start with fe80 are not supported."
 
 class PortScannerImpl @Inject constructor() : PortScanner {
 
@@ -31,7 +35,7 @@ class PortScannerImpl @Inject constructor() : PortScanner {
     ): Flow<PortResult> = channelFlow {
         require(ports.size <= MAX_SCAN_PORTS) { "Too many ports: ${ports.size} exceeds limit of $MAX_SCAN_PORTS" }
         require(ports.all { it in 1..MAX_PORT }) { "All ports must be in range 1-65535" }
-        require(isValidScanHost(host)) { "Invalid host" }
+        require(isValidScanHost(host)) { INVALID_SCAN_HOST }
         val batches = ports.chunked(BATCH_SIZE)
         for (batch in batches) {
             coroutineScope {

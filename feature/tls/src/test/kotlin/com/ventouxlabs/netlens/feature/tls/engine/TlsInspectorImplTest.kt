@@ -18,6 +18,11 @@ class TlsInspectorImplTest {
     private val loopback = InetAddress.getByAddress(byteArrayOf(127, 0, 0, 1))
     private val lookups = mutableListOf<String>()
 
+    private val session = Proxy.newProxyInstance(
+        SSLSession::class.java.classLoader,
+        arrayOf(SSLSession::class.java),
+    ) { _, _, _ -> null } as SSLSession
+
     /** Stops at the lookup, so an accepted name never reaches the network. */
     private class Resolved : RuntimeException()
 
@@ -140,10 +145,6 @@ class TlsInspectorImplTest {
     @Test
     fun `the certificate is matched against the name without its dot, and the answer is passed on`() {
         val asked = mutableListOf<String>()
-        val session = Proxy.newProxyInstance(
-            SSLSession::class.java.classLoader,
-            arrayOf(SSLSession::class.java),
-        ) { _, _, _ -> null } as SSLSession
 
         for (answer in listOf(true, false)) {
             val inspector = TlsInspectorImpl(
@@ -154,5 +155,27 @@ class TlsInspectorImplTest {
         }
 
         assertEquals(listOf("example.com", "example.com"), asked)
+    }
+
+    @Test
+    fun `an IPv6 address is accepted unless it needs its interface`() = runTest {
+        listOf("2001:db8::1", "fd00::1", "::1").forEach { assertTrue(isValidTlsHost(it), it) }
+        listOf("fe80::1", "fe80::1%wlan0", "ff02::1", "[2001:db8::1]").forEach {
+            assertTrue(failureFor(it) is IllegalArgumentException, "expected refusal of '$it'")
+        }
+    }
+
+    @Test
+    fun `the verifier gets an address in the platform's own spelling`() {
+        val asked = mutableListOf<String>()
+        val inspector = TlsInspectorImpl(
+            verifier = { host, _ -> asked.add(host) },
+            resolve = { InetAddress.getLoopbackAddress() },
+        )
+
+        listOf("2001:DB8:0::1", "2001:db8::1", "8.8.8.8").forEach { inspector.namesHost(it, session) }
+
+        val platform = InetAddress.getByName("2001:db8::1").hostAddress
+        assertEquals(listOf(platform, platform, "8.8.8.8"), asked)
     }
 }

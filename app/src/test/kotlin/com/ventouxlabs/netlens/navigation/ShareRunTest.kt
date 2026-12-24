@@ -33,7 +33,11 @@ class ShareRunTest {
         listOf("", "a b", "host:443", "127.1", "a\u2067b", "https://host", "[::1]", "::1%lo").forEach {
             assertTrue(ShareRun.choices(it, null).isEmpty(), it)
         }
-        assertEquals(listOf(ShareTool.Whois), ShareRun.choices("::1", null).map { it.tool })
+        assertEquals(
+            listOf(ShareTool.Ping, ShareTool.Tls, ShareTool.Whois),
+            ShareRun.choices("2001:db8::1", null).map { it.tool },
+        )
+        assertEquals(listOf(ShareTool.Whois), ShareRun.choices("fe80::1", null).map { it.tool })
         assertEquals(listOf(ShareTool.Dns), ShareRun.choices("my_nas", null).map { it.tool })
         assertEquals(ShareTool.entries, ShareRun.choices("192.168.0.1", null).map { it.tool })
     }

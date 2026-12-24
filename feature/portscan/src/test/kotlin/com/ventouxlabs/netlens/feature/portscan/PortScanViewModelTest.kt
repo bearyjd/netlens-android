@@ -367,7 +367,7 @@ class PortScanViewModelTest {
         localAccess.denied = true
         fakePortScanner.error = IllegalArgumentException("Invalid host")
 
-        listOf("fe80::1", "fd00::1").forEach { target ->
+        listOf("fe80::1", "ff02::1").forEach { target ->
             viewModel.scan(target, listOf(80))
 
             assertFalse(viewModel.state.value.localNetworkBlocked, target)

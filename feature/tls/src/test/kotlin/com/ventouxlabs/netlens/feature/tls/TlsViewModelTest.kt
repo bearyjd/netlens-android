@@ -230,7 +230,7 @@ class TlsViewModelTest {
         localAccess.denied = true
         fakeInspector.error = IllegalArgumentException("Invalid host")
 
-        listOf("fe80::1", "fd00::1").forEach {
+        listOf("fe80::1", "ff02::1").forEach {
             viewModel.inspect(it)
             assertEquals(TlsUiState.Error("Invalid host"), viewModel.uiState.value, it)
         }
@@ -241,7 +241,7 @@ class TlsViewModelTest {
         fakeInspector.result = TlsInspectResult("host", 443, "TLSv1.3", "cipher", emptyList(), namesHost = true)
         localAccess.denied = true
 
-        listOf("192.168.1.1", "nas.home").forEach {
+        listOf("192.168.1.1", "nas.home", "fd00::1").forEach {
             viewModel.inspect(it)
             assertEquals(TlsUiState.LocalNetworkBlocked, viewModel.uiState.value, it)
         }

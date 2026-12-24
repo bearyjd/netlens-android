@@ -16,6 +16,7 @@ import com.ventouxlabs.netlens.feature.tls.engine.isValidTlsHost
 import com.ventouxlabs.netlens.feature.tls.model.TlsUiState
 import javax.inject.Inject
 import com.ventouxlabs.netlens.core.network.DisplayText
+import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.LocalTargetAccess
 import com.ventouxlabs.netlens.feature.tls.model.TlsInspectResult
 
@@ -36,7 +37,7 @@ class TlsViewModel @Inject constructor(
         val current = _uiState.value
         if (current is TlsUiState.Success) {
             val r = current.result
-            sb.appendLine("TLS Inspector for ${r.host}:${r.port}:")
+            sb.appendLine("TLS Inspector for ${HostName.toAuthority(r.host) ?: r.host}:${r.port}:")
             if (!r.namesHost) sb.appendLine("Warning: the certificate is not for ${r.host}")
             sb.appendLine("Protocol: ${r.protocol}")
             sb.appendLine("Cipher: ${r.cipherSuite}")
@@ -74,7 +75,7 @@ class TlsViewModel @Inject constructor(
 
     fun runTarget(host: String, port: Int): Boolean {
         if (_uiState.value is TlsUiState.Loading || port !in 1..65535 ||
-            !com.ventouxlabs.netlens.core.network.HostName.canRun(host) ||
+            !HostName.canRun(host) ||
             !isValidTlsHost(host)
         ) return false
         inspect(host, port)
