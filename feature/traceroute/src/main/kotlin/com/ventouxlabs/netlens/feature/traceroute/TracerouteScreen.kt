@@ -61,6 +61,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
@@ -214,6 +216,11 @@ internal fun TracerouteContent(
         if (state.hops.isNotEmpty()) {
             listState.animateScrollToItem(state.hops.lastIndex)
         }
+    }
+
+    // The notice re-reads access itself, but a public route with left-out hops does not show it.
+    if (state.blockedHops.isNotEmpty()) {
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { onRecheckLocalNetwork() }
     }
 
     val blockedScroll = rememberScrollState()
@@ -400,6 +407,7 @@ internal fun TracerouteContent(
                         maxRtt = maxRtt,
                         measured = state.rounds > 0,
                         blockedHops = state.blockedHops,
+                        accessRestored = state.localAccessRestored,
                         onNavigateToTool = onNavigateToTool,
                     )
                 }
@@ -415,6 +423,7 @@ private fun HopRow(
     maxRtt: Float,
     measured: Boolean,
     blockedHops: Set<String>,
+    accessRestored: Boolean,
     onNavigateToTool: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -475,7 +484,7 @@ private fun HopRow(
                                 )
                             }
                             hop.stats?.let { stats -> HopStatsText(stats) }
-                            if (measured && hop.ip != null) NotMeasuredText(hop.ip, blockedHops)
+                            if (measured && hop.ip != null) NotMeasuredText(hop.ip, blockedHops, accessRestored)
                             hop.location?.let { loc -> HopLocationRow(loc) }
                         }
 
@@ -502,7 +511,7 @@ private fun HopRow(
                 }
 
                 // Outside the branch above: a hop that timed out in the trace can answer in a round.
-                hop.laterAddresses.forEach { later -> LaterAddressBlock(later, blockedHops) }
+                hop.laterAddresses.forEach { later -> LaterAddressBlock(later, blockedHops, accessRestored) }
 
                 if (hop.anomalies.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -537,7 +546,7 @@ private fun HopRow(
 }
 
 @Composable
-private fun LaterAddressBlock(later: LaterAddress, blockedHops: Set<String>) {
+private fun LaterAddressBlock(later: LaterAddress, blockedHops: Set<String>, accessRestored: Boolean) {
     Column(modifier = Modifier.padding(start = 40.dp, top = 6.dp)) {
         Text(
             text = stringResource(R.string.traceroute_hop_later_address),
@@ -551,15 +560,16 @@ private fun LaterAddressBlock(later: LaterAddress, blockedHops: Set<String>) {
             ),
         )
         later.stats?.let { HopStatsText(it) }
-        NotMeasuredText(later.ip, blockedHops)
+        NotMeasuredText(later.ip, blockedHops, accessRestored)
         later.location?.let { HopLocationRow(it) }
     }
 }
 
 @Composable
-private fun NotMeasuredText(ip: String, blockedHops: Set<String>) {
+private fun NotMeasuredText(ip: String, blockedHops: Set<String>, accessRestored: Boolean) {
     val reason = when {
         !isPingable(ip) -> R.string.traceroute_hop_not_measured
+        ip in blockedHops && accessRestored -> R.string.traceroute_hop_not_measured_restored
         ip in blockedHops -> R.string.traceroute_hop_not_measured_blocked
         else -> return
     }

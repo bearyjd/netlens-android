@@ -121,6 +121,7 @@ class TracerouteViewModel @Inject constructor(
                 vpnAnswering = false,
                 localNetworkBlocked = false,
                 blockedHops = emptySet(),
+                localAccessRestored = false,
                 completedHost = null,
                 rounds = 0,
                 isMeasuring = false,
@@ -194,9 +195,13 @@ class TracerouteViewModel @Inject constructor(
         }
     }
 
-    /** Re-reads access once the user is back from Settings. Only a new trace can bring the notice up. */
+    /**
+     * Re-reads access once the user is back from Settings. Only a new trace can bring the notice up.
+     * Hops left out of the last round stay listed, because they still have no measurement.
+     */
     fun refreshLocalNetworkAccess() {
-        if (!localTargets.isDenied()) _state.update { it.copy(localNetworkBlocked = false) }
+        if (localTargets.isDenied()) return
+        _state.update { it.copy(localNetworkBlocked = false, localAccessRestored = it.blockedHops.isNotEmpty()) }
     }
 
     fun stopTrace() {
@@ -241,11 +246,14 @@ class TracerouteViewModel @Inject constructor(
                     return@launch
                 }
                 if (run != currentRun) return@launch
+                // Access can come back while the round runs, after it chose what to leave out.
+                val restored = blocked.isNotEmpty() && !localTargets.isDenied()
                 // Nothing of the round is shown before this point, so a discarded one leaves nothing.
                 _state.update {
                     it.copy(
                         hops = withSamples(found, samples),
                         blockedHops = blocked.toSet(),
+                        localAccessRestored = restored,
                         rounds = it.rounds + 1,
                         isMeasuring = false,
                         isBusy = true,
@@ -408,7 +416,7 @@ class TracerouteViewModel @Inject constructor(
 
     private companion object {
         const val MEASURE_PARALLELISM = 4
-        const val BLOCKED_HOP_LINE = "not measured in the last round: Android blocks this app from the local network"
+        const val BLOCKED_HOP_LINE = "not measured in the last round: Android was blocking this app from the local network"
         const val OPENED_TARGET = "opened_traceroute_target"
     }
 }

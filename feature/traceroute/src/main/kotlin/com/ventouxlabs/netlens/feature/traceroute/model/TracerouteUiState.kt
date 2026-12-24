@@ -23,4 +23,6 @@ data class TracerouteUiState(
     val localNetworkBlocked: Boolean = false,
     /** Addresses the last measuring round left out because Android blocks the local network. */
     val blockedHops: Set<String> = emptySet(),
+    /** Access came back since [blockedHops] were left out, so the user has nothing left to allow. */
+    val localAccessRestored: Boolean = false,
 )

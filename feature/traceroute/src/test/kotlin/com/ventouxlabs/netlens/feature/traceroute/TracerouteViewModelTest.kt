@@ -1239,7 +1239,7 @@ class TracerouteViewModelTest {
         assertNull(state.hops[0].stats)
         assertEquals(1, state.hops[1].stats?.received)
         assertFalse(state.localNetworkBlocked)
-        val note = "not measured in the last round: Android blocks this app from the local network"
+        val note = "not measured in the last round: Android was blocking this app from the local network"
         val lines = viewModel.buildExportText().lines()
         assertEquals("    $note", lines[lines.indexOfFirst { it.startsWith("1  192.168.1.1") } + 1])
         assertEquals(1, lines.count { note in it })
@@ -1249,6 +1249,46 @@ class TracerouteViewModelTest {
         assertTrue(viewModel.state.value.blockedHops.isEmpty())
         assertEquals(1, viewModel.state.value.hops[0].stats?.sent)
         assertFalse(note in viewModel.buildExportText())
+    }
+
+    private fun tracedOverAPrivateHop() {
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1"))
+        viewModel.startTrace("8.8.8.8")
+    }
+
+    @Test
+    fun `left-out hops stop asking for access once it is back, and not before`() = runTest {
+        localAccess.denied = true
+        tracedOverAPrivateHop()
+        viewModel.measureHops()
+
+        viewModel.refreshLocalNetworkAccess()
+        assertFalse(viewModel.state.value.localAccessRestored)
+
+        localAccess.denied = false
+        viewModel.refreshLocalNetworkAccess()
+        assertTrue(viewModel.state.value.localAccessRestored)
+        assertEquals(setOf("192.168.1.1"), viewModel.state.value.blockedHops)
+
+        viewModel.measureHops()
+        assertTrue(viewModel.state.value.blockedHops.isEmpty())
+        assertFalse(viewModel.state.value.localAccessRestored)
+    }
+
+    @Test
+    fun `access that comes back during a round counts as back when it ends`() = runTest {
+        localAccess.denied = true
+        fakeTracer.hops = listOf(
+            TracerouteHop(hopNumber = 1, ip = "192.168.1.1"),
+            TracerouteHop(hopNumber = 2, ip = "8.8.8.8", rttMs = listOf(5f)),
+        )
+        viewModel.startTrace("8.8.8.8")
+        fakeTracer.onRoundTrip = { localAccess.denied = false }
+
+        viewModel.measureHops()
+
+        assertEquals(setOf("192.168.1.1"), viewModel.state.value.blockedHops)
+        assertTrue(viewModel.state.value.localAccessRestored)
     }
 
     @Test
@@ -1301,7 +1341,7 @@ private suspend fun TurbineTestContext<TracerouteUiState>.awaitStateWhere(
     return item
 }
 
-private class FakeHopGeolocator : HopGeolocator {
+internal class FakeHopGeolocator : HopGeolocator {
     var lookups = 0
     val asked = mutableListOf<List<String?>>()
     var gate: CompletableDeferred<Unit>? = null
@@ -1317,7 +1357,7 @@ private class FakeHopGeolocator : HopGeolocator {
     }
 }
 
-private class FakeTracerouteHistoryDao : TracerouteHistoryDao {
+internal class FakeTracerouteHistoryDao : TracerouteHistoryDao {
     val inserted = mutableListOf<TracerouteHistoryEntry>()
     var gate: CompletableDeferred<Unit>? = null
     override fun getRecent(limit: Int): Flow<List<TracerouteHistoryEntry>> = flowOf(emptyList())
