@@ -172,6 +172,25 @@ with a `<uses-permission>` line for it switched the grant off (`granted=false`).
 carries the flag `REVOKE_WHEN_REQUESTED`. So a build that declares it must also ask for it, and until
 then the app can only detect the denial and point to Settings.
 
+### What the app does about it
+
+`LocalNetworkAccess` (`core:network`) asks Android whether access is off, and `LocalTargetAccess` decides
+whether one target is affected. The tools then show `LocalNetworkBlockedNotice` instead of a result and
+save nothing. The permission is neither declared nor requested.
+
+Checked on the Pixel with access off, target 36:
+
+- LAN Scan, Port Scanner, Ping, Traceroute, TLS Inspector and the latency monitor (all to the gateway),
+  mDNS, Wake-on-LAN and LAN Throughput showed the notice. mDNS opened no system pickers, and LAN Scan
+  left nothing in History.
+- Ping, Traceroute and Measure hops to 1.1.1.1 worked. Measure hops left out the gateway and said why.
+- A Network Watch check recorded `LOCAL_NETWORK_BLOCKED` and changed no devices or alerts.
+- After following the notice to Settings and allowing access, it was gone and LAN Scan found 38 devices.
+
+Still open: the widget's latency when it measures a local address, private carrier hops on mobile data,
+hosts reached through a VPN, and a LAN device's public IPv6 address. For about 5 seconds after access is
+allowed, a run can still fail without the notice.
+
 ## Device matrix still to run (target-37 build)
 
 Needs a phone or emulator on Android 17 with a debug build where only `targetSdk`

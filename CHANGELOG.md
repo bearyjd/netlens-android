@@ -14,6 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   the keyboard opens, so its buttons stay in view on small screens and with large text.
 
 ### Fixed
+- **NetLens says when Android 17 blocks it from your local network.** With Nearby devices turned off
+  for NetLens in Android settings, LAN Scan found only the phone and Port Scanner called open ports
+  closed, with no reason given. LAN Scan, Port Scanner, Ping, Traceroute, TLS Inspector, the mDNS
+  browser, Wake-on-LAN, LAN Throughput and the latency monitor now say so and show how to allow it.
+  Blocked runs are not saved. Ping, Port Scanner, Traceroute and TLS Inspector still work for public
+  hosts.
+- **Network Watch** records a check that Android blocked as not done and leaves your devices and alerts
+  as they were.
 - **Wi-Fi Analyzer** includes networks on 5 GHz channels 169, 173 and 177 in the 5 GHz list and crowding
   card. The channel graph now draws wide networks over the channels they really use, so it agrees with
   the card.
