@@ -2,14 +2,14 @@
 
 Scope: X5 in the [next-phase proposal](next-phase-roadmap-proposal-2026-12-17.md).
 This is the spike, not the bump. targetSdk stays 36 until the Play deadline for 37
-is published. Nothing here was run on a phone or emulator: no device was attached and
-no system image is installed on the build host. Every "device check" row is still open.
+is published. The desk part was written without a device; results from a Pixel 8 Pro follow in the
+sections dated December 22 and 24, and rows not listed there are still open.
 
 ## What is settled
 
 - **Permission name.** `android.permission.ACCESS_LOCAL_NETWORK` is in the API 37.0
   and 37.1 `android.jar` and absent from API 36 (checked in the installed SDK). The
-  manifest does not declare it today, which is correct for target 36.
+  manifest does not declare it today, which is correct for target 36 (see the December 24 results).
 - **Share grants.** Both FileProvider shares already set an explicit
   `FLAG_GRANT_READ_URI_PERMISSION` and a `ClipData` on the inner `ACTION_SEND`:
   `DiagnosisCsvShare.kt` and `WifiReportDialog.kt`. `ResultExporter` shares text only
@@ -88,6 +88,89 @@ the CI gate), unrelated to the bump:
   `ACCESS_COARSE_LOCATION` declared with FINE. Wi-Fi scan results need FINE, so this
   is a choice for the maintainer, not a mechanical fix: adding COARSE changes the
   runtime dialog and Play's Data safety answer.
+
+## Device results so far (2026-12-22, Pixel 8 Pro, Android 17 / API 37.2)
+
+Build `CP4A.261205.008.B2`, target-37 FOSS debug build (`com.ventouxlabs.netlens.debug`,
+versionCode 28), phone on Wi-Fi 192.168.1.0/24, gateway 192.168.1.1.
+
+**The permission.** `ACCESS_LOCAL_NETWORK` is `prot=dangerous`, so it is a runtime
+permission. It belongs to the same group list as `ACCESS_FINE_LOCATION`. A fresh install
+starts with it **not granted**. `pm grant` and `pm revoke` both work, and the change
+applies within 5 s without restarting the process.
+
+**Socket level.** Probes ran as the app's UID with `run-as` and toybox `nc`/`ping`.
+The app was temporarily added to the power-save allowlist, because a never-launched app
+is blocked from all network (`APP_STANDBY|APP_BACKGROUND`). Without that the probe
+fails even for public hosts, and the result means nothing.
+
+| Probe | Granted | Denied |
+|---|---|---|
+| TCP connect to the gateway :80 / :443 | connects | **timeout**, no errno |
+| TCP connect to the gateway :53 | connects | connects (DNS looks exempt) |
+| ICMP echo to the gateway | reply | **`sendmsg` EPERM**, fails fast |
+| TCP 1.1.1.1:443, ICMP 1.1.1.1 | works | works (public traffic unaffected) |
+| UDP send to 239.255.255.250:1900 / 224.0.0.251:5353 | EPERM | EPERM (toybox nc can't join a group, so this is inconclusive) |
+| UDP broadcast to .255:9 | EACCES | EACCES (nc doesn't set SO_BROADCAST, so this is inconclusive) |
+
+What this means for the classifier: a denied TCP probe can't be told apart from a host
+that is down or filtered, because it returns no errno. A denied ICMP probe can, because
+it returns EPERM. So the "blocked by permission" state has to come from
+`checkSelfPermission`, not from socket errors. One granted run once returned EPERM for
+the gateway ping while TCP worked. Three later grant/revoke cycles never repeated it.
+
+**Not yet run:** every in-app path in the table below. They need the phone unlocked
+with the app in the foreground. That includes revoking mid-scan, which on a real app
+process is expected to kill the process, as revoking any runtime permission does.
+
+## In-app results (2026-12-22, same Pixel 8 Pro)
+
+The tools were opened with `netlens://feature/<tool>` links and the permission was set
+with `pm grant` / `pm revoke`.
+
+| Tool | Granted | Denied | What the user sees when denied |
+|---|---|---|---|
+| Ping to the gateway | 4/4 replies | 0/4 | "no reply seen, send not confirmed" four times; nothing about a permission |
+| Ping to 1.1.1.1 | 4/4 | 4/4 | unaffected |
+| Traceroute to 1.1.1.1 | hop 1 = gateway | hop 1 = gateway | unaffected (the gateway's ICMP time-exceeded reply still arrives) |
+| Port scan, gateway, common ports | 4 open (53 and three others) | **1 open** (53) | **open ports reported as "Closed"** |
+| LAN scan /24 | 37-42 devices in ~12 s | **1 device** (the phone itself) | a normal-looking result, **and it is saved to History** |
+| mDNS browser | 4 services, no dialog | **a system "Choose a device to connect" picker** (`NsdPickerActivity`), **8 in a row**, one for each service type the app browses in parallel | declining all of them leaves "0 services" with the scan still running; the picker did list the printer |
+| Wake-on-LAN to 255.255.255.255 | "Magic packet sent" | fails | raw `sendto failed: EPERM (Operation not permitted)` |
+| Revoking during a LAN scan | n/a | n/a | Android kills the process ("permissions revoked", "app died, no saved state"). A scan revoked 4 s in still appeared in History as a normal 40-device scan. |
+
+Not run: LAN throughput (no iperf3 server on the LAN; it is plain LAN TCP, so expect the
+port-scan behaviour), widget refresh (needs a widget placed on the home screen), TLS CT,
+and large screens. A forced `cmd jobscheduler run` of Device Watch did nothing:
+WorkManager reschedules periodic work that isn't due yet. Watch was left on with the
+permission denied, so the next hourly run is the denied background check.
+
+What this means for the bump:
+- The app must check the permission itself and show a "Local network access" state
+  before LAN scan, port scan, ping and WoL run. Otherwise users get wrong answers that
+  look valid: closed ports, a 1-device network, 100% loss.
+- A scan with the permission denied must not be saved to History or the inventory, or
+  it records most of the LAN as gone. The same applies to a scan cut short by a revoke.
+- mDNS needs a single request for the permission before browsing. Browsing ~8 types in
+  parallel without it gives the user a wall of system dialogs.
+
+## Target-36 results (2026-12-24, same Pixel 8 Pro)
+
+**The released app is affected now, before any target bump.** With a target-36 build that does not
+declare the permission, Android 17 still adds `ACCESS_LOCAL_NETWORK` and grants it. Settings lists it
+under **Nearby devices**, as "Allow to keep app working". After choosing **Don't allow** there:
+
+- LAN Scan of the /24 found 1 device, the phone itself.
+- Port Scanner showed 1 open port on the gateway and listed the rest as "Closed".
+- Ping to the gateway failed with `sendmsg: Operation not permitted` (checked with `run-as`, permission
+  revoked over adb).
+
+"Allow to keep app working" was no longer offered afterwards; only "Allow" and "Don't allow" were.
+
+**Do not declare the permission before the target bump.** Updating the installed app to the same build
+with a `<uses-permission>` line for it switched the grant off (`granted=false`). The implicit grant
+carries the flag `REVOKE_WHEN_REQUESTED`. So a build that declares it must also ask for it, and until
+then the app can only detect the denial and point to Settings.
 
 ## Device matrix still to run (target-37 build)
 
