@@ -1,0 +1,2 @@
+Added: see and change the broadcast address and port of saved Wake-on-LAN targets.
+Fixed: on Android 17, NetLens now says when Android blocks it from your local network and how to allow it, instead of missing devices or showing open ports as closed. Wi-Fi Analyzer includes 5 GHz channels 169 to 177 and draws wide networks correctly. Traceroute lists the destination only once while measuring.

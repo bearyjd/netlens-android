@@ -65,6 +65,17 @@ DNS queries** to restore its domain and record types, then tap **Lookup** to run
 Lookups use the current DNS resolver setting. Saved queries survive automatic
 History cleanup and **Clear All**.
 
+### New in v1.9.0
+
+- **Android 17:** if Nearby devices is turned off for NetLens in Android settings, Android blocks it from
+  your local network. The LAN tools now say so and show how to allow it, instead of missing devices or
+  showing open ports as closed.
+- **Wake-on-LAN:** saved targets show their broadcast address and port, and both can be edited.
+- **Wi-Fi Analyzer** includes 5 GHz channels 169, 173 and 177 and draws wide networks over the channels
+  they use.
+
+See the [changelog](CHANGELOG.md) for the full list.
+
 ### New in v1.8.0
 
 See the [changelog](CHANGELOG.md) for the full list, including what has not been tried on a phone yet.
