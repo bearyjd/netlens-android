@@ -16,7 +16,9 @@ app (single Activity)
 ├── core:network        (connectivity, SSRF guard, ResultExporter, csvCell, DisplayText.flatten —
 │                        sanitises network-supplied names at ingestion; ProbeInterceptionDetector —
 │                        spots a VPN that answers probes itself, ask it before trusting unbound probes;
-│                        both its answers describe unbound traffic)
+│                        both its answers describe unbound traffic;
+│                        LocalNetworkAccess / LocalTargetAccess — whether Android 17 blocks the LAN
+│                        or one target, ask before probing and again before saving)
 ├── core:iperf          (LAN throughput engine used by feature:lanthroughput: libiperf 3.22.1 is fetched
 │                        at build time and SHA-256 verified, or taken from -Piperf.srcDir for F-Droid, and patched with a per-socket hook, then built
 │                        with a JNI bridge for arm64-v8a and x86_64. LanTargetPolicy admits only a
@@ -38,14 +40,16 @@ app (single Activity)
 ├── core:ui             (StatusColors, Spacing, StampChip, StatItem, UiText,
 │                        ResultActions — the shared TopAppBar copy/share row, 14 screens;
 │                        PermissionGate — PermissionStatus, rememberPermissionGate,
-│                        openAppSettings; HostSuggestions — orderHostSuggestions, host chips, tap-only Paste)
+│                        openAppSettings; LocalNetworkBlockedNotice (Android 17 blocks the LAN);
+│                        HostSuggestions — orderHostSuggestions, host chips, tap-only Paste)
 ├── core:oui            (MAC vendor lookup)
 └── baselineprofile     (Macrobenchmark profile generation)
 
 test-only, never on a runtime classpath (consumed via testImplementation):
   core:scan-testing     (Fake* engine doubles incl. FakePortScanner, FakeDeviceDiscoveryPipeline)
   core:data-testing     (FakeNetworkEventDao)
-  core:network-testing  (SsrfRedirectProbe, FakeProbeInterceptionDetector)
+  core:network-testing  (SsrfRedirectProbe, FakeProbeInterceptionDetector,
+                         FakeLocalNetworkAccess, TestLocalTargetAccess)
 ```
 
 **Feature modules must not depend on each other.** The graph is flat: `feature:* → core:*`

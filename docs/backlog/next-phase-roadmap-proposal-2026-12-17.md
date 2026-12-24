@@ -13,7 +13,7 @@
 > | X2 Send to NetLens | Merged (#357 to #359); a shared page and a Ping run were [tried on a Pixel 8 Pro](../handoffs/share-preview-2026-12-21.md) | Other browsers, DNS, TLS, Traceroute and WHOIS runs, the GPlay build |
 > | X3 What changed and summary | Merged (#360, #361). No gateway, DNS or channel diffs, and no include-IPs toggle | Phone and TalkBack check |
 > | X4 Wi-Fi export | Merged (#362). Devices already had a custom name field, so no alias work | Phone check |
-> | X5 Android 17 | Desk part merged (#363): [readiness notes](android17-readiness-2026-12-22.md) | Device matrix on a target-37 build, Certificate Transparency check, compileSdk 36 blocker (Paparazzi) |
+> | X5 Android 17 | Desk part (#363), Pixel results (#388) and the blocked-access notice (#389 to #391): [readiness notes](android17-readiness-2026-12-22.md) | Device matrix on a target-37 build, Certificate Transparency check, compileSdk 36 blocker (Paparazzi) |
 > | X6 Start here | Merged (#367) | Phone check |
 > | L1 result words | Partly done (#364): one shared word, "Not tested", used by one screen | The other three labels, and the check with 3 to 5 people |
 > | L2 port check, L3 Wake-on-LAN from a device | Merged (#368): see the [December 22 handoff](../handoffs/roadmap-run-2026-12-22.md) | Phone check, the Android 17 permission matrix for the broadcast. Port Scan does not limit targets to the local network |
