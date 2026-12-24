@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Added
 - **Wake-on-LAN targets show their broadcast address and port.** Both can be checked and changed when
   you add or edit a saved target. Before, a new target silently took the values in the Quick Send form
-  and they could not be changed later. The window stays above the keyboard, so its buttons remain
-  visible on small screens and with large text.
+  and they could not be changed later. On Android 12 and later the window shrinks when
+  the keyboard opens, so its buttons stay in view on small screens and with large text.
 
 ### Fixed
 - **Wi-Fi Analyzer** includes networks on 5 GHz channels 169, 173 and 177 in the 5 GHz list and crowding

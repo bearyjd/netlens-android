@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.wol
 
+import android.os.Build
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -215,11 +216,15 @@ internal typealias DialogFrame = @Composable (
 
 // By default the dialog keeps its height when the keyboard opens, which hides the buttons on a small
 // screen or with large text. Padding for the insets makes it shrink instead, and the fields scroll.
+// Not before Android 12: Compose UI 1.7 gives such a dialog a window with no scrim there, and a tap
+// outside no longer closes it.
+private val padsForKeyboard = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
 private val AlertDialogFrame: DialogFrame = { onDismiss, title, text, confirmButton, dismissButton ->
     AlertDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.safeDrawingPadding(),
-        properties = DialogProperties(decorFitsSystemWindows = false),
+        modifier = if (padsForKeyboard) Modifier.safeDrawingPadding() else Modifier,
+        properties = DialogProperties(decorFitsSystemWindows = !padsForKeyboard),
         title = title,
         text = text,
         confirmButton = confirmButton,
