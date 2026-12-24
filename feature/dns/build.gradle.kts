@@ -13,9 +13,13 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:data"))
     implementation(libs.dnsjava)
+    implementation(libs.ktor.client.core)
+    implementation(libs.ktor.client.okhttp)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.core.ktx)
     implementation(libs.compose.material.icons)
+    testImplementation(project(":core:network-testing"))
+    testImplementation(libs.ktor.client.mock)
     testImplementation(libs.datastore.preferences)
     // Compose UI tests live in src/testDebug: the test activity is only in the debug manifest.
     testImplementation(libs.compose.ui.test.junit4)

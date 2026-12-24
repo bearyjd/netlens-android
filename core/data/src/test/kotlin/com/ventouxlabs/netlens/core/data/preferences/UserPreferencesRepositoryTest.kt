@@ -198,6 +198,36 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
+    fun `dns resolver override takes an https address and nothing looser`() = testScope.runTest {
+        listOf(
+            "https://dns.example/dns-query",
+            "HTTPS://dns.example:8443/abc123",
+            "https://192.168.1.2/dns-query",
+            "https://[2001:db8::53]/dns-query",
+        ).forEach { ok ->
+            repository.setDnsResolverOverride(" $ok ")
+            assertEquals(ok, repository.dnsResolverOverride.first())
+        }
+        repository.setDnsResolverOverride("")
+        listOf(
+            "http://dns.example/dns-query",
+            "https://",
+            "https:///dns-query",
+            "https:dns.example",
+            "https://user:secret@dns.example/dns-query",
+            "https://dns.example/dns-query#x",
+            "https://dns.example:0/dns-query",
+            "https://dns.example:70000/dns-query",
+            "https://dns.example/dns query",
+            "https://dns.example/\nHost: other",
+            "https://dns.example/" + "a".repeat(2_048),
+        ).forEach { bad ->
+            assertThrows(IllegalArgumentException::class.java, { kotlinx.coroutines.runBlocking { repository.setDnsResolverOverride(bad) } }, bad)
+        }
+        assertEquals("", repository.dnsResolverOverride.first())
+    }
+
+    @Test
     fun `dns resolver override rejects malformed ipv6 and unicode digits`() = testScope.runTest {
         listOf(":::", "::::", "abc:", "1:2", "1::2::3", "12345::1", "1:2:3:4:5:6:7:8:9", "\u0661.\u0662.\u0663.\u0664").forEach { bad ->
             assertThrows(IllegalArgumentException::class.java, { kotlinx.coroutines.runBlocking { repository.setDnsResolverOverride(bad) } }, bad)
