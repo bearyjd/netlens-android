@@ -91,7 +91,9 @@ latency to Google Public DNS (8.8.8.8) with a ping and a TCP connection to port
 53. If you have allowed the IPinfo lookup (on the IP Info screen or in widget
 settings), it also fetches your public IP from ipinfo.io. DNS Lookup uses
 8.8.8.8 as its default resolver, and the latency monitor pings 1.1.1.1
-(Cloudflare) by default; both can be changed.
+(Cloudflare) by default; both can be changed. If you enter a DNS over HTTPS
+address as the resolver, DNS Lookup sends its queries to that server, and your
+phone's own DNS is used to find the server itself.
 
 - **ipinfo.io** — IP Info screen, and (once you have allowed it) the widget
   refresh that supplies the home-screen widget's public-IP display

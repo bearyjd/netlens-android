@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **DNS Lookup over HTTPS.** Settings → DNS resolver now also takes the `https://` address of a DNS over
+  HTTPS server. Lookups then go to that server only, and a failed one is not repeated over plain DNS.
+  Results show the server's name but not the rest of its address, which can hold a personal ID.
+
 ## [1.9.0] - 2026-12-24
 
 ### Added

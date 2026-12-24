@@ -12,6 +12,7 @@ import org.xbill.DNS.Name
 import org.xbill.DNS.Record
 import org.xbill.DNS.SimpleResolver
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
+import com.ventouxlabs.netlens.core.data.preferences.isDohUrl
 import com.ventouxlabs.netlens.feature.dns.model.DnsRecordType
 import com.ventouxlabs.netlens.feature.dns.model.DnsTypeResult
 import java.io.IOException
@@ -26,8 +27,12 @@ fun isValidDnsName(domain: String): Boolean =
 
 class DnsResolverImpl internal constructor(
     private val send: (server: String, query: Message) -> Message = ::sendToServer,
+    dohClient: () -> DohClient = { DohClient() },
     private val resolverOverride: suspend () -> String,
 ) : DnsResolver {
+
+    // Made on first use: most users never choose a DNS-over-HTTPS server.
+    private val doh by lazy(dohClient)
 
     @Inject
     constructor(preferences: UserPreferencesRepository) :
@@ -53,15 +58,18 @@ class DnsResolverImpl internal constructor(
         Result.failure(e)
     }
 
-    private fun resolveType(name: Name, type: DnsRecordType, server: String): DnsTypeResult {
+    private suspend fun resolveType(name: Name, type: DnsRecordType, server: String): DnsTypeResult {
         val query = Message.newQuery(Record.newRecord(name, type.dnsType, DClass.IN))
+        val overHttps = isDohUrl(server)
+        val shownServer = if (overHttps) DohClient.displayName(server) else server
         val start = System.nanoTime()
         fun elapsedMs() = (System.nanoTime() - start) / NANOS_PER_MS
         return try {
-            val response = send(server, query)
-            DnsResponseMapper.map(type, server, elapsedMs(), response)
+            // A failed query over HTTPS is reported as failed, never retried over plain DNS.
+            val response = if (overHttps) doh.send(server, query) else send(server, query)
+            DnsResponseMapper.map(type, shownServer, elapsedMs(), response)
         } catch (e: IOException) {
-            DnsResponseMapper.transportError(type, server, elapsedMs(), e)
+            DnsResponseMapper.transportError(type, shownServer, elapsedMs(), e)
         }
     }
 

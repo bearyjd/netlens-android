@@ -62,7 +62,8 @@ and survive both automatic history cleanup and **Clear All**.
 
 After a lookup, choose **Save DNS query** in the toolbar. Open a query from **Saved
 DNS queries** to restore its domain and record types, then tap **Lookup** to run it.
-Lookups use the current DNS resolver setting. Saved queries survive automatic
+Lookups use the current DNS resolver setting: an IP address, or an `https://` address
+for DNS over HTTPS. Saved queries survive automatic
 History cleanup and **Clear All**.
 
 ### New in v1.9.0
