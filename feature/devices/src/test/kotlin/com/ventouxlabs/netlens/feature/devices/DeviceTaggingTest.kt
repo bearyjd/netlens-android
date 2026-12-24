@@ -192,6 +192,7 @@ class DeviceTaggingTest {
         viewModel.uiState.test {
             val state = awaitStateWhere { it.devices.size == 2 }
             assertEquals(listOf("camera", "iot", "printer"), state.availableTags)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -208,6 +209,7 @@ class DeviceTaggingTest {
             assertEquals(1, filtered.devices.size)
             assertEquals("printer", filtered.devices.first().hostname)
             assertTrue(filtered.activeTags.contains("printer"))
+            cancelAndIgnoreRemainingEvents()
         }
 
         viewModel.toggleTagFilter("printer")
@@ -217,6 +219,7 @@ class DeviceTaggingTest {
             }
             assertEquals(2, unfiltered.devices.size)
             assertTrue(unfiltered.activeTags.isEmpty())
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -235,6 +238,7 @@ class DeviceTaggingTest {
             }
             assertTrue(state.activeTags.isEmpty())
             assertEquals(2, state.devices.size)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
@@ -251,6 +255,7 @@ class DeviceTaggingTest {
                     it.searchQuery == "storage" && it.devices.singleOrNull()?.hostname == "nas"
                 }.devices.size,
             )
+            cancelAndIgnoreRemainingEvents()
         }
 
         viewModel.setSearchQuery("study")
@@ -260,6 +265,7 @@ class DeviceTaggingTest {
             }
             assertEquals(1, state.devices.size)
             assertEquals("printer", state.devices.first().hostname)
+            cancelAndIgnoreRemainingEvents()
         }
     }
 
