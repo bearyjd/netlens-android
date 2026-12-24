@@ -12,6 +12,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(libs.core.ktx)
     implementation(libs.compose.material.icons)
+    testImplementation(project(":core:network-testing"))
     // Compose UI tests live in src/testDebug: the test activity is only in the debug manifest.
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)

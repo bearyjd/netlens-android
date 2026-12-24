@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.lanthroughput
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import com.ventouxlabs.netlens.core.iperf.RefusalReason
 import com.ventouxlabs.netlens.core.iperf.ThroughputDirection
 import com.ventouxlabs.netlens.core.iperf.ThroughputOutcome
@@ -38,7 +39,7 @@ class LanThroughputViewModelTest {
         Dispatchers.setMain(dispatcher)
         runner = FakeRunner()
         history = FakeHistoryDao()
-        viewModel = LanThroughputViewModel(runner, history)
+        viewModel = LanThroughputViewModel(runner, history, FakeLocalNetworkAccess())
     }
 
     @AfterEach
@@ -213,7 +214,7 @@ class LanThroughputViewModelTest {
     @Test
     fun `an unsupported device shows the message and never starts a test`() = runTest(dispatcher) {
         val unsupported = FakeRunner(isSupported = false)
-        val vm = LanThroughputViewModel(unsupported, history)
+        val vm = LanThroughputViewModel(unsupported, history, FakeLocalNetworkAccess())
         assertEquals(RunState.Unsupported, vm.state.value.run)
         assertFalse(vm.state.value.supported)
         vm.setHost("192.168.1.50")

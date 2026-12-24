@@ -9,6 +9,7 @@ import com.ventouxlabs.netlens.core.iperf.ThroughputOutcome
 import com.ventouxlabs.netlens.core.iperf.ThroughputRequest
 import com.ventouxlabs.netlens.core.iperf.ThroughputResult
 import com.ventouxlabs.netlens.core.iperf.ThroughputRunner
+import com.ventouxlabs.netlens.core.network.LocalNetworkAccess
 import com.ventouxlabs.netlens.feature.lanthroughput.model.LanThroughputUiState
 import com.ventouxlabs.netlens.feature.lanthroughput.model.RunState
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,6 +26,7 @@ import javax.inject.Inject
 class LanThroughputViewModel @Inject constructor(
     private val runner: ThroughputRunner,
     private val historyDao: LanThroughputHistoryDao,
+    private val localNetworkAccess: LocalNetworkAccess,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
@@ -48,19 +50,39 @@ class LanThroughputViewModel @Inject constructor(
     fun start() {
         val current = _state.value
         if (!current.supported || !current.inputsEnabled) return
+        if (localNetworkAccess.isDenied()) {
+            showBlocked()
+            return
+        }
         val request = ThroughputRequest(
             host = current.host.trim(),
             port = current.port.toIntOrNull() ?: 0,
             seconds = current.seconds,
             direction = current.direction,
         )
-        _state.update { it.copy(run = RunState.Running) }
+        _state.update { it.copy(run = RunState.Running, localNetworkBlocked = false) }
         job = viewModelScope.launch {
             // A cancelled coroutine never reaches the update; cancel() owns the visible state then.
             val next = toRunState(runner.measure(request), request)
+            // Asked again before saving: a run that lost access part way is not a measurement.
+            if (localNetworkAccess.isDenied()) {
+                showBlocked()
+                return@launch
+            }
             if (next is RunState.Done) saveRun(next, request)
             _state.update { it.copy(run = next) }
         }
+    }
+
+    /** The notice takes the place of any result. */
+    private fun showBlocked() {
+        _state.update { it.copy(run = RunState.Idle, localNetworkBlocked = true) }
+    }
+
+    /** Re-reads access once the user is back from Settings. Only a start can bring the notice up. */
+    fun refreshLocalNetworkAccess() {
+        if (localNetworkAccess.isDenied()) return
+        _state.update { it.copy(localNetworkBlocked = false) }
     }
 
     /**

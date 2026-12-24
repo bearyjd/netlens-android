@@ -19,6 +19,7 @@ data class WolUiState(
     val addPort: String = "",
     val editingTarget: WolTarget? = null,
     val error: UiText? = null,
+    val localNetworkBlocked: Boolean = false,
 ) {
     val isAddBroadcastIpValid: Boolean get() = isValidBroadcastIp(addBroadcastIp)
     val isAddPortValid: Boolean get() = addPort.toIntOrNull()?.let(::isValidWolPort) == true

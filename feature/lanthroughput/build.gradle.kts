@@ -10,10 +10,12 @@ android {
 
 dependencies {
     implementation(project(":core:iperf"))
+    implementation(project(":core:network"))
     implementation(project(":core:data"))
     implementation(libs.core.ktx)
     implementation(libs.compose.material.icons)
 
+    testImplementation(project(":core:network-testing"))
     testImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.test.manifest)
 }

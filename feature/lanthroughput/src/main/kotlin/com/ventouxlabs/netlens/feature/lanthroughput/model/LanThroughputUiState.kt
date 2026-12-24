@@ -35,6 +35,7 @@ data class LanThroughputUiState(
     val direction: ThroughputDirection = ThroughputDirection.UPLOAD,
     val run: RunState = RunState.Idle,
     val supported: Boolean = true,
+    val localNetworkBlocked: Boolean = false,
 ) {
     val inputsEnabled: Boolean get() = run !is RunState.Running && run !is RunState.Stopping
 

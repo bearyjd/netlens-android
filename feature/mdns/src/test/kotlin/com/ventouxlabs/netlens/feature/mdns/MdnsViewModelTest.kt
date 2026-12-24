@@ -1,5 +1,6 @@
 package com.ventouxlabs.netlens.feature.mdns
 
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
 import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +34,7 @@ class MdnsViewModelTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakeScanner = FakeMdnsScanner()
-        viewModel = MdnsViewModel(fakeScanner, FakeMdnsHistoryDao())
+        viewModel = MdnsViewModel(fakeScanner, FakeMdnsHistoryDao(), FakeLocalNetworkAccess())
     }
 
     @AfterEach
@@ -153,7 +154,7 @@ class MdnsViewModelTest {
 
             override fun stopDiscovery() {}
         }
-        val errorViewModel = MdnsViewModel(errorScanner, FakeMdnsHistoryDao())
+        val errorViewModel = MdnsViewModel(errorScanner, FakeMdnsHistoryDao(), FakeLocalNetworkAccess())
 
         errorViewModel.uiState.test {
             awaitItem() // initial state
@@ -187,7 +188,7 @@ class MdnsViewModelTest {
 
             override fun stopDiscovery() {}
         }
-        val retryViewModel = MdnsViewModel(retryScanner, FakeMdnsHistoryDao())
+        val retryViewModel = MdnsViewModel(retryScanner, FakeMdnsHistoryDao(), FakeLocalNetworkAccess())
 
         retryViewModel.startScan()
         // The catch block must clear isScanning, otherwise the guard blocks any retry.
