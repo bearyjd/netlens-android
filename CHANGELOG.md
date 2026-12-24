@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-24
+
 ### Added
 - **Wake-on-LAN targets show their broadcast address and port.** Both can be checked and changed when
   you add or edit a saved target. Before, a new target silently took the values in the Quick Send form
@@ -712,7 +714,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - AGP 8.7.3 NPE resolved by upgrading to Gradle 8.14 / AGP 8.9.0
 - Widget security vulnerabilities closed
 
-[Unreleased]: https://github.com/bearyjd/netlens-android/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/bearyjd/netlens-android/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.9.0
 [1.8.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.8.0
 [1.7.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.7.0
 [1.6.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.6.0
