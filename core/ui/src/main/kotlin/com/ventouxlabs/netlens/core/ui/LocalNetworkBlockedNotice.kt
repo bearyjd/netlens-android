@@ -19,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -29,6 +32,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
  *
  * [onRecheck] runs on every resume while the notice is shown: re-read the state there, so the notice
  * goes away when the user returns from Settings with access allowed.
+ *
+ * Announced politely: it can appear after a tap, while focus is still on the scan button.
  */
 @Composable
 fun LocalNetworkBlockedNotice(
@@ -42,7 +47,7 @@ fun LocalNetworkBlockedNotice(
             containerColor = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(
             modifier = Modifier.padding(12.dp),

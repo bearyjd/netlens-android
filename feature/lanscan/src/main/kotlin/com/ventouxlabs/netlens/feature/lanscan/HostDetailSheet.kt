@@ -326,7 +326,10 @@ internal fun HostDetailSheet(
                         modifier = Modifier.padding(vertical = 8.dp),
                     )
                 }
-            } else if (!state.isScanning && state.portResults.isEmpty() && state.error == null && !state.blockedByVpn) {
+            } else if (
+                !state.isScanning && state.portResults.isEmpty() && state.error == null &&
+                !state.blockedByVpn && !state.localNetworkBlocked && !state.canRetry
+            ) {
                 item {
                     Text(
                         text = stringResource(R.string.lanscan_port_scan_starting),

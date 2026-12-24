@@ -91,15 +91,17 @@ class DevicesViewModelTest {
         }
         userPreferences = UserPreferencesRepository(dataStore, fakeKeyValueStore)
         scheduler = RecordingWatchScheduler()
-        viewModel = DevicesViewModel(
-            knownDao, watchedDao, identity, userPreferences,
-            RecordingDeviceInventoryRepository(), scheduler, fakes.networkKeys,
-            UnconfinedTestDispatcher(),
-            transactions = com.ventouxlabs.netlens.core.data.testing.FakeTransactionRunner(),
-            localNetworkAccess = access,
-        )
+        viewModel = newViewModel()
         viewModelStore.put("devices", viewModel)
     }
+
+    private fun newViewModel() = DevicesViewModel(
+        knownDao, watchedDao, identity, userPreferences,
+        RecordingDeviceInventoryRepository(), scheduler, fakes.networkKeys,
+        UnconfinedTestDispatcher(),
+        transactions = com.ventouxlabs.netlens.core.data.testing.FakeTransactionRunner(),
+        localNetworkAccess = access,
+    )
 
     @AfterEach
     fun tearDown() {
@@ -410,6 +412,15 @@ class DevicesViewModelTest {
         assertEquals(R.string.devices_watch_local_network_blocked, viewModel.uiState.value.watchError)
         assertEquals(0, identity.probeCalls)
         assertNull(viewModel.uiState.value.watchConfirm)
+    }
+
+    @Test
+    fun `opening the screen while access is denied shows the blocked state`() = runTest {
+        access.denied = true
+
+        val opened = newViewModel().also { viewModelStore.put("devices-denied", it) }
+
+        assertTrue(opened.uiState.value.localNetworkDenied)
     }
 
     @Test
