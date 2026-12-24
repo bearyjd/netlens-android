@@ -164,4 +164,9 @@ class PingContentRenderTest {
     fun `an error renders`() {
         render(PingUiState(host = "nope.invalid", error = UiText.Dynamic("Unknown host")))
     }
+
+    @Test
+    fun `the blocked local network notice renders`() {
+        render(PingUiState(host = "192.168.1.1", localNetworkBlocked = true))
+    }
 }

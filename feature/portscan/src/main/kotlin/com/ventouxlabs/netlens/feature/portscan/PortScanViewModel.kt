@@ -15,6 +15,7 @@ import kotlinx.serialization.json.Json
 import com.ventouxlabs.netlens.core.data.dao.PortScanHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PortScanHistoryEntry
 import com.ventouxlabs.netlens.core.network.HostName
+import com.ventouxlabs.netlens.core.network.LocalTargetAccess
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.ui.UiText
 import com.ventouxlabs.netlens.core.scan.engine.PortScanner
@@ -27,6 +28,7 @@ class PortScanViewModel @Inject constructor(
     private val portScanHistoryDao: PortScanHistoryDao,
     private val savedState: SavedStateHandle,
     private val interceptionDetector: ProbeInterceptionDetector,
+    private val localTargets: LocalTargetAccess,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(PortScanUiState(host = savedState[KEY_HOST] ?: ""))
@@ -95,6 +97,11 @@ class PortScanViewModel @Inject constructor(
 
         scanJob = viewModelScope.launch {
             try {
+                // A blocked port times out like a filtered one, so every port would be listed as closed.
+                if (localTargets.isBlocked(host)) {
+                    _state.update { it.copy(isScanning = false, localNetworkBlocked = true) }
+                    return@launch
+                }
                 if (interceptionDetector.isIntercepted(host)) {
                     _state.update {
                         it.copy(isScanning = false, error = UiText.Resource(R.string.portscan_error_vpn_answering))
@@ -134,6 +141,11 @@ class PortScanViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** Re-reads access once the user is back from Settings. Only a new scan can bring the notice up. */
+    fun refreshLocalNetworkAccess() {
+        if (!localTargets.isDenied()) _state.update { it.copy(localNetworkBlocked = false) }
     }
 
     fun cancelScan() {

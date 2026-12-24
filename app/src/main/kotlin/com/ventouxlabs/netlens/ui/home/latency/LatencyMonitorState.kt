@@ -14,6 +14,8 @@ data class LatencyMonitorState(
     val error: UiText? = null,
     /** A VPN answers probes itself, so no latency is recorded. */
     val vpnAnswering: Boolean = false,
+    /** Not pinged: the host is on the local network, which Android blocks for this app. */
+    val localNetworkBlocked: Boolean = false,
 ) {
     companion object {
         const val DEFAULT_HOST = "1.1.1.1"

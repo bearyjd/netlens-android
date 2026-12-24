@@ -8,6 +8,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import java.io.IOException
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
+import com.ventouxlabs.netlens.core.network.testing.testLocalTargetAccess
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelStore
 import app.cash.turbine.test
@@ -50,6 +52,8 @@ class PingViewModelTest {
     private lateinit var fakePingHistoryDao: FakePingHistoryDao
     private lateinit var fakeServiceController: FakePingServiceController
     private val interception = FakeProbeInterceptionDetector()
+    private val localAccess = FakeLocalNetworkAccess()
+    private val localTargets = testLocalTargetAccess(localAccess, interception, NAMES)
 
     private class FakePingHistoryDao : PingHistoryDao {
         val inserted = mutableListOf<PingHistoryEntry>()
@@ -75,7 +79,9 @@ class PingViewModelTest {
         /** Whether a notification was posted while no service owned it, which would leave it stuck. */
         var updatedWhileStopped = false
         private var running = false
+        var startFailure: RuntimeException? = null
         override fun start(host: String) {
+            startFailure?.let { throw it }
             startCalled = true
             running = true
         }
@@ -100,7 +106,7 @@ class PingViewModelTest {
         fakePinger = FakePinger()
         fakePingHistoryDao = FakePingHistoryDao()
         fakeServiceController = FakePingServiceController()
-        viewModel = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception)
+        viewModel = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception, localTargets)
     }
 
     @AfterEach
@@ -171,7 +177,7 @@ class PingViewModelTest {
     @Test
     fun `reapplying a deep link during restoration preserves the opened target options`() = runTest {
         val savedState = SavedStateHandle()
-        val linked = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, savedState, interception)
+        val linked = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, savedState, interception, localTargets)
         linked.applyInitialHost("from-link.local")
         assertEquals("from-link.local", linked.state.value.host)
         assertTrue(linked.loadTarget(PingTargetOptions("saved.local", 16)))
@@ -179,7 +185,7 @@ class PingViewModelTest {
         linked.applyInitialHost("from-link.local")
         assertEquals(PingUiState(host = "saved.local", selectedCount = 16), linked.state.value)
 
-        val restored = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, savedState, interception)
+        val restored = PingViewModel(fakePinger, fakePingHistoryDao, fakeServiceController, savedState, interception, localTargets)
         restored.applyInitialHost("from-link.local")
         assertEquals(PingUiState(host = "saved.local", selectedCount = 16), restored.state.value)
         assertTrue(fakePingHistoryDao.inserted.isEmpty())
@@ -964,7 +970,7 @@ class PingViewModelTest {
                 fakePinger.results = oneReply
                 fakePinger.continuousResults = oneReply
                 val cleared = PingViewModel(
-                    fakePinger, fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception,
+                    fakePinger, fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception, localTargets,
                 )
                 val store = ViewModelStore().apply { put("ping", cleared) }
                 cleared.onModeChanged(mode)
@@ -1313,7 +1319,7 @@ class PingViewModelTest {
     // engine, whose host check is what crashed the app; neither host reaches a ping process.
     @Test
     fun `a host the engine refuses shows an error instead of crashing`() = runTest {
-        val real = PingViewModel(PingerImpl(), fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception)
+        val real = PingViewModel(PingerImpl(), fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception, localTargets)
 
         real.startPing("google com", 4)
         testScheduler.runCurrent()
@@ -1325,7 +1331,7 @@ class PingViewModelTest {
 
     @Test
     fun `a refused host in continuous mode never starts the foreground service`() = runTest {
-        val real = PingViewModel(PingerImpl(), fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception)
+        val real = PingViewModel(PingerImpl(), fakePingHistoryDao, fakeServiceController, SavedStateHandle(), interception, localTargets)
         real.onModeChanged(PingMode.CONTINUOUS)
 
         real.startPing("google com", 4)
@@ -1348,6 +1354,111 @@ class PingViewModelTest {
         assertEquals(listOf("192.168.1.1"), fakePinger.hosts)
         assertEquals("192.168.1.1", viewModel.state.value.host)
         assertEquals("192.168.1.1", fakePingHistoryDao.inserted.single().host)
+    }
+
+    @Test
+    fun `a local target is not pinged while Android blocks the local network`() = runTest {
+        localAccess.denied = true
+        PingMode.entries.forEach { mode ->
+            LOCAL_TARGETS.forEach { target ->
+                viewModel.onModeChanged(mode)
+                viewModel.startPing(target, 4)
+                testScheduler.advanceUntilIdle()
+
+                val state = viewModel.state.value
+                assertTrue(state.localNetworkBlocked, "$mode $target")
+                assertFalse(state.isPinging, "$mode $target")
+                assertTrue(state.results.isEmpty(), "$mode $target")
+                assertNull(state.error, "$mode $target")
+            }
+        }
+        assertTrue(fakePinger.hosts.isEmpty())
+        assertTrue(fakePingHistoryDao.inserted.isEmpty())
+        // Stopping a service that has not posted its notification makes Android end the app.
+        assertFalse(fakeServiceController.startCalled)
+    }
+
+    @Test
+    fun `public targets are pinged while blocked, and local ones while allowed`() = runTest {
+        fakePinger.results = listOf(PingResult(sequenceNumber = 1, latencyMs = 5f))
+        val public = listOf("8.8.8.8", "example.com")
+
+        localAccess.denied = true
+        public.forEach { viewModel.startPing(it, 1) }
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+        localAccess.denied = false
+        LOCAL_TARGETS.forEach { viewModel.startPing(it, 1) }
+
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+        assertEquals(public + LOCAL_TARGETS, fakePingHistoryDao.inserted.map { it.host })
+    }
+
+    @Test
+    fun `a continuous ping of a public target starts its service while blocked`() = runTest {
+        localAccess.denied = true
+        fakePinger.continuousResults = listOf(PingResult(sequenceNumber = 1, latencyMs = 5f))
+        viewModel.onModeChanged(PingMode.CONTINUOUS)
+
+        viewModel.startPing("8.8.8.8", 4)
+
+        assertTrue(fakeServiceController.startCalled)
+        assertEquals(listOf("8.8.8.8"), fakePingHistoryDao.inserted.map { it.host })
+    }
+
+    @Test
+    fun `a service that Android refuses after the lookup ends the run with an error`() = runTest {
+        localAccess.denied = true
+        fakeServiceController.startFailure = IllegalStateException("app is in background")
+        viewModel.onModeChanged(PingMode.CONTINUOUS)
+
+        viewModel.startPing("8.8.8.8", 4)
+
+        assertFalse(viewModel.state.value.isPinging)
+        assertEquals(UiText.Resource(R.string.ping_error_failed), viewModel.state.value.error)
+        assertTrue(fakePinger.hosts.isEmpty())
+    }
+
+    @Test
+    fun `stopping while the target is still being looked up starts nothing`() = runTest {
+        localAccess.denied = true
+        // The route question of the check waits, as a slow lookup would.
+        interception.gate = CompletableDeferred()
+        viewModel.onModeChanged(PingMode.CONTINUOUS)
+        viewModel.startPing("192.168.1.1", 4)
+        assertTrue(viewModel.state.value.isPinging)
+
+        viewModel.pausePing()
+        assertFalse(viewModel.state.value.isPaused)
+        viewModel.stopPing()
+        interception.gate?.complete(Unit)
+
+        assertFalse(viewModel.state.value.isPinging)
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+        assertTrue(fakePinger.hosts.isEmpty())
+        assertFalse(fakeServiceController.startCalled)
+    }
+
+    @Test
+    fun `the notice goes once access is back, and not before`() = runTest {
+        localAccess.denied = true
+        viewModel.startPing("192.168.1.1", 4)
+
+        viewModel.refreshLocalNetworkAccess()
+        assertTrue(viewModel.state.value.localNetworkBlocked)
+
+        localAccess.denied = false
+        viewModel.refreshLocalNetworkAccess()
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+    }
+
+    private companion object {
+        val NAMES = mapOf(
+            "nas.home" to "192.168.1.20",
+            "ula.home" to "fd00::20",
+            "linklocal.home" to "fe80::20",
+            "example.com" to "93.184.216.34",
+        )
+        val LOCAL_TARGETS = listOf("192.168.1.1", "nas.home", "ula.home", "linklocal.home")
     }
 }
 

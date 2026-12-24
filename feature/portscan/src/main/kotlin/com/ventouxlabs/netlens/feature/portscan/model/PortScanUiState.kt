@@ -10,4 +10,6 @@ data class PortScanUiState(
     val progress: Float = 0f,
     val openCount: Int = 0,
     val error: UiText? = null,
+    /** Nothing was scanned: the target is on the local network, which Android blocks for this app. */
+    val localNetworkBlocked: Boolean = false,
 )

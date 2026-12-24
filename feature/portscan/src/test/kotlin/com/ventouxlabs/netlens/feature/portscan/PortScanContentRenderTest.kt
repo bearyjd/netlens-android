@@ -94,4 +94,9 @@ class PortScanContentRenderTest {
     fun `an error renders`() {
         render(PortScanUiState(host = "nope.invalid", error = UiText.Dynamic("Unknown host")))
     }
+
+    @Test
+    fun `the blocked local network notice renders`() {
+        render(PortScanUiState(host = "192.168.1.10", localNetworkBlocked = true))
+    }
 }

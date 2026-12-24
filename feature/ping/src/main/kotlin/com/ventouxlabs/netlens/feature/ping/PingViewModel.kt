@@ -22,6 +22,7 @@ import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
 import com.ventouxlabs.netlens.core.data.preferences.PingTargetOptions
 import com.ventouxlabs.netlens.core.network.HostName
+import com.ventouxlabs.netlens.core.network.LocalTargetAccess
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.fakesPingReplies
 import com.ventouxlabs.netlens.core.ui.UiText
@@ -49,6 +50,7 @@ class PingViewModel @Inject constructor(
     private val serviceController: PingServiceController,
     private val savedStateHandle: SavedStateHandle,
     private val interceptionDetector: ProbeInterceptionDetector,
+    private val localTargets: LocalTargetAccess,
 ) : ViewModel() {
 
     // Restore an opened target together with the navigation argument it replaced.
@@ -64,6 +66,9 @@ class PingViewModel @Inject constructor(
     val state: StateFlow<PingUiState> = _state.asStateFlow()
 
     private var pingJob: Job? = null
+
+    /** Decides whether the target is out of reach, before the run and its service begin. */
+    private var accessJob: Job? = null
     private var elapsedJob: Job? = null
     private var watchdogJob: Job? = null
     private var recheckJob: Job? = null
@@ -152,6 +157,7 @@ class PingViewModel @Inject constructor(
         val host = HostName.removeTypingSpaces(typedHost)
         // The field shows what is pinged, which is also what History and a saved target record.
         if (host != typedHost) onHostChange(host)
+        accessJob?.cancel()
         pingJob?.cancel()
         elapsedJob?.cancel()
         watchdogJob?.cancel()
@@ -179,6 +185,7 @@ class PingViewModel @Inject constructor(
                 endedPausedTooLong = false,
                 vpnAnswering = false,
                 vpnAnsweredDuringRun = false,
+                localNetworkBlocked = false,
                 totalSent = 0,
                 totalReceived = 0,
                 elapsedMs = 0,
@@ -192,6 +199,28 @@ class PingViewModel @Inject constructor(
             return
         }
 
+        if (!localTargets.isDenied()) {
+            beginRun(currentSessionId, host, count, isContinuous)
+            return
+        }
+        // Also before the service starts, for the same reason. The name is looked up off this thread.
+        accessJob = viewModelScope.launch {
+            val blocked = localTargets.isBlocked(host)
+            if (currentSessionId != pingSessionId) return@launch
+            if (blocked) {
+                _state.update { it.copy(isPinging = false, localNetworkBlocked = true) }
+            } else {
+                beginRun(currentSessionId, host, count, isContinuous)
+            }
+        }
+    }
+
+    /** Re-reads access once the user is back from Settings. Only a new run can bring the notice up. */
+    fun refreshLocalNetworkAccess() {
+        if (!localTargets.isDenied()) _state.update { it.copy(localNetworkBlocked = false) }
+    }
+
+    private fun beginRun(currentSessionId: Int, host: String, count: Int, isContinuous: Boolean) {
         startTime = currentTimeMs()
         pausedTotalMs = 0
         val toggles = MutableStateFlow(0)
@@ -201,9 +230,15 @@ class PingViewModel @Inject constructor(
         fixedCount = if (isContinuous) 0 else count
 
         if (isContinuous) {
+            try {
+                serviceController.start(host)
+            } catch (_: IllegalStateException) {
+                // Android refuses the service when the app went to the background during the lookup.
+                _state.update { it.copy(isPinging = false, error = UiText.Resource(R.string.ping_error_failed)) }
+                return
+            }
             serviceActive = true
             startElapsedTimer()
-            serviceController.start(host)
         }
 
         val flow = if (isContinuous) {
@@ -307,6 +342,8 @@ class PingViewModel @Inject constructor(
     fun pausePing() {
         val current = _state.value
         if (!current.isPinging || current.isPaused || current.mode != PingMode.CONTINUOUS) return
+        // The run has not begun yet, so there is nothing to pause.
+        if (accessJob?.isActive == true) return
         watchdogJob?.cancel()
         pausedAt = currentTimeMs()
         _state.update {
@@ -457,6 +494,11 @@ class PingViewModel @Inject constructor(
     }
 
     fun stopPing() {
+        if (accessJob?.isActive == true) {
+            accessJob?.cancel()
+            // Nothing has begun, so no run will end and report it.
+            _state.update { it.copy(isPinging = false) }
+        }
         pingJob?.cancel()
         elapsedJob?.cancel()
         watchdogJob?.cancel()

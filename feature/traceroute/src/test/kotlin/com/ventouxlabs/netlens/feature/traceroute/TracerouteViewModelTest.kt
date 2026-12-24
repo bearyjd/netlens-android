@@ -23,9 +23,12 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import com.ventouxlabs.netlens.core.data.dao.TracerouteHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TracerouteHistoryEntry
+import com.ventouxlabs.netlens.core.network.LocalTargetAccess
 import com.ventouxlabs.netlens.core.network.ProbeInterceptionDetector
 import com.ventouxlabs.netlens.core.network.UNUSED_IPV4_HOSTS
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
+import com.ventouxlabs.netlens.core.network.testing.testLocalTargetAccess
 import kotlinx.coroutines.CompletableDeferred
 import com.ventouxlabs.netlens.feature.traceroute.engine.FakeTracer
 import com.ventouxlabs.netlens.feature.traceroute.engine.HopGeolocator
@@ -48,15 +51,18 @@ class TracerouteViewModelTest {
     private lateinit var detector: FakeProbeInterceptionDetector
     private lateinit var historyDao: FakeTracerouteHistoryDao
     private lateinit var geolocator: FakeHopGeolocator
+    private val localAccess = FakeLocalNetworkAccess()
+    private lateinit var localTargets: LocalTargetAccess
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakeTracer = FakeTracer()
+        localTargets = testLocalTargetAccess(localAccess, names = NAMES)
         detector = FakeProbeInterceptionDetector()
         historyDao = FakeTracerouteHistoryDao()
         geolocator = FakeHopGeolocator()
-        viewModel = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, SavedStateHandle())
+        viewModel = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, SavedStateHandle(), localTargets)
     }
 
     @AfterEach
@@ -125,13 +131,13 @@ class TracerouteViewModelTest {
     @Test
     fun `an opened target survives recreation with the same initial host`() = runTest {
         val savedState = SavedStateHandle()
-        val original = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState)
+        val original = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState, localTargets)
         original.applyInitialHost("handed.off")
         original.openTarget("router.local")
         original.applyInitialHost("handed.off")
         assertEquals("router.local", original.state.value.host)
 
-        val restored = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState)
+        val restored = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState, localTargets)
         restored.applyInitialHost("handed.off")
         assertEquals("router.local", restored.state.value.host)
 
@@ -169,11 +175,11 @@ class TracerouteViewModelTest {
     @Test
     fun `an edit made after opening a target survives recreation`() = runTest {
         val savedState = SavedStateHandle()
-        val original = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState)
+        val original = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState, localTargets)
         original.openTarget("router.local")
         original.onHostChange("router.lan")
 
-        val restored = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState)
+        val restored = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, savedState, localTargets)
         assertEquals("router.lan", restored.state.value.host)
     }
 
@@ -499,7 +505,7 @@ class TracerouteViewModelTest {
     fun `a ping that fails after Stop neither shows an error nor saves the run`() = runTest {
         // Queued, so that the trace's job exists by the time Stop is tapped.
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
-        val stopped = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, SavedStateHandle())
+        val stopped = TracerouteViewModel(fakeTracer, historyDao, geolocator, detector, SavedStateHandle(), localTargets)
         fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1"))
         fakeTracer.beforeCompletion = {
             stopped.stopTrace()
@@ -766,7 +772,7 @@ class TracerouteViewModelTest {
     @Test
     fun `a round replaced by a new trace adds nothing to it`() = runTest {
         val stubborn = StubbornDetector()
-        val vm = TracerouteViewModel(fakeTracer, historyDao, geolocator, stubborn, SavedStateHandle())
+        val vm = TracerouteViewModel(fakeTracer, historyDao, geolocator, stubborn, SavedStateHandle(), localTargets)
         fakeTracer.hops = listOf(routerHop, arrival)
         vm.startTrace("example.com")
         val release = CompletableDeferred<Unit>()
@@ -788,7 +794,7 @@ class TracerouteViewModelTest {
     @Test
     fun `a replaced round that sees a VPN does not discard the newer trace`() = runTest {
         val stubborn = StubbornDetector()
-        val vm = TracerouteViewModel(fakeTracer, historyDao, geolocator, stubborn, SavedStateHandle())
+        val vm = TracerouteViewModel(fakeTracer, historyDao, geolocator, stubborn, SavedStateHandle(), localTargets)
         fakeTracer.hops = listOf(routerHop, arrival)
         vm.startTrace("example.com")
         val release = CompletableDeferred<Unit>()
@@ -1165,6 +1171,88 @@ class TracerouteViewModelTest {
 
         assertEquals(2, text.lines().size, text)
         assertTrue(text.contains("[Paris 9 9.9.9.9 1.0 ms, Fr ance]"), text)
+    }
+
+    @Test
+    fun `a local target is not traced while Android blocks the local network`() = runTest {
+        localAccess.denied = true
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = null, isTimeout = true))
+
+        LOCAL_TARGETS.forEach { target ->
+            viewModel.startTrace(target)
+
+            val state = viewModel.state.value
+            assertTrue(state.localNetworkBlocked, target)
+            assertTrue(state.hops.isEmpty(), target)
+            assertFalse(state.isTracing || state.isBusy, target)
+            assertFalse(state.pingFailed, target)
+            assertNull(state.completedHost, target)
+        }
+        assertTrue(fakeTracer.tracedHosts.isEmpty())
+        assertTrue(historyDao.inserted.isEmpty())
+    }
+
+    @Test
+    fun `public targets are traced while blocked, and local ones while allowed`() = runTest {
+        fakeTracer.hops = listOf(TracerouteHop(hopNumber = 1, ip = "192.168.1.1", rttMs = listOf(1f)))
+        val public = listOf("8.8.8.8", "example.com")
+
+        localAccess.denied = true
+        public.forEach { viewModel.startTrace(it) }
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+        localAccess.denied = false
+        LOCAL_TARGETS.forEach { viewModel.startTrace(it) }
+
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+        assertEquals(public + LOCAL_TARGETS, historyDao.inserted.map { it.host })
+    }
+
+    @Test
+    fun `a round leaves out the private hops of a public route while blocked`() = runTest {
+        localAccess.denied = true
+        fakeTracer.hops = listOf(
+            TracerouteHop(hopNumber = 1, ip = "192.168.1.1"),
+            TracerouteHop(hopNumber = 2, ip = "8.8.8.8", rttMs = listOf(5f)),
+        )
+        fakeTracer.roundTrips["8.8.8.8"] = ArrayDeque(listOf(5f))
+        viewModel.startTrace("8.8.8.8")
+
+        viewModel.measureHops()
+
+        val state = viewModel.state.value
+        assertEquals(listOf("8.8.8.8"), fakeTracer.measuredAddresses)
+        assertEquals(setOf("192.168.1.1"), state.blockedHops)
+        assertNull(state.hops[0].stats)
+        assertEquals(1, state.hops[1].stats?.received)
+        assertFalse(state.localNetworkBlocked)
+
+        localAccess.denied = false
+        viewModel.measureHops()
+        assertTrue(viewModel.state.value.blockedHops.isEmpty())
+        assertEquals(1, viewModel.state.value.hops[0].stats?.sent)
+    }
+
+    @Test
+    fun `the notice goes once access is back, and not before`() = runTest {
+        localAccess.denied = true
+        viewModel.startTrace("192.168.1.1")
+
+        viewModel.refreshLocalNetworkAccess()
+        assertTrue(viewModel.state.value.localNetworkBlocked)
+
+        localAccess.denied = false
+        viewModel.refreshLocalNetworkAccess()
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+    }
+
+    private companion object {
+        val NAMES = mapOf(
+            "nas.home" to "192.168.1.20",
+            "ula.home" to "fd00::20",
+            "linklocal.home" to "fe80::20",
+            "example.com" to "93.184.216.34",
+        )
+        val LOCAL_TARGETS = listOf("192.168.1.1", "nas.home", "ula.home", "linklocal.home")
     }
 }
 

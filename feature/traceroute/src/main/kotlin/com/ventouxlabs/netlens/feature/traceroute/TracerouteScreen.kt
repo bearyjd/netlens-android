@@ -62,6 +62,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.HostSuggestionChips
 import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.ResultActions
@@ -182,6 +183,7 @@ fun TracerouteScreen(
             onMeasure = viewModel::measureHops,
             onNavigateToTool = onNavigateToTool,
             suggestions = suggestionSources,
+            onRecheckLocalNetwork = viewModel::refreshLocalNetworkAccess,
             modifier = Modifier.padding(innerPadding),
         )
     }
@@ -199,6 +201,7 @@ internal fun TracerouteContent(
     modifier: Modifier = Modifier,
     onMeasure: () -> Unit = {},
     suggestions: HostSuggestionSources = HostSuggestionSources(),
+    onRecheckLocalNetwork: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val maxRtt = state.hops.maxOfOrNull { it.rttMs.firstOrNull() ?: 0f } ?: 1f
@@ -214,6 +217,12 @@ internal fun TracerouteContent(
             .fillMaxSize()
             .padding(16.dp),
     ) {
+        // First, so that the form cannot push it off a small screen.
+        if (state.localNetworkBlocked) {
+            LocalNetworkBlockedNotice(onRecheck = onRecheckLocalNetwork)
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -370,7 +379,13 @@ internal fun TracerouteContent(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             items(state.hops, key = { it.hopNumber }) { hop ->
-                HopRow(hop = hop, maxRtt = maxRtt, measured = state.rounds > 0, onNavigateToTool = onNavigateToTool)
+                HopRow(
+                    hop = hop,
+                    maxRtt = maxRtt,
+                    measured = state.rounds > 0,
+                    blockedHops = state.blockedHops,
+                    onNavigateToTool = onNavigateToTool,
+                )
             }
         }
     }
@@ -382,6 +397,7 @@ private fun HopRow(
     hop: TracerouteHop,
     maxRtt: Float,
     measured: Boolean,
+    blockedHops: Set<String>,
     onNavigateToTool: (String, String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -442,7 +458,7 @@ private fun HopRow(
                                 )
                             }
                             hop.stats?.let { stats -> HopStatsText(stats) }
-                            if (measured && hop.ip != null && !isPingable(hop.ip)) NotMeasuredText()
+                            if (measured && hop.ip != null) NotMeasuredText(hop.ip, blockedHops)
                             hop.location?.let { loc -> HopLocationRow(loc) }
                         }
 
@@ -469,7 +485,7 @@ private fun HopRow(
                 }
 
                 // Outside the branch above: a hop that timed out in the trace can answer in a round.
-                hop.laterAddresses.forEach { later -> LaterAddressBlock(later) }
+                hop.laterAddresses.forEach { later -> LaterAddressBlock(later, blockedHops) }
 
                 if (hop.anomalies.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(4.dp))
@@ -504,7 +520,7 @@ private fun HopRow(
 }
 
 @Composable
-private fun LaterAddressBlock(later: LaterAddress) {
+private fun LaterAddressBlock(later: LaterAddress, blockedHops: Set<String>) {
     Column(modifier = Modifier.padding(start = 40.dp, top = 6.dp)) {
         Text(
             text = stringResource(R.string.traceroute_hop_later_address),
@@ -518,15 +534,20 @@ private fun LaterAddressBlock(later: LaterAddress) {
             ),
         )
         later.stats?.let { HopStatsText(it) }
-        if (!isPingable(later.ip)) NotMeasuredText()
+        NotMeasuredText(later.ip, blockedHops)
         later.location?.let { HopLocationRow(it) }
     }
 }
 
 @Composable
-private fun NotMeasuredText() {
+private fun NotMeasuredText(ip: String, blockedHops: Set<String>) {
+    val reason = when {
+        !isPingable(ip) -> R.string.traceroute_hop_not_measured
+        ip in blockedHops -> R.string.traceroute_hop_not_measured_blocked
+        else -> return
+    }
     Text(
-        text = stringResource(R.string.traceroute_hop_not_measured),
+        text = stringResource(reason),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

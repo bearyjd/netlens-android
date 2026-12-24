@@ -1,6 +1,8 @@
 package com.ventouxlabs.netlens.feature.portscan
 
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.network.testing.FakeLocalNetworkAccess
+import com.ventouxlabs.netlens.core.network.testing.testLocalTargetAccess
 import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import app.cash.turbine.TurbineTestContext
@@ -48,18 +50,20 @@ class PortScanViewModelTest {
 
     private lateinit var savedState: SavedStateHandle
     private val interception = FakeProbeInterceptionDetector()
+    private val localAccess = FakeLocalNetworkAccess()
+    private val localTargets = testLocalTargetAccess(localAccess, interception, NAMES)
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         fakePortScanner = FakePortScanner()
         savedState = SavedStateHandle()
-        viewModel = PortScanViewModel(fakePortScanner, fakePortScanHistoryDao, savedState, interception)
+        viewModel = PortScanViewModel(fakePortScanner, fakePortScanHistoryDao, savedState, interception, localTargets)
     }
 
     /** A fresh ViewModel over the same saved state — what survives process death sees. */
     private fun restoredViewModel() =
-        PortScanViewModel(fakePortScanner, fakePortScanHistoryDao, SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) }), interception)
+        PortScanViewModel(fakePortScanner, fakePortScanHistoryDao, SavedStateHandle(savedState.keys().associateWith { savedState.get<Any?>(it) }), interception, localTargets)
 
     @AfterEach
     fun tearDown() {
@@ -141,7 +145,7 @@ class PortScanViewModelTest {
                 awaitCancellation()
             }
         }
-        val vm = PortScanViewModel(hangingScanner, fakePortScanHistoryDao, SavedStateHandle(), interception)
+        val vm = PortScanViewModel(hangingScanner, fakePortScanHistoryDao, SavedStateHandle(), interception, localTargets)
 
         vm.state.test {
             awaitItem() // initial state
@@ -325,6 +329,60 @@ class PortScanViewModelTest {
 
         assertEquals("192.168.1.1", viewModel.state.value.host)
         assertEquals(listOf("192.168.1.1"), recordedHistory.map { it.host })
+    }
+
+    @Test
+    fun `a local target is not scanned while Android blocks the local network`() = runTest {
+        localAccess.denied = true
+        fakePortScanner.results = listOf(PortResult(port = 80, serviceName = "HTTP", isOpen = false, latencyMs = 0))
+
+        (LOCAL_TARGETS + listOf("fe80::1", "fd00::1")).forEach { target ->
+            viewModel.scan(target, listOf(80))
+
+            val state = viewModel.state.value
+            assertTrue(state.localNetworkBlocked, target)
+            assertTrue(state.results.isEmpty(), target)
+            assertFalse(state.isScanning, target)
+            assertNull(state.error, target)
+        }
+        assertTrue(recordedHistory.isEmpty())
+    }
+
+    @Test
+    fun `public targets are scanned while blocked, and local ones while allowed`() = runTest {
+        fakePortScanner.results = listOf(PortResult(port = 80, serviceName = "HTTP", isOpen = true, latencyMs = 5))
+
+        localAccess.denied = true
+        listOf("8.8.8.8", "example.com").forEach { viewModel.scan(it, listOf(80)) }
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+        localAccess.denied = false
+        LOCAL_TARGETS.forEach { viewModel.scan(it, listOf(80)) }
+
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+        assertEquals(listOf("8.8.8.8", "example.com") + LOCAL_TARGETS, recordedHistory.map { it.host })
+    }
+
+    @Test
+    fun `the notice goes once access is back, and not before`() = runTest {
+        localAccess.denied = true
+        viewModel.scan("192.168.1.1", listOf(80))
+
+        viewModel.refreshLocalNetworkAccess()
+        assertTrue(viewModel.state.value.localNetworkBlocked)
+
+        localAccess.denied = false
+        viewModel.refreshLocalNetworkAccess()
+        assertFalse(viewModel.state.value.localNetworkBlocked)
+    }
+
+    private companion object {
+        val NAMES = mapOf(
+            "nas.home" to "192.168.1.20",
+            "ula.home" to "fd00::20",
+            "linklocal.home" to "fe80::20",
+            "example.com" to "93.184.216.34",
+        )
+        val LOCAL_TARGETS = listOf("192.168.1.1", "nas.home", "ula.home", "linklocal.home")
     }
 }
 

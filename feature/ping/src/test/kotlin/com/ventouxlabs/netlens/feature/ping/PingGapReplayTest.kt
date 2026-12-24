@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import com.ventouxlabs.netlens.core.data.dao.PingHistoryDao
 import com.ventouxlabs.netlens.core.data.model.PingHistoryEntry
 import com.ventouxlabs.netlens.core.network.testing.FakeProbeInterceptionDetector
+import com.ventouxlabs.netlens.core.network.testing.testLocalTargetAccess
 import com.ventouxlabs.netlens.feature.ping.engine.FakePinger
 import com.ventouxlabs.netlens.feature.ping.model.PingMode
 import com.ventouxlabs.netlens.feature.ping.model.PingPause
@@ -71,7 +72,7 @@ class PingGapReplayTest {
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         pinger.continuousRuns = { Channel<PingResult>(Channel.UNLIMITED).also { processes.add(it) }.consumeAsFlow() }
-        viewModel = PingViewModel(pinger, history, service, SavedStateHandle(), interception)
+        viewModel = PingViewModel(pinger, history, service, SavedStateHandle(), interception, testLocalTargetAccess())
         viewModel.currentTimeMs = { now }
         viewModel.onModeChanged(PingMode.CONTINUOUS)
     }
@@ -342,7 +343,7 @@ class PingGapReplayTest {
 
     @Test
     fun `the default clock is monotonic, not the wall clock`() = runTest {
-        val fresh = PingViewModel(pinger, history, service, SavedStateHandle(), interception)
+        val fresh = PingViewModel(pinger, history, service, SavedStateHandle(), interception, testLocalTargetAccess())
 
         // nanoTime has an arbitrary origin, far from the epoch the wall clock counts from.
         assertTrue(kotlin.math.abs(fresh.currentTimeMs() - System.currentTimeMillis()) > 86_400_000L)

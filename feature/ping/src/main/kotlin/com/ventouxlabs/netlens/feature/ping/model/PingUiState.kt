@@ -25,4 +25,6 @@ data class PingUiState(
     val vpnAnswering: Boolean = false,
     /** [vpnAnswering] held at some point of this run, so its replies stay suspect and it is not saved. */
     val vpnAnsweredDuringRun: Boolean = false,
+    /** Nothing was sent: the target is on the local network, which Android blocks for this app. */
+    val localNetworkBlocked: Boolean = false,
 )

@@ -73,6 +73,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.HostSuggestionChips
 import com.ventouxlabs.netlens.core.ui.HostSuggestionSources
 import com.ventouxlabs.netlens.core.ui.ResultActions
@@ -200,6 +201,7 @@ fun PingScreen(
             onStopPing = viewModel::stopPing,
             onPausePing = viewModel::pausePing,
             onResumePing = viewModel::resumePing,
+            onRecheckLocalNetwork = viewModel::refreshLocalNetworkAccess,
             suggestions = suggestionSources,
             onCopyResults = {
                 ResultExporter.copyToClipboard(context, "Ping", viewModel.buildExportText(exportVpnWarning, pausedTooLongNote))
@@ -225,6 +227,7 @@ internal fun PingContent(
     onCopyResults: () -> Unit,
     modifier: Modifier = Modifier,
     suggestions: HostSuggestionSources = HostSuggestionSources(),
+    onRecheckLocalNetwork: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val countOptions = listOf(4, 8, 16)
@@ -253,6 +256,12 @@ internal fun PingContent(
             .fillMaxSize()
             .padding(16.dp),
     ) {
+        // First, so that the form cannot push it off a small screen.
+        if (state.localNetworkBlocked) {
+            LocalNetworkBlockedNotice(onRecheck = onRecheckLocalNetwork)
+            Spacer(modifier = Modifier.height(12.dp))
+        }
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,

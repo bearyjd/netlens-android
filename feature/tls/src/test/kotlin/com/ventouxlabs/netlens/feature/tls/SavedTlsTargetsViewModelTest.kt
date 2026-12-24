@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import com.ventouxlabs.netlens.core.network.testing.testLocalTargetAccess
 import com.ventouxlabs.netlens.core.data.preferences.TlsTargetOptions
 import com.ventouxlabs.netlens.core.data.dao.TlsHistoryDao
 import com.ventouxlabs.netlens.core.data.model.TlsHistoryEntry
@@ -128,7 +129,7 @@ class SavedTlsTargetsViewModelTest {
         val saved = SavedTlsTargetsViewModel(repository, SavedStateHandle())
         val inspector = FakeTlsInspector()
         inspector.result = TlsInspectResult("a.example", 443, "TLSv1.3", "cipher", emptyList(), namesHost = true)
-        val viewModel = TlsViewModel(inspector, NoHistory)
+        val viewModel = TlsViewModel(inspector, NoHistory, testLocalTargetAccess())
         try {
             saved.refresh()
             saved.state.first { it.targets != null }

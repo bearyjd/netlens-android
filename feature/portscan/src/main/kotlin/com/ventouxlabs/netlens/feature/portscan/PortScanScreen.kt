@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import com.ventouxlabs.netlens.core.billing.LocalProStatus
 import com.ventouxlabs.netlens.core.network.HostName
 import com.ventouxlabs.netlens.core.network.export.ResultExporter
+import com.ventouxlabs.netlens.core.ui.LocalNetworkBlockedNotice
 import com.ventouxlabs.netlens.core.ui.LocalStatusColors
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.core.ui.StatusColors
@@ -120,6 +121,7 @@ fun PortScanScreen(
             onScan = { host, ports -> viewModel.scan(host, ports) },
             onCancel = viewModel::cancelScan,
             onNavigateToTool = onNavigateToTool,
+            onRecheckLocalNetwork = viewModel::refreshLocalNetworkAccess,
             onOpenService = { launch ->
                 if (!ServiceIntentLauncher.launch(context, launch)) {
                     Toast.makeText(
@@ -149,6 +151,7 @@ internal fun PortScanContent(
     onNavigateToTool: (String, String) -> Unit,
     onOpenService: (ServiceLaunch) -> Unit,
     modifier: Modifier = Modifier,
+    onRecheckLocalNetwork: () -> Unit = {},
 ) {
     // The host lives in the ViewModel, not in a local `rememberSaveable`: arriving from another
     // tool ("scan this host") prefills it through the ViewModel, and a local copy would silently
@@ -162,6 +165,12 @@ internal fun PortScanContent(
             .padding(horizontal = 16.dp),
     ) {
         Spacer(modifier = Modifier.height(8.dp))
+
+        // First, so that the form cannot push it off a small screen.
+        if (state.localNetworkBlocked) {
+            LocalNetworkBlockedNotice(onRecheck = onRecheckLocalNetwork)
+            Spacer(modifier = Modifier.height(12.dp))
+        }
 
         OutlinedTextField(
             value = host,

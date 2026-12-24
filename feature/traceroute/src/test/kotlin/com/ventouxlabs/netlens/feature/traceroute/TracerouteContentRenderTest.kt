@@ -126,4 +126,22 @@ class TracerouteContentRenderTest {
             ),
         )
     }
+
+    @Test
+    fun `the blocked local network notice renders`() {
+        render(TracerouteUiState(host = "192.168.1.1", localNetworkBlocked = true))
+    }
+
+    @Test
+    fun `a round with a blocked hop renders`() {
+        render(
+            TracerouteUiState(
+                host = "example.com",
+                completedHost = "example.com",
+                hops = listOf(hop(1, "192.168.1.1", emptyList()), hop(2, "93.184.216.34", listOf(24.5f))),
+                rounds = 1,
+                blockedHops = setOf("192.168.1.1"),
+            ),
+        )
+    }
 }
