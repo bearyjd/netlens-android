@@ -123,6 +123,7 @@ internal fun MonitorContent(
             endpoint = state.selectedEndpoint,
             checks = state.checks,
             isChecking = state.isChecking,
+            exportActions = { MonitorExportActions(state) },
             onBack = onDeselectEndpoint,
             onCheckNow = { onCheckNow(state.selectedEndpoint) },
             modifier = modifier,
@@ -133,6 +134,7 @@ internal fun MonitorContent(
             topBar = {
                 TopAppBar(
                     title = { Text(stringResource(R.string.monitor_title)) },
+                    actions = { MonitorExportActions(state) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(
@@ -396,6 +398,7 @@ private fun EndpointDetailView(
     endpoint: MonitoredEndpoint,
     checks: List<EndpointCheck>,
     isChecking: Boolean,
+    exportActions: @Composable () -> Unit,
     onBack: () -> Unit,
     onCheckNow: () -> Unit,
     modifier: Modifier = Modifier,
@@ -429,6 +432,7 @@ private fun EndpointDetailView(
                     }
                 },
                 actions = {
+                    exportActions()
                     if (isChecking) {
                         CircularProgressIndicator(modifier = Modifier.padding(end = 12.dp).size(24.dp))
                     } else {

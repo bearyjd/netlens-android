@@ -17,4 +17,7 @@
     <string name="posture_vpn_label_full">Protected</string>
     <string name="posture_vpn_label_split">Split Tunnel</string>
     <string name="posture_vpn_label_none">No VPN</string>
+    <string name="posture_cd_copy">Copy score</string>
+    <string name="posture_cd_share">Share score</string>
+    <string name="posture_export_grade">Grade %1$s (%2$s)</string>
 </resources>

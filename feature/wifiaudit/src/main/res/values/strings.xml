@@ -75,4 +75,9 @@
     <string name="wifiaudit_link_speed_low_title">Low Link Speed (%1$d Mbps)</string>
     <string name="wifiaudit_link_speed_low_description">The negotiated link speed is very low, which may indicate an old access point or heavy interference.</string>
     <string name="wifiaudit_link_speed_low_guidance">Check for sources of interference. Consider upgrading to a newer router.</string>
+    <string name="wifiaudit_cd_copy">Copy findings</string>
+    <string name="wifiaudit_cd_share">Share findings</string>
+    <string name="wifiaudit_export_network">Network: %1$s</string>
+    <string name="wifiaudit_export_unnamed">no name</string>
+    <string name="wifiaudit_export_dismissed">Dismissed and left out: %1$s</string>
 </resources>

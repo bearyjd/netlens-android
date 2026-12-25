@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **IP Info shows your public IPv6 address** next to the IPv4 one, when your network has both. It asks
   IPinfo's IPv6 server, `v6.ipinfo.io`, for it. On a network where only IPv6 works, IP Info now shows
   that address instead of an error.
+- **Copy and share in Security Posture, Wi-Fi Audit and Endpoint Monitor.** Sharing is part of Pro, as in
+  the other tools. Endpoint Monitor leaves out user names, passwords and everything after `?` in an
+  address, because those can hold a secret. Wi-Fi Audit says how many findings you dismissed.
 
 ### Fixed
 - **IP Info** no longer shows the address of the network you were on before, for up to an hour after
