@@ -66,6 +66,17 @@ Lookups use the current DNS resolver setting: an IP address, or an `https://` ad
 for DNS over HTTPS. Saved queries survive automatic
 History cleanup and **Clear All**.
 
+### New in v1.10.0
+
+- **DNS over HTTPS:** set an `https://` address under Settings → DNS resolver, and DNS Lookup asks only
+  that server.
+- **IPv6** addresses work in Ping, the latency monitor, Traceroute, Port Scanner and TLS Inspector. Ping
+  and Traceroute let you choose IPv4 or IPv6 for a name, and IP Info shows your public IPv6 address.
+- **Copy and share (Pro)** in Security Posture, Wi-Fi Audit and Endpoint Monitor.
+
+See the [changelog](CHANGELOG.md) for the full list. IPv6 has not been tried over a public IPv6
+connection yet.
+
 ### New in v1.9.0
 
 - **Android 17:** if Nearby devices is turned off for NetLens in Android settings, Android blocks it from

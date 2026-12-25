@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-25
+
 ### Added
 - **DNS Lookup over HTTPS.** Settings → DNS resolver now also takes the `https://` address of a DNS over
   HTTPS server. Lookups then go to that server only, and a failed one is not repeated over plain DNS.
@@ -735,7 +737,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - AGP 8.7.3 NPE resolved by upgrading to Gradle 8.14 / AGP 8.9.0
 - Widget security vulnerabilities closed
 
-[Unreleased]: https://github.com/bearyjd/netlens-android/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/bearyjd/netlens-android/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.10.0
 [1.9.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.9.0
 [1.8.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.8.0
 [1.7.0]: https://github.com/bearyjd/netlens-android/releases/tag/v1.7.0
