@@ -3,6 +3,8 @@ package com.ventouxlabs.netlens.feature.ipinfo
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +16,7 @@ import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.feature.ipinfo.data.IpInfoRepository
 import com.ventouxlabs.netlens.feature.ipinfo.data.ReputationClient
 import com.ventouxlabs.netlens.feature.ipinfo.model.IpInfoUiState
+import com.ventouxlabs.netlens.feature.ipinfo.model.Ipv6Status
 import javax.inject.Inject
 import com.ventouxlabs.netlens.core.network.DisplayText
 import com.ventouxlabs.netlens.feature.ipinfo.model.IpInfoResponse
@@ -29,6 +32,8 @@ class IpInfoViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow<IpInfoUiState>(IpInfoUiState.Loading)
     val uiState: StateFlow<IpInfoUiState> = _uiState.asStateFlow()
+
+    private var refreshJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -54,6 +59,7 @@ class IpInfoViewModel @Inject constructor(
         val d = current.data
         val sb = StringBuilder()
         sb.appendLine("IP Info for ${d.ip}:")
+        (current.ipv6 as? Ipv6Status.Found)?.let { sb.appendLine("IPv6: ${it.ip}") }
         sb.appendLine("Hostname: ${d.hostname}")
         sb.appendLine("Org: ${d.orgName}")
         sb.appendLine("AS: ${d.asNumber}")
@@ -65,32 +71,54 @@ class IpInfoViewModel @Inject constructor(
     }
 
     fun refresh() {
-        viewModelScope.launch {
+        // A slow answer from an earlier refresh must not end up next to a newer one.
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _uiState.value = IpInfoUiState.Loading
+            val ipv6Lookup = async { repository.fetchIpv6Info() }
             repository.fetchIpInfo()
                 .onSuccess { response ->
-                    // Flattened before any use: screen, copy, share, History and the next lookup.
-                    val data = response.flattened()
-                    _uiState.value = IpInfoUiState.Success(data)
-                    ipInfoHistoryDao.insert(
-                        IpInfoHistoryEntry(
-                            ip = data.ip,
-                            isp = data.orgName.ifBlank { null },
-                            org = data.org.ifBlank { null },
-                            countryCode = data.country.ifBlank { null },
-                            city = data.city.ifBlank { null },
-                            isVpn = false,
-                        ),
-                    )
-                    fetchReputation(data.ip)
+                    // Not held back for IPv6, which can take until the timeout on a broken network.
+                    val data = show(response, Ipv6Status.Checking)
+                    launch { recordAndRate(data) }
+                    val ipv6 = ipv6Lookup.await().getOrNull()
+                    val status = if (ipv6 == null) Ipv6Status.NotFound else Ipv6Status.Found(clean(ipv6.ip))
+                    val state = _uiState.value
+                    if (state is IpInfoUiState.Success) _uiState.value = state.copy(ipv6 = status)
                 }
                 .onFailure { error ->
-                    _uiState.value = IpInfoUiState.Error(
-                        // A parse failure quotes the response body.
-                        DisplayText.flatten(error.localizedMessage) ?: "Unknown error",
-                    )
+                    val ipv6 = ipv6Lookup.await().getOrNull()
+                    if (ipv6 != null) {
+                        recordAndRate(show(ipv6, ipv6 = null))
+                    } else {
+                        _uiState.value = IpInfoUiState.Error(
+                            // A parse failure quotes the response body.
+                            DisplayText.flatten(error.localizedMessage) ?: "Unknown error",
+                        )
+                    }
                 }
         }
+    }
+
+    private fun show(response: IpInfoResponse, ipv6: Ipv6Status?): IpInfoResponse {
+        // Flattened before any use: screen, copy, share, History and the next lookup.
+        val data = response.flattened()
+        _uiState.value = IpInfoUiState.Success(data, ipv6)
+        return data
+    }
+
+    private suspend fun recordAndRate(data: IpInfoResponse) {
+        ipInfoHistoryDao.insert(
+            IpInfoHistoryEntry(
+                ip = data.ip,
+                isp = data.orgName.ifBlank { null },
+                org = data.org.ifBlank { null },
+                countryCode = data.country.ifBlank { null },
+                city = data.city.ifBlank { null },
+                isVpn = false,
+            ),
+        )
+        fetchReputation(data.ip)
     }
 
     fun saveApiKey(key: String) {

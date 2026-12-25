@@ -25,6 +25,8 @@ import com.ventouxlabs.netlens.feature.ipinfo.data.FakeIpInfoRepository
 import com.ventouxlabs.netlens.feature.ipinfo.data.ReputationClient
 import com.ventouxlabs.netlens.feature.ipinfo.model.IpInfoResponse
 import com.ventouxlabs.netlens.feature.ipinfo.model.IpInfoUiState
+import com.ventouxlabs.netlens.feature.ipinfo.model.Ipv6Status
+import kotlinx.coroutines.CompletableDeferred
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class IpInfoViewModelTest {
@@ -59,6 +61,10 @@ class IpInfoViewModelTest {
         postal = "94107",
         timezone = "America/Los_Angeles",
     )
+
+    private fun loaded(data: IpInfoResponse) = IpInfoUiState.Success(data, Ipv6Status.NotFound)
+
+    private val testIpv6Data = testIpData.copy(ip = "2001:db8::7", hostname = "six.example.com")
 
     @BeforeEach
     fun setUp() {
@@ -121,7 +127,7 @@ class IpInfoViewModelTest {
         viewModel.uiState.test {
             assertEquals(IpInfoUiState.ConsentRequired, awaitItem())
             viewModel.grantConsent()
-            assertEquals(IpInfoUiState.Success(testIpData), awaitItem())
+            assertEquals(loaded(testIpData), expectMostRecentItem())
         }
     }
 
@@ -132,7 +138,7 @@ class IpInfoViewModelTest {
         viewModel = IpInfoViewModel(fakeRepository, reputationClient, fakeIpInfoHistoryDao, userPreferencesRepository)
 
         viewModel.uiState.test {
-            assertEquals(IpInfoUiState.Success(testIpData), awaitItem())
+            assertEquals(loaded(testIpData), expectMostRecentItem())
         }
     }
 
@@ -146,7 +152,7 @@ class IpInfoViewModelTest {
         viewModel.uiState.test {
             assertEquals(IpInfoUiState.Loading, awaitItem())
             fakeRepository.resume()
-            assertEquals(IpInfoUiState.Success(testIpData), awaitItem())
+            assertEquals(loaded(testIpData), expectMostRecentItem())
         }
     }
 
@@ -173,7 +179,7 @@ class IpInfoViewModelTest {
         viewModel.uiState.test {
             awaitItem() // current state from init
             viewModel.refresh()
-            assertEquals(IpInfoUiState.Success(updatedData), awaitItem())
+            assertEquals(loaded(updatedData), expectMostRecentItem())
         }
     }
 
@@ -188,7 +194,7 @@ class IpInfoViewModelTest {
         viewModel.uiState.test {
             awaitItem() // current Success state from init
             viewModel.refresh()
-            assertEquals(IpInfoUiState.Error("Timeout"), awaitItem())
+            assertEquals(IpInfoUiState.Error("Timeout"), expectMostRecentItem())
         }
     }
 
@@ -203,7 +209,7 @@ class IpInfoViewModelTest {
         viewModel.uiState.test {
             awaitItem() // current Success state from init
             viewModel.refresh()
-            assertEquals(IpInfoUiState.Error("Unknown error"), awaitItem())
+            assertEquals(IpInfoUiState.Error("Unknown error"), expectMostRecentItem())
         }
     }
 
@@ -218,9 +224,53 @@ class IpInfoViewModelTest {
         viewModel.uiState.test {
             awaitItem() // current Error state from init
             viewModel.refresh()
-            assertEquals(IpInfoUiState.Success(testIpData), awaitItem())
+            assertEquals(loaded(testIpData), expectMostRecentItem())
         }
     }
+
+    private fun consentedViewModel(): IpInfoViewModel =
+        IpInfoViewModel(fakeRepository, reputationClient, fakeIpInfoHistoryDao, userPreferencesRepository)
+            .also { it.grantConsent() }
+
+    @Test
+    fun `the IPv4 result does not wait for a slow IPv6 lookup`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        fakeRepository.ipv6Gate = gate
+        fakeRepository.result = Result.success(testIpData)
+        fakeRepository.ipv6Result = Result.success(testIpv6Data)
+
+        viewModel = consentedViewModel()
+
+        assertEquals(IpInfoUiState.Success(testIpData, Ipv6Status.Checking), viewModel.uiState.value)
+        gate.complete(Unit)
+        assertEquals(IpInfoUiState.Success(testIpData, Ipv6Status.Found("2001:db8::7")), viewModel.uiState.value)
+        assertEquals(1, viewModel.buildExportText().lines().count { it == "IPv6: 2001:db8::7" })
+    }
+
+    @Test
+    fun `the IPv6 result is shown when only IPv6 works`() = runTest {
+        fakeRepository.result = Result.failure(RuntimeException("no IPv4"))
+        fakeRepository.ipv6Result = Result.success(testIpv6Data)
+
+        viewModel = consentedViewModel()
+
+        assertEquals(IpInfoUiState.Success(testIpv6Data, ipv6 = null), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `an answer from an earlier refresh does not reach the next result`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        fakeRepository.ipv6Gate = gate
+        fakeRepository.result = Result.success(testIpData)
+        fakeRepository.ipv6Result = Result.success(testIpv6Data)
+        viewModel = consentedViewModel()
+
+        fakeRepository.ipv6Gate = null
+        fakeRepository.ipv6Result = Result.failure(RuntimeException("no IPv6 here"))
+        viewModel.refresh()
+        fakeRepository.ipv6Result = Result.success(testIpv6Data)
+        gate.complete(Unit)
+
+        assertEquals(loaded(testIpData), viewModel.uiState.value)
+    }
 }
-
-

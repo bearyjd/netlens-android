@@ -16,6 +16,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
   not supported, because they only work together with a network interface.
 - **Ping and Traceroute can use a name's IPv4 or IPv6 address.** Automatic uses IPv4 when the name has
   an IPv4 address, as before, and now reaches names that only have IPv6.
+- **IP Info shows your public IPv6 address** next to the IPv4 one, when your network has both. It asks
+  IPinfo's IPv6 server, `v6.ipinfo.io`, for it. On a network where only IPv6 works, IP Info now shows
+  that address instead of an error.
+
+### Fixed
+- **IP Info** no longer shows the address of the network you were on before, for up to an hour after
+  switching. When IPinfo refuses a lookup, for example after too many, it says so instead of showing
+  an empty result.
 
 ## [1.9.0] - 2026-12-24
 

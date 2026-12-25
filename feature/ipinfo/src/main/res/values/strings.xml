@@ -7,6 +7,10 @@
     <string name="ipinfo_button_retry">Retry</string>
     <string name="ipinfo_label_public_ip">Public IP</string>
     <string name="ipinfo_cd_copy_ip">Copy IP address</string>
+    <string name="ipinfo_label_ipv6">IPv6</string>
+    <string name="ipinfo_ipv6_checking">Checking…</string>
+    <string name="ipinfo_ipv6_not_found">No address found</string>
+    <string name="ipinfo_cd_copy_ipv6">Copy IPv6 address</string>
     <string name="ipinfo_section_network">Network</string>
     <string name="ipinfo_label_organization">Organization</string>
     <string name="ipinfo_label_as_number">AS Number</string>
@@ -41,7 +45,7 @@
     <string name="ipinfo_action_whois">WHOIS</string>
     <string name="ipinfo_attribution">IP data by IPinfo</string>
     <string name="ipinfo_consent_title">IP Information Lookup</string>
-    <string name="ipinfo_consent_message">This feature sends your public IP address to IPinfo (ipinfo.io) to retrieve geolocation and network information. Your IP address will be shared with this third-party service.\n\nDo you want to proceed?</string>
+    <string name="ipinfo_consent_message">This feature sends your public IP addresses (IPv4 and, if your network has it, IPv6) to IPinfo (ipinfo.io) to retrieve geolocation and network information. Your IP addresses will be shared with this third-party service.\n\nDo you want to proceed?</string>
     <string name="ipinfo_consent_allow">Allow</string>
     <string name="ipinfo_consent_cancel">Cancel</string>
 </resources>
