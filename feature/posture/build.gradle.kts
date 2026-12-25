@@ -1,5 +1,6 @@
 plugins {
     id("netlens.android.feature")
+    id("netlens.android.robolectric")
 }
 
 android {
@@ -20,6 +21,8 @@ dependencies {
     testRuntimeOnly(libs.junit5.engine)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
     testImplementation(project(":core:data-testing"))
 }
 

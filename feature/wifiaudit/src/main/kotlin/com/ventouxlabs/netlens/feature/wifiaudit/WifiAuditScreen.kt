@@ -78,6 +78,7 @@ fun WifiAuditScreen(
                     }
                 },
                 actions = {
+                    WifiAuditExportActions(uiState)
                     IconButton(onClick = viewModel::runAudit) {
                         Icon(
                             imageVector = Icons.Default.Refresh,

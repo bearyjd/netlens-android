@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.provider.Settings
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -94,6 +95,7 @@ fun PostureScreen(
                     }
                 },
                 actions = {
+                    PostureExportActions((state as? PostureUiState.Scored)?.score)
                     IconButton(onClick = viewModel::refresh) {
                         Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.posture_cd_refresh))
                     }
@@ -262,7 +264,7 @@ private fun ScoreHero(score: PostureScore) {
     )
     Spacer(modifier = Modifier.height(4.dp))
     Text(
-        text = gradeDescription(score.grade),
+        text = stringResource(gradeDescription(score.grade)),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -318,14 +320,14 @@ private fun FactorCard(factor: FactorResult, onClick: () -> Unit = {}) {
     }
 }
 
-@Composable
-private fun gradeDescription(grade: String): String = when (grade) {
-    "A" -> stringResource(R.string.posture_grade_a)
-    "B" -> stringResource(R.string.posture_grade_b)
-    "C" -> stringResource(R.string.posture_grade_c)
-    "D" -> stringResource(R.string.posture_grade_d)
-    "F" -> stringResource(R.string.posture_grade_f)
-    else -> stringResource(R.string.posture_grade_unknown)
+@StringRes
+internal fun gradeDescription(grade: String): Int = when (grade) {
+    "A" -> R.string.posture_grade_a
+    "B" -> R.string.posture_grade_b
+    "C" -> R.string.posture_grade_c
+    "D" -> R.string.posture_grade_d
+    "F" -> R.string.posture_grade_f
+    else -> R.string.posture_grade_unknown
 }
 
 private fun severityIcon(severity: Severity) = when (severity) {

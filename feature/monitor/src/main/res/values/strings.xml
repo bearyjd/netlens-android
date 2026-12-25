@@ -25,4 +25,9 @@
     <string name="monitor_status_paused">Paused</string>
     <string name="monitor_dialog_threshold">Slow response threshold (ms)</string>
     <string name="monitor_dialog_threshold_hint">1000</string>
+    <string name="monitor_cd_copy">Copy checks</string>
+    <string name="monitor_cd_share">Share checks</string>
+    <string name="monitor_export_threshold">Slow above %1$s ms</string>
+    <string name="monitor_export_checks">Latest checks, newest first (%1$s):</string>
+    <string name="monitor_export_no_response">no response</string>
 </resources>
