@@ -15,7 +15,7 @@ See the [changelog](CHANGELOG.md) for shipped releases and the
 ## Features
 
 ### Network Info
-- **IP Info** — Public IP address and geolocation lookup (IPinfo API)
+- **IP Info** — Public IPv4 and IPv6 address and geolocation lookup (IPinfo API)
 - **WHOIS** — Domain and IP ownership information with reverse DNS
 - **Cell Tower** — Serving cell metrics, neighboring cells, and signal strength
 - **Security Posture** — Aggregate network security score with factor breakdown

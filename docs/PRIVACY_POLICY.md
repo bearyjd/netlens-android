@@ -1,6 +1,6 @@
 # NetLens Privacy Policy
 
-_Last updated: 2026-12-22_
+_Last updated: 2026-12-25_
 
 NetLens ("the app") is a network diagnostics toolkit for Android. This policy
 explains what data the app accesses, what it does with it, and what it never
@@ -96,7 +96,10 @@ address as the resolver, DNS Lookup sends its queries to that server, and your
 phone's own DNS is used to find the server itself.
 
 - **ipinfo.io** — IP Info screen, and (once you have allowed it) the widget
-  refresh that supplies the home-screen widget's public-IP display
+  refresh that supplies the home-screen widget's public-IP display. Versions
+  after 1.9.0 also contact **v6.ipinfo.io**, run by the same company, from the
+  IP Info screen. If your network has IPv6, this shows it your public IPv6
+  address. The widget refresh does not contact it.
 - **ipwho.is** — Traceroute hop geolocation
 - **api.abuseipdb.com** — IP reputation lookup (only if you supply your own
   API key)

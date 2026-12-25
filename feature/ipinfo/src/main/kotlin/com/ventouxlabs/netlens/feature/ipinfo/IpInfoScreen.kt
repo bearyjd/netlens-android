@@ -57,6 +57,7 @@ import com.ventouxlabs.netlens.core.ui.LocalStatusColors
 import com.ventouxlabs.netlens.core.ui.ResultActions
 import com.ventouxlabs.netlens.feature.ipinfo.model.IpInfoResponse
 import com.ventouxlabs.netlens.feature.ipinfo.model.IpInfoUiState
+import com.ventouxlabs.netlens.feature.ipinfo.model.Ipv6Status
 import com.ventouxlabs.netlens.feature.ipinfo.model.ReputationResult
 import com.ventouxlabs.netlens.feature.ipinfo.model.ReputationRisk
 
@@ -237,7 +238,7 @@ private fun SuccessContent(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.ipinfo_label_public_ip),
                         style = MaterialTheme.typography.labelMedium,
@@ -277,6 +278,7 @@ private fun SuccessContent(
                     )
                 }
             }
+            state.ipv6?.let { Ipv6Row(it) }
         }
 
         FlowRow(
@@ -402,6 +404,48 @@ private fun SuccessContent(
         )
 
         Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
+@Composable
+private fun Ipv6Row(status: Ipv6Status) {
+    val clipboardManager = LocalClipboardManager.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.ipinfo_label_ipv6),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+            )
+            Text(
+                text = when (status) {
+                    Ipv6Status.Checking -> stringResource(R.string.ipinfo_ipv6_checking)
+                    Ipv6Status.NotFound -> stringResource(R.string.ipinfo_ipv6_not_found)
+                    is Ipv6Status.Found -> status.ip
+                },
+                // Small enough for a full-length address to fit on one line.
+                style = if (status is Ipv6Status.Found) {
+                    MaterialTheme.typography.bodySmall.copy(fontFamily = MaterialTheme.typography.labelSmall.fontFamily)
+                } else {
+                    MaterialTheme.typography.bodyMedium
+                },
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+            )
+        }
+        if (status is Ipv6Status.Found) {
+            IconButton(onClick = { clipboardManager.setText(AnnotatedString(status.ip)) }) {
+                Icon(
+                    imageVector = Icons.Default.ContentCopy,
+                    contentDescription = stringResource(R.string.ipinfo_cd_copy_ipv6),
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+        }
     }
 }
 
