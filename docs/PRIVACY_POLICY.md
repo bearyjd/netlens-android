@@ -96,8 +96,8 @@ address as the resolver, DNS Lookup sends its queries to that server, and your
 phone's own DNS is used to find the server itself.
 
 - **ipinfo.io** — IP Info screen, and (once you have allowed it) the widget
-  refresh that supplies the home-screen widget's public-IP display. Versions
-  after 1.9.0 also contact **v6.ipinfo.io**, run by the same company, from the
+  refresh that supplies the home-screen widget's public-IP display. From
+  version 1.10.0, the app also contacts **v6.ipinfo.io**, run by the same company, from the
   IP Info screen. If your network has IPv6, this shows it your public IPv6
   address. The widget refresh does not contact it.
 - **ipwho.is** — Traceroute hop geolocation
