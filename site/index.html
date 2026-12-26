@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>NetLens for Android</title>
+<meta name="claude:search" content="Website for NetLens, a free and open source network diagnostics app for Android. A visitor moves a magnifying lens over a drawn home network, reads what the tools do and what leaves the phone, and picks where to install it. Deep green and warm paper colours. Also: landing page, product page, app site.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Free, open source network diagnostics for Android: ping, traceroute, DNS, LAN scan, port scan, Wi-Fi analysis, TLS and more. No ads, no accounts, no analytics.">
+<meta name="theme-color" content="#2c6155">
+<link rel="canonical" href="{{BASE}}">
+<meta property="og:title" content="NetLens for Android">
+<meta property="og:description" content="Free, open source network diagnostics. No ads, no accounts, no analytics.">
+<meta property="og:type" content="website"><meta property="og:url" content="{{BASE}}">
+<meta property="og:image" content="{{BASE}}img/feature.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.png">
+<link rel="preload" href="fonts/space_grotesk_bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="hero">
+<div class="in">
+<nav class="nav" aria-label="Main">
+<a class="logo" href="#top" id="top"><svg viewBox="0 0 40 40" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><circle cx="17" cy="17" r="12"/><path d="m26 26 9 9"/><path d="M11.500 11.500 17 17v7M17 11a6 6 0 0 1 6 6" stroke-width="2.200"/></svg>NetLens</a>
+<a href="#tools">Tools</a><a href="#privacy">Privacy</a><a href="https://github.com/bearyjd/netlens-android">Source code</a><a href="#get">Get the app</a>
+</nav>
+<div class="first">
+<div>
+<h1>See what’s on your network, and what’s wrong with it</h1>
+<p>NetLens puts the network tools you would open a laptop for on your Android phone: ping, traceroute, DNS, LAN and port scans, Wi-Fi analysis, certificate checks and more.</p>
+<div class="btns"><a class="btn" href="https://play.google.com/store/apps/details?id=com.ventouxlabs.netlens">Google Play</a><a class="btn line" href="https://f-droid.org/packages/com.ventouxlabs.netlens/">F-Droid</a></div>
+<small>Free and open source. No ads, no accounts, no analytics. Android 10 or later.</small>
+</div>
+<svg class="scene" id="scene" viewBox="20 0 680 560" role="img" aria-label="A home network drawn in outline. A magnifying glass shows the name and address of the devices under it, one of them new.">
+<defs>
+<clipPath id="lensclip"><circle id="hole" r="132"/></clipPath>
+<g id="wires"><path d="M320 90v390M320 259 106 195M320 259 111 420M320 259l218 155M320 259l212-73"/></g>
+<g id="cloud"><path class="body" d="M268 104a30 30 0 0 1 4-60 44 44 0 0 1 82-8 34 34 0 0 1 18 66 10 10 0 0 1-4 2z"/></g>
+<g id="router"><path d="M292 236v-30M348 236v-30"/><rect class="body" x="266" y="236" width="108" height="46" rx="12"/><path d="M286 259h.1M304 259h.1M322 259h34"/></g>
+<g id="tv"><rect class="body" x="48" y="158" width="116" height="74" rx="8"/><path d="M84 248h44M106 232v16"/></g>
+<g id="nas"><rect class="body" x="70" y="378" width="82" height="84" rx="10"/><path d="M70 420h82M86 399h.1M86 441h.1M106 399h30M106 441h30"/></g>
+<g id="printer"><path class="body" d="M290 470v-30h60v30"/><rect class="body" x="272" y="468" width="96" height="44" rx="8"/><path class="body" d="M292 496h56v28h-56z"/></g>
+<g id="laptop"><path class="body" d="M492 382h92a6 6 0 0 1 6 6v58H486v-58a6 6 0 0 1 6-6z"/><path d="M470 460h136"/></g>
+<g id="cam"><path d="M532 224v22M510 248h44"/><circle class="body" cx="532" cy="186" r="38"/><circle cx="532" cy="186" r="14"/></g>
+</defs>
+<g class="far"><use href="#wires"/><use href="#cloud"/><use href="#router"/><use href="#tv"/><use href="#nas"/><use href="#printer"/><use href="#laptop"/><use href="#cam"/></g>
+<circle id="shade" r="140" fill="#173a32" opacity=".55"/>
+<g clip-path="url(#lensclip)">
+<rect width="640" height="560" x="-100" y="-100" style="width:900px;height:800px" fill="#f5f2ea"/>
+<g class="near">
+<use href="#wires"/>
+<use href="#cloud"/><text x="320" y="78">Internet</text><text class="m" x="276" y="160">17.2 ms</text>
+<use href="#router"/><text x="320" y="308">Router</text><text class="m" x="320" y="327">192.168.1.1</text>
+<use href="#tv"/><text x="106" y="272">Living Room TV</text><text class="m" x="106" y="291">192.168.1.24</text>
+<use href="#nas"/><text x="111" y="486">Office NAS</text><text class="m" x="111" y="505">192.168.1.10</text>
+<use href="#printer"/><text x="428" y="498">Laser Printer</text><text class="m" x="428" y="517">192.168.1.32</text>
+<use href="#laptop"/><text x="538" y="420">Laptop</text><text class="m" x="538" y="482">192.168.1.15</text>
+<g class="new"><use href="#cam"/><text x="532" y="272">New device</text><text class="m" x="532" y="291">192.168.1.87</text></g>
+</g>
+</g>
+<g id="glass" fill="none"><path d="m99 99 70 70" stroke="#16352e" stroke-width="34" stroke-linecap="round"/><path d="m99 99 70 70" stroke="#fff" stroke-width="24" stroke-linecap="round"/><circle r="136" stroke="#16352e" stroke-width="22"/><circle r="136" stroke="#fff" stroke-width="14"/><path d="M-104-52A116 116 0 0 1-40-109" stroke="#fff" stroke-width="7" stroke-linecap="round"/></g>
+</svg>
+</div>
+</div>
+</header>
+<main id="main">
+<section class="band"><div class="in">
+<h2>Start with the question you have</h2>
+<p class="lead">Each tool shows the raw numbers, and says in plain words what they do and don’t prove.</p>
+<div class="asks">
+<article class="ask"><h3>Am I actually online?</h3><p><b>Connection Diagnosis</b> reads what Android itself reports about your connection and suggests the next tool. It sends no traffic until you ask it to test a host.</p><div class="shot"><div><img src="img/2_diagnosis.png" width="1008" height="2016" loading="lazy" alt="Connection Diagnosis: “The test host answered. DNS resolved and a verified secure connection was made.”"></div></div></article>
+<article class="ask"><h3>Is it slow here, or further away?</h3><p><b>Ping</b> your router, then a site. <b>Traceroute</b> lists every hop in between and can measure loss and delay at each one.</p><div class="shot"><div><img src="img/3_ping.png" width="1008" height="2016" loading="lazy" alt="Ping: eight replies from 1.1.1.1 as a bar chart, with loss, average time and jitter."></div></div></article>
+<article class="ask"><h3>What is on my network?</h3><p><b>LAN Scan</b> finds devices, and <b>Devices</b> remembers them with your own names, tags and notes. <b>Network Watch</b> can alert you when a new one joins. <span class="stamp">Pro</span></p><div class="shot"><div><img src="img/4_devices.png" width="1008" height="2016" loading="lazy" alt="Devices: a list of named devices, such as Router, Living Room TV and Office NAS, with their addresses and tags."></div></div></article>
+<article class="ask"><h3>Why won’t this site load?</h3><p><b>DNS Lookup</b> shows what a name points to, <b>TLS Inspector</b> checks the certificate, and <b>HTTP Tester</b> sends the request and shows the reply.</p><div class="shot"><div><img src="img/6_tls.png" width="1008" height="2016" loading="lazy" alt="TLS Inspector showing the certificate of a website."></div></div></article>
+</div>
+</div></section>
+<section class="band tools" id="tools"><div class="in">
+<h2>Every tool in the app</h2>
+<div class="groups">
+<div><h3>Connectivity</h3><dl><dt>Connection Diagnosis</dt><dd>What Android reports, in plain words</dd><dt>Ping</dt><dd>Fixed or continuous, with saved targets</dd><dt>Traceroute</dt><dd>Each hop, its location, loss and delay</dd><dt>DNS Lookup</dt><dd>A, AAAA, MX, TXT and other records</dd><dt>Speed Test</dt><dd>Download, upload and latency</dd><dt>LAN Throughput</dt><dd>Speed to your own iPerf3 server, on 64-bit phones</dd></dl></div>
+<div><h3>Discovery</h3><dl><dt>LAN Scan</dt><dd>Devices with their maker, and scans to compare</dd><dt>Devices</dt><dd>A lasting list with your names and notes</dd><dt>Port Scanner</dt><dd>Open TCP ports, rated by risk</dd><dt>Wi-Fi Analyzer</dt><dd>Nearby networks, busy channels, coverage surveys</dd><dt>mDNS Browser</dt><dd>Bonjour and .local services</dd></dl></div>
+<div><h3>Security and web</h3><dl><dt>Security Posture</dt><dd>One score, with the reasons for it</dd><dt>Wi-Fi Audit</dt><dd>Weak ciphers, WPS and other risks</dd><dt>VPN Status</dt><dd>Whether the tunnel covers your traffic</dd><dt>DNS Leak Test</dt><dd>Lookups that escape your VPN</dd><dt>TLS Inspector</dt><dd>Certificates and cipher suites</dd><dt>HTTP Tester</dt><dd>Custom requests and their replies</dd></dl></div>
+<div><h3>Network info</h3><dl><dt>IP Info</dt><dd>Your public address and where it appears to be</dd><dt>WHOIS</dt><dd>Who owns a domain or address</dd><dt>Cell Tower</dt><dd>Your cell, its neighbours and signal strength</dd></dl></div>
+<div><h3>Everyday tools</h3><dl><dt>Endpoint Monitor</dt><dd>Is your web service up, and how fast</dd><dt>Wake-on-LAN</dt><dd>Wake a sleeping computer</dd><dt>IP Calculator</dt><dd>Subnets, ranges and CIDR</dd></dl></div>
+<div><h3>Keep and reach</h3><dl><dt>History</dt><dd>Earlier results, with search</dd><dt>Network Change Log</dt><dd>When Wi-Fi and mobile data came and went</dd><dt>Widget and Quick Settings tile</dt><dd>Your connection at a glance</dd></dl></div>
+</div>
+</div></section>
+<section class="band" id="privacy"><div class="in sends">
+<div><h2>What leaves your phone</h2><p class="lead">Results stay on your phone, and nothing goes to the developer. Some tools have to ask an outside service. These are the ones they use.</p><a class="btn" href="privacy.html">Read the privacy policy</a></div>
+<ul>
+<li><b>The host you test</b><span>Ping, Traceroute, Port Scanner, TLS Inspector, HTTP Tester, Endpoint Monitor</span></li>
+<li><b>ipinfo.io</b><span>IP Info, and the widget once you allow it</span></li>
+<li><b>ipwho.is</b><span>Where traceroute hops are</span></li>
+<li><b>speed.cloudflare.com</b><span>Speed Test</span></li>
+<li><b>WHOIS servers</b><span>WHOIS</span></li>
+<li><b>8.8.8.8</b><span>DNS Lookup, unless you choose another server. Also a latency check for the widget, about every 30 minutes, even if you haven’t added the widget</span></li>
+<li><b>1.1.1.1</b><span>The latency monitor on the home screen, if you turn it on; you can change it</span></li>
+<li><b>api.abuseipdb.com</b><span>IP reputation, only with your own API key</span></li>
+<li><b>www.google.com</b><span>Connection Diagnosis, only when you tap Run endpoint check</span></li>
+</ul>
+</div></section>
+<section class="band get" id="get"><div class="in">
+<h2>Get NetLens</h2>
+<p class="lead">Every diagnostic tool is free everywhere. On Google Play, three extras need Pro: sharing results, Network Watch, and channel crowding ratings in Wi-Fi Analyzer.</p>
+<div class="ways">
+<div class="way"><h3>Google Play</h3><p>Pro is an optional one-time purchase. Copying results is free.</p><a class="btn" href="https://play.google.com/store/apps/details?id=com.ventouxlabs.netlens">Open Google Play</a></div>
+<div class="way"><h3>F-Droid</h3><p>Everything unlocked, built from source by F-Droid. New versions can arrive later here.</p><a class="btn" href="https://f-droid.org/packages/com.ventouxlabs.netlens/">Open F-Droid</a></div>
+<div class="way"><h3>GitHub</h3><p>Everything unlocked. Download <code>app-foss-release.apk</code> from the latest release.</p><a class="btn" href="https://github.com/bearyjd/netlens-android/releases/latest">Open GitHub Releases</a></div>
+</div>
+<p class="note">Stay with one source for updates. Google Play signs the app with a different key, so you would have to uninstall it to switch.</p>
+</div></section>
+</main>
+<footer><div class="in"><span>NetLens is licensed under AGPL-3.0. This site sets no cookies and loads nothing from other sites.</span><a href="privacy.html">Privacy policy</a><a href="https://github.com/bearyjd/netlens-android/issues">Report a problem</a><a href="https://github.com/bearyjd/netlens-android/blob/master/CHANGELOG.md">Changelog</a></div></footer>
+<script>
+{
+  const scene = document.getElementById('scene'), hole = document.getElementById('hole');
+  const glass = document.getElementById('glass'), shade = document.getElementById('shade');
+  const place = (x, y) => {
+    hole.setAttribute('cx', x); hole.setAttribute('cy', y);
+    shade.setAttribute('cx', x + 10); shade.setAttribute('cy', y + 14);
+    glass.setAttribute('transform', `translate(${x} ${y})`);
+  };
+  const move = e => {
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(scene.getScreenCTM().inverse());
+    // A finger would cover what the lens shows, so the lens sits above it.
+    const y = e.pointerType === 'mouse' ? p.y : p.y - 60;
+    place(Math.min(580, Math.max(90, p.x)), Math.min(480, Math.max(80, y)));
+  };
+  scene.addEventListener('pointermove', move);
+  scene.addEventListener('pointerdown', move);
+  place(494, 226);
+}
+</script>
+</body>
+</html>
