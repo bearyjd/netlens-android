@@ -108,6 +108,9 @@ billing = { group = "com.android.billingclient", name = "billing-ktx", version.r
 security-crypto = { group = "androidx.security", name = "security-crypto", version = "1.0.0" }
 
 # DNS
+# DNS over QUIC. Newer versions may need newer Android APIs: see DoqClient.
+kwik = { group = "tech.kwik", name = "kwik", version = "0.12.5" }
+agent15 = { group = "tech.kwik", name = "agent15", version = "4.0" }
 dnsjava = { group = "dnsjava", name = "dnsjava", version.ref = "dnsjava" }
 
 # Baseline Profile / Macrobenchmark

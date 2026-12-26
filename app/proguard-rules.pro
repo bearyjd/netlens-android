@@ -30,3 +30,11 @@
 -dontwarn com.google.errorprone.annotations.**
 -dontwarn com.google.j2objc.annotations.**
 -dontwarn javax.annotation.**
+
+# Kwik (DNS over QUIC). Its hostname check falls back to these for a certificate that has no
+# alternative names, which Android lacks. Kwik then fails that handshake, as it should.
+-dontwarn javax.naming.InvalidNameException
+-dontwarn javax.naming.ldap.LdapName
+-dontwarn javax.naming.ldap.Rdn
+# Found by name, through ServiceLoader.
+-keep class * implements tech.kwik.agent15.engine.KeyExchangeFactory { <init>(); }

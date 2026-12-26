@@ -252,6 +252,28 @@ class UserPreferencesRepositoryTest {
     }
 
     @Test
+    fun `dns resolver override takes a quic server by name only`() = testScope.runTest {
+        listOf("quic://dns.example", "QUIC://1dns.example:8853").forEach { ok ->
+            repository.setDnsResolverOverride(ok)
+            assertEquals(ok, repository.dnsResolverOverride.first())
+        }
+        repository.setDnsResolverOverride("")
+        listOf(
+            "quic://",
+            "quic://192.168.1.2",
+            "quic://[2001:db8::53]",
+            "quic://user:secret@dns.example",
+            "quic://dns.example/",
+            "quic://dns.example?x=1",
+            "quic://dns.example#x",
+            "quic://dns.example:70000",
+        ).forEach { bad ->
+            assertThrows(IllegalArgumentException::class.java, { kotlinx.coroutines.runBlocking { repository.setDnsResolverOverride(bad) } }, bad)
+        }
+        assertEquals("", repository.dnsResolverOverride.first())
+    }
+
+    @Test
     fun `dns resolver override rejects malformed ipv6 and unicode digits`() = testScope.runTest {
         listOf(":::", "::::", "abc:", "1:2", "1::2::3", "12345::1", "1:2:3:4:5:6:7:8:9", "\u0661.\u0662.\u0663.\u0664").forEach { bad ->
             assertThrows(IllegalArgumentException::class.java, { kotlinx.coroutines.runBlocking { repository.setDnsResolverOverride(bad) } }, bad)

@@ -13,6 +13,7 @@ import org.xbill.DNS.Record
 import org.xbill.DNS.SimpleResolver
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.preferences.isDohUrl
+import com.ventouxlabs.netlens.core.data.preferences.isDoqUrl
 import com.ventouxlabs.netlens.core.data.preferences.isDotUrl
 import com.ventouxlabs.netlens.feature.dns.model.DnsRecordType
 import com.ventouxlabs.netlens.feature.dns.model.DnsTypeResult
@@ -31,12 +32,14 @@ class DnsResolverImpl internal constructor(
     private val send: (server: String, query: Message) -> Message = ::sendToServer,
     dohClient: () -> DohClient = { DohClient() },
     dotClient: () -> DotClient = { DotClient() },
+    doqClient: () -> DoqClient = { DoqClient() },
     private val resolverOverride: suspend () -> String,
 ) : DnsResolver {
 
     // Made on first use: most users never choose an encrypted server.
     private val doh by lazy(dohClient)
     private val dot by lazy(dotClient)
+    private val doq by lazy(doqClient)
 
     @Inject
     constructor(preferences: UserPreferencesRepository) :
@@ -72,6 +75,7 @@ class DnsResolverImpl internal constructor(
             val response = when {
                 isDohUrl(server) -> doh.send(server, query)
                 isDotUrl(server) -> dot.send(server, query)
+                isDoqUrl(server) -> doq.send(server, query)
                 else -> send(server, query)
             }
             DnsResponseMapper.map(type, shownServer, elapsedMs(), response)
@@ -88,7 +92,7 @@ class DnsResolverImpl internal constructor(
          * HTTPS path can hold a private account ID, and results are shared.
          */
         private fun displayName(server: String): String {
-            if (!isDohUrl(server) && !isDotUrl(server)) return server
+            if (!isDohUrl(server) && !isDotUrl(server) && !isDoqUrl(server)) return server
             val uri = URI(server)
             return "${uri.scheme.lowercase()}://${uri.host}" + if (uri.port == -1) "" else ":${uri.port}"
         }

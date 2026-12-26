@@ -1,2 +1,2 @@
-Added: DNS Lookup over HTTPS and TLS. IPv6 in Ping, latency monitor, Traceroute, Port Scanner and TLS Inspector, with an IPv4 or IPv6 choice in Ping and Traceroute. IP Info shows your public IPv6 address. Copy and share (Pro) in Security Posture, Wi-Fi Audit and Endpoint Monitor.
+Added: DNS Lookup over HTTPS, TLS and QUIC. IPv6 in Ping, latency monitor, Traceroute, Port Scanner and TLS Inspector, with an IPv4 or IPv6 choice in Ping and Traceroute. IP Info shows your public IPv6 address. Copy and share (Pro) in Security Posture, Wi-Fi Audit and Endpoint Monitor.
 Fixed: IP Info could show the address of the network you were on before.

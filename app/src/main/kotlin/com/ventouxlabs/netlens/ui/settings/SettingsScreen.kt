@@ -187,6 +187,9 @@ private fun DnsResolverDialog(
     )
 }
 
+// The first is generated from the fetched iperf source (core:iperf), the second is in feature:dns.
+private val NOTICES_ASSETS = listOf("open_source_notices_iperf.txt", "open_source_notices_quic.txt")
+
 @Composable
 private fun AboutCard(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -199,11 +202,11 @@ private fun AboutCard(modifier: Modifier = Modifier) {
         }.getOrDefault("")
     }
     var showNotices by remember { mutableStateOf(false) }
-    // Read only when the dialog opens; the asset is generated from the fetched iperf source (core:iperf).
+    // Read only when the dialog opens.
     val notices = remember(showNotices) {
-        if (!showNotices) "" else runCatching {
-            context.assets.open("open_source_notices_iperf.txt").bufferedReader().use { it.readText() }
-        }.getOrDefault("")
+        if (!showNotices) "" else NOTICES_ASSETS.joinToString("\n\n") { asset ->
+            runCatching { context.assets.open(asset).bufferedReader().use { it.readText() } }.getOrDefault("")
+        }
     }
     Card(
         modifier = modifier.fillMaxWidth(),

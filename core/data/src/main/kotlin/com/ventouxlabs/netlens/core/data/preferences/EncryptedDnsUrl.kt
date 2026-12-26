@@ -14,10 +14,19 @@ private const val MAX_PORT = 65_535
 fun isDohUrl(value: String): Boolean = serverUri(value, "https") != null
 
 /** True for a DNS-over-TLS server: `tls://host` with an optional port. The same rules as [isDohUrl], and no path or query. */
-fun isDotUrl(value: String): Boolean {
-    val uri = serverUri(value, "tls") ?: return false
-    return uri.rawPath.isNullOrEmpty() && uri.rawQuery == null
+fun isDotUrl(value: String): Boolean = bareServerUri(value, "tls") != null
+
+/**
+ * True for a DNS-over-QUIC server: `quic://host` with an optional port. The same rules as [isDotUrl],
+ * but the host must be a name: the QUIC library cannot check a certificate against an IP address.
+ */
+fun isDoqUrl(value: String): Boolean {
+    val host = bareServerUri(value, "quic")?.host ?: return false
+    return ':' !in host && host.any { it != '.' && !it.isDigit() }
 }
+
+private fun bareServerUri(value: String, scheme: String): URI? =
+    serverUri(value, scheme)?.takeIf { it.rawPath.isNullOrEmpty() && it.rawQuery == null }
 
 private fun serverUri(value: String, scheme: String): URI? {
     if (value.length > MAX_URL_LENGTH) return null
