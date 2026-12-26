@@ -1,0 +1,48 @@
+name: Website
+
+# Pull requests only build the site. A push to master also publishes it to GitHub Pages, which must
+# be turned on first (Settings > Pages > Source: GitHub Actions).
+on:
+  push:
+    branches: [master]
+    paths: &paths
+      - 'site/**'
+      - 'docs/PRIVACY_POLICY.md'
+      - 'fastlane/metadata/android/en-US/images/**'
+      - '.github/workflows/website.yml'
+  pull_request:
+    branches: [master]
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        run: python3 site/build.py build/site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: build/site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

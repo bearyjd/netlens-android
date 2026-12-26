@@ -13,3 +13,6 @@ python3 -m http.server -d build/site 8000
 - The site's address is `BASE` in `build.py`.
 - When a tool, a Pro feature or an outside service changes, update `index.html` too. It must agree
   with the README and the privacy policy.
+
+`.github/workflows/website.yml` builds the site on pull requests that touch it and publishes it to
+GitHub Pages from `master`.
