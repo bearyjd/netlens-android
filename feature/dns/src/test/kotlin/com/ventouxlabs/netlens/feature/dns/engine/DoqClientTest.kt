@@ -137,6 +137,20 @@ class DoqClientTest {
     }
 
     @Test
+    fun `a failure shows the reason without Kwik's class name, also when a release build shortens it`() {
+        val shown = mapOf(
+            "Handshake error: tech.kwik.agent15.alert.CertificateUnknownAlert: servername does not match" to
+                "servername does not match",
+            "Handshake error: O6.a: servername does not match" to "servername does not match",
+            "Handshake error: Server closed connection: TLS error 80:" to "Server closed connection: TLS error 80",
+            "Handshake error: O6.a" to "The QUIC connection failed",
+            "Handshake error: " to "The QUIC connection failed",
+            null to "The QUIC connection failed",
+        )
+        shown.forEach { (message, expected) -> assertEquals(expected, quicFailureReason(message)) }
+    }
+
+    @Test
     fun `a QUIC server that is not a DNS server is refused`() {
         assertFalse(failure(serve(protocol = "h3") { }).timedOut)
     }

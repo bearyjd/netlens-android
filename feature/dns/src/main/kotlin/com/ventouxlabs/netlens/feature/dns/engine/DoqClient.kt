@@ -50,10 +50,10 @@ internal class DoqClient(
     } catch (_: EOFException) {
         throw IOException("The server closed the connection without a reply")
     } catch (e: IOException) {
-        throw IOException(reason(e), e)
+        throw IOException(quicFailureReason(e.message), e)
     } catch (e: RuntimeException) {
         // Kwik reports some refusals this way, such as a server that allows no streams.
-        throw IOException(reason(e), e)
+        throw IOException(quicFailureReason(e.message), e)
     }
 
     private fun connection(host: String, port: Int): QuicClientConnection {
@@ -77,10 +77,6 @@ internal class DoqClient(
             .apply { trustManager?.let(::customTrustManager) }
             .build()
     }
-
-    /** Kwik puts its class name before the reason, as in "Handshake error: tech.kwik...Alert: reason". */
-    private fun reason(e: Exception): String =
-        e.message?.substringAfterLast("Alert: ")?.ifBlank { null } ?: "The QUIC connection failed"
 
     /** The connection in use, so that a cancelled query can close it and unblock its thread. */
     private class OpenConnection {
@@ -107,4 +103,17 @@ internal class DoqClient(
         const val TIMEOUT_MS = 10_000L
         const val DOQ_NO_ERROR = 0L
     }
+}
+
+// One word, so that "Server closed connection: ..." is left alone.
+private val EXCEPTION_CLASS = Regex("""^[\w.$]+(: |$)""")
+
+/**
+ * The part of a Kwik error worth showing. Kwik puts an exception's class name before the reason, as in
+ * "Handshake error: tech.kwik...Alert: reason", and in a release build that name is shortened to
+ * something like "O6.a", so it cannot be matched by what it says.
+ */
+internal fun quicFailureReason(message: String?): String {
+    val detail = message.orEmpty().removePrefix("Handshake error: ")
+    return detail.replace(EXCEPTION_CLASS, "").trimEnd(':', ' ').ifEmpty { "The QUIC connection failed" }
 }
