@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - **DNS Lookup over HTTPS.** Settings → DNS resolver now also takes the `https://` address of a DNS over
   HTTPS server. Lookups then go to that server only, and a failed one is not repeated over plain DNS.
   Results show the server's name but not the rest of its address, which can hold a personal ID.
+- **DNS Lookup over TLS.** The same setting takes a DNS over TLS server, such as `tls://dns.example`, with
+  port 853 unless you add another. The server's certificate must be valid for the name or address you
+  entered, and a failed lookup is not repeated over plain DNS.
+- **DNS Lookup over QUIC.** The same setting takes a DNS over QUIC server by name, such as
+  `quic://dns.example`, with the same port, certificate check and no fallback. An IP address does not
+  work here. It uses the open-source Kwik library, listed under Settings → Open-source notices.
 - **IPv6 addresses in Ping, the latency monitor, Traceroute, Port Scanner and TLS Inspector.** Before,
   they were refused, even when tapped from a DNS Lookup result. Addresses that start with `fe80` are
   not supported, because they only work together with a network interface.

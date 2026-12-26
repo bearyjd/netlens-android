@@ -62,14 +62,14 @@ and survive both automatic history cleanup and **Clear All**.
 
 After a lookup, choose **Save DNS query** in the toolbar. Open a query from **Saved
 DNS queries** to restore its domain and record types, then tap **Lookup** to run it.
-Lookups use the current DNS resolver setting: an IP address, or an `https://` address
-for DNS over HTTPS. Saved queries survive automatic
-History cleanup and **Clear All**.
+Lookups use the current DNS resolver setting: an IP address, an `https://` address for
+DNS over HTTPS, a `tls://` address for DNS over TLS, or a `quic://` name for DNS over QUIC.
+Saved queries survive automatic History cleanup and **Clear All**.
 
 ### New in v1.10.0
 
-- **DNS over HTTPS:** set an `https://` address under Settings → DNS resolver, and DNS Lookup asks only
-  that server.
+- **DNS over HTTPS, TLS and QUIC:** set an `https://`, `tls://` or `quic://` address under Settings →
+  DNS resolver, and DNS Lookup asks only that server.
 - **IPv6** addresses work in Ping, the latency monitor, Traceroute, Port Scanner and TLS Inspector. Ping
   and Traceroute let you choose IPv4 or IPv6 for a name, and IP Info shows your public IPv6 address.
 - **Copy and share (Pro)** in Security Posture, Wi-Fi Audit and Endpoint Monitor.

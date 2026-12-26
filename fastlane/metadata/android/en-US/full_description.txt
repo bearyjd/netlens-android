@@ -6,7 +6,7 @@ NetLens is a comprehensive network diagnostics toolkit for Android. Inspect, dia
 
 <b>Connectivity</b>
 - Ping — test latency and reachability with fixed-count or continuous runs and saved targets
-- DNS Lookup — query A, AAAA, MX, TXT and other records, over plain DNS or DNS over HTTPS, and save queries to rerun
+- DNS Lookup — query A, AAAA, MX, TXT and other records, over plain DNS or DNS over HTTPS, TLS or QUIC, and save queries to rerun
 - Connection Diagnosis — one tap shows your default network, VPN context and Android's validation and captive-portal state; an optional endpoint check tests DNS and TLS to www.google.com:443 only when you run it, and you can preview a report that leaves out Wi-Fi names and IP addresses
 - Traceroute — trace the full network path to any host, then measure loss and delay at each hop
 - Speed Test — measure download, upload, and latency

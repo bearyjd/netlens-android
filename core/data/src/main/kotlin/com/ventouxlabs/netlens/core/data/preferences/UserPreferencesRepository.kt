@@ -157,13 +157,15 @@ class UserPreferencesRepository @Inject constructor(
         dataStore.edit { it[LATENCY_ALERT_THRESHOLD_MS] = ms }
     }
 
-    /** DNS server for the DNS lookup tool: an IP literal, or an [isDohUrl] address for DNS over HTTPS. Blank means use the built-in default. */
+    /** DNS server for the DNS lookup tool: an IP literal, or an [isDohUrl], [isDotUrl] or [isDoqUrl] address. Blank means use the built-in default. */
     val dnsResolverOverride: Flow<String> = safeData.map { it[DNS_RESOLVER_OVERRIDE] ?: "" }
 
     suspend fun setDnsResolverOverride(server: String) {
         val trimmed = server.trim()
-        require(trimmed.isEmpty() || isIpLiteral(trimmed) || isDohUrl(trimmed)) {
-            "DNS resolver must be an IP address or an https:// address"
+        val valid = trimmed.isEmpty() || isIpLiteral(trimmed) ||
+            isDohUrl(trimmed) || isDotUrl(trimmed) || isDoqUrl(trimmed)
+        require(valid) {
+            "DNS resolver must be an IP address, or an https://, tls:// or quic:// address"
         }
         dataStore.edit { it[DNS_RESOLVER_OVERRIDE] = trimmed }
     }
