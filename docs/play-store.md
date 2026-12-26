@@ -40,7 +40,8 @@ text below is a snapshot. Keep them in sync.
 - Phone screenshots — `phoneScreenshots/*.png` (min 2, max 8)
 
 **Console fields not stored in the repo** (fill manually):
-- Category, tags, contact email/website, privacy policy URL
+- Category, tags, contact email, privacy policy URL
+- Contact website: https://bearyjd.github.io/netlens-android/
 - Content rating questionnaire
 - Data safety form
 - Countries / pricing (free)

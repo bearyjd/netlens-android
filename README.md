@@ -4,7 +4,7 @@ A comprehensive Android network diagnostics toolkit. Inspect, diagnose, and moni
 
 [<img src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" alt="Get it on Google Play" height="80">](https://play.google.com/store/apps/details?id=com.ventouxlabs.netlens)
 
-Install NetLens from Google Play or [F-Droid](https://f-droid.org/packages/com.ventouxlabs.netlens/).
+See the [NetLens website](https://bearyjd.github.io/netlens-android/) for an overview. Install NetLens from Google Play or [F-Droid](https://f-droid.org/packages/com.ventouxlabs.netlens/).
 [GitHub Releases](https://github.com/bearyjd/netlens-android/releases) also publishes the FOSS APK
 (`app-foss-release.apk`). Use one distribution source: Play App Signing uses a different key.
 Versions can reach stores at different times; check the listing you install from.
