@@ -14,9 +14,7 @@ import io.ktor.http.content.ByteArrayContent
 import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.io.readByteArray
-import org.xbill.DNS.Flags
 import org.xbill.DNS.Message
-import org.xbill.DNS.Rcode
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URI
@@ -49,13 +47,7 @@ internal class DohClient(engine: HttpClientEngine = okHttpEngine()) {
             null
         } ?: throw SocketTimeoutException("Timed out")
 
-        val response = Message(reply)
-        val question = response.question
-        val matches = if (question == null) response.rcode != Rcode.NOERROR else question == query.question
-        if (!response.header.getFlag(Flags.QR.toInt()) || !matches) {
-            throw IOException("The reply does not match the query")
-        }
-        return response
+        return DnsWire.parseReply(reply, query)
     }
 
     private suspend fun post(url: String, body: ByteArray): ByteArray =
@@ -82,11 +74,6 @@ internal class DohClient(engine: HttpClientEngine = okHttpEngine()) {
         // Shorter than the whole query, so a dead first address leaves time for the next one.
         private const val CONNECT_TIMEOUT_MS = 4_000L
         internal const val MAX_MESSAGE_BYTES = 65_535
-
-        /** What to show for [url]: scheme, host and port. The path can hold a private account ID. */
-        fun displayName(url: String): String = URI(url).let { uri ->
-            "https://${uri.host}" + if (uri.port == -1) "" else ":${uri.port}"
-        }
 
         private fun okHttpEngine(): HttpClientEngine = OkHttp.create {
             config { connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS) }

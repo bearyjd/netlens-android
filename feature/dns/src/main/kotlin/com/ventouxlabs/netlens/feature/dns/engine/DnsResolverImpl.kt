@@ -13,9 +13,11 @@ import org.xbill.DNS.Record
 import org.xbill.DNS.SimpleResolver
 import com.ventouxlabs.netlens.core.data.preferences.UserPreferencesRepository
 import com.ventouxlabs.netlens.core.data.preferences.isDohUrl
+import com.ventouxlabs.netlens.core.data.preferences.isDotUrl
 import com.ventouxlabs.netlens.feature.dns.model.DnsRecordType
 import com.ventouxlabs.netlens.feature.dns.model.DnsTypeResult
 import java.io.IOException
+import java.net.URI
 import javax.inject.Inject
 
 /** The absolute name a lookup of [domain] queries; throws if dnsjava refuses it (label or name too long, bad escape). */
@@ -28,11 +30,13 @@ fun isValidDnsName(domain: String): Boolean =
 class DnsResolverImpl internal constructor(
     private val send: (server: String, query: Message) -> Message = ::sendToServer,
     dohClient: () -> DohClient = { DohClient() },
+    dotClient: () -> DotClient = { DotClient() },
     private val resolverOverride: suspend () -> String,
 ) : DnsResolver {
 
-    // Made on first use: most users never choose a DNS-over-HTTPS server.
+    // Made on first use: most users never choose an encrypted server.
     private val doh by lazy(dohClient)
+    private val dot by lazy(dotClient)
 
     @Inject
     constructor(preferences: UserPreferencesRepository) :
@@ -60,13 +64,16 @@ class DnsResolverImpl internal constructor(
 
     private suspend fun resolveType(name: Name, type: DnsRecordType, server: String): DnsTypeResult {
         val query = Message.newQuery(Record.newRecord(name, type.dnsType, DClass.IN))
-        val overHttps = isDohUrl(server)
-        val shownServer = if (overHttps) DohClient.displayName(server) else server
+        val shownServer = displayName(server)
         val start = System.nanoTime()
         fun elapsedMs() = (System.nanoTime() - start) / NANOS_PER_MS
         return try {
-            // A failed query over HTTPS is reported as failed, never retried over plain DNS.
-            val response = if (overHttps) doh.send(server, query) else send(server, query)
+            // A failed encrypted query is reported as failed, never retried over plain DNS.
+            val response = when {
+                isDohUrl(server) -> doh.send(server, query)
+                isDotUrl(server) -> dot.send(server, query)
+                else -> send(server, query)
+            }
             DnsResponseMapper.map(type, shownServer, elapsedMs(), response)
         } catch (e: IOException) {
             DnsResponseMapper.transportError(type, shownServer, elapsedMs(), e)
@@ -75,6 +82,16 @@ class DnsResolverImpl internal constructor(
 
     companion object {
         internal fun serverFor(override: String): String = override.ifBlank { DEFAULT_DNS_SERVER }
+
+        /**
+         * What to show for [server]. An encrypted server's address is cut to scheme, host and port: an
+         * HTTPS path can hold a private account ID, and results are shared.
+         */
+        private fun displayName(server: String): String {
+            if (!isDohUrl(server) && !isDotUrl(server)) return server
+            val uri = URI(server)
+            return "${uri.scheme.lowercase()}://${uri.host}" + if (uri.port == -1) "" else ":${uri.port}"
+        }
 
         private fun sendToServer(server: String, query: Message): Message = SimpleResolver(server).apply {
             setTimeout(java.time.Duration.ofSeconds(TIMEOUT_SECONDS))

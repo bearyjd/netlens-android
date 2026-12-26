@@ -45,7 +45,7 @@ class SettingsViewModel @Inject constructor(
     private val _dnsResolverError = MutableStateFlow(false)
     val dnsResolverError: StateFlow<Boolean> = _dnsResolverError.asStateFlow()
 
-    /** Blank input restores the built-in default; anything but an IP or https:// address is rejected and flagged. */
+    /** Blank input restores the built-in default; anything but an IP, https:// or tls:// address is rejected and flagged. */
     fun setDnsResolver(server: String, onSaved: () -> Unit = {}) {
         viewModelScope.launch {
             try {

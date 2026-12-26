@@ -20,6 +20,8 @@ dependencies {
     implementation(libs.compose.material.icons)
     testImplementation(project(":core:network-testing"))
     testImplementation(libs.ktor.client.mock)
+    // Makes certificates for the local DNS-over-TLS test server.
+    testImplementation(libs.okhttp.tls)
     testImplementation(libs.datastore.preferences)
     // Compose UI tests live in src/testDebug: the test activity is only in the debug manifest.
     testImplementation(libs.compose.ui.test.junit4)
