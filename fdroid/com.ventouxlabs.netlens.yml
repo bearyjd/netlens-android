@@ -1,7 +1,7 @@
 # Mirror of the live fdroiddata recipe plus the 1.8.0 build entry submitted in
 # https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63827. The live file is
 # metadata/com.ventouxlabs.netlens.yml in https://gitlab.com/fdroid/fdroiddata; see
-# docs/fdroid-mr-1.8.0.md.
+# docs/fdroid-mr-1.8.0.md. `WebSite` also needs its own merge request there.
 AntiFeatures:
   NonFreeNet:
     en-US: "Connects to third-party network services. ipinfo.io (IP Info screen and,
@@ -20,6 +20,7 @@ Categories:
 License: AGPL-3.0-only
 AuthorName: Ventoux Advisory Co
 AuthorEmail: privacy@ventouxadvisoryco.com
+WebSite: https://bearyjd.github.io/netlens-android/
 SourceCode: https://github.com/bearyjd/netlens-android
 IssueTracker: https://github.com/bearyjd/netlens-android/issues
 

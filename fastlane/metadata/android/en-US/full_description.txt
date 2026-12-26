@@ -45,3 +45,5 @@ No accounts, analytics, or ads. Some tools send your public IP, or an address yo
 
 <b>Open Source</b>
 Licensed under AGPL-3.0. Source code available on GitHub.
+
+Website: https://bearyjd.github.io/netlens-android/
