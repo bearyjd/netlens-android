@@ -4,7 +4,9 @@ title: Show an empty state and announce refresh outcomes through TalkBack
 initiative: wifi-analyzer
 project: netlens
 owner: maintainer
-status: draft
+status: done
+accepted_by: bearyjd
+accepted_on: 2026-12-27
 priority: 2
 milestone: m4
 depends_on: [0101]
@@ -13,5 +15,6 @@ acceptance:
   - Refresh started, succeeded and failed are each announced through TalkBack.
 ---
 
-Draft for maintainer review. Maps to feature 0092 acceptance a3.
+Accepted by the maintainer on 2026-12-27. Built in #282, released in v1.8.0.
+Maps to feature 0092 acceptance a3.
 
